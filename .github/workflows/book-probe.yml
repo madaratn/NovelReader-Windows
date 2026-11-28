@@ -1,0 +1,35 @@
+name: Book source probe
+# Records what some book sources receive from their sites, as the PC app fetches them
+# (scripts/book-probe.cjs), and keeps it on the branch probe-data to repair them offline.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: Source ids (comma separated)
+        required: true
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install || { sleep 20; npm install; }
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Probe the sources (as the PC app)
+        run: |
+          node node_modules/electron/install.js
+          npx vite build >/dev/null
+          xvfb-run -a npx electron --no-sandbox scripts/book-probe.cjs probe-out "${{ inputs.ids }}"
+      - name: Keep the answers on the branch probe-data
+        run: |
+          git config --global user.name "probe"; git config --global user.email "probe@users.noreply.github.com"
+          if git fetch -q origin probe-data:probe-data; then git worktree add -q /tmp/pd probe-data
+          else git worktree add -q --detach /tmp/pd && (cd /tmp/pd && git checkout -q --orphan probe-data && git rm -rqf . || true); fi
+          mkdir -p /tmp/pd/probe && cp probe-out/*.json /tmp/pd/probe/
+          cd /tmp/pd && git add probe && git commit -qm "probe $(date -u +%FT%TZ)" && git push -q origin probe-data
