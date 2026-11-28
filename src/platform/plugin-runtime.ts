@@ -85,7 +85,9 @@ type Box={el:HTMLIFrameElement,port:MessagePort|null,ready:Promise<void>,gen:num
 let box:Box|null=null,boxGen=0,bseq=0,sandboxCode:Promise<string>|null=null,inPage=false
 const bcalls=new Map<number,{ok:(v:any)=>void,ko:(e:any)=>void,box:Box}>()
 const sandboxUrl=()=>new URL('plugin-sandbox.js',location.href).href
-const codeOfSandbox=()=>sandboxCode||(sandboxCode=fetch(sandboxUrl()).then(r=>{if(!r.ok)throw Error('Book source sandbox: HTTP '+r.status);return r.text()}).catch(e=>{sandboxCode=null;throw e}))
+// (The page's own fetch, kept before anything replaces it: the closed-app check sends every other request through the phone.)
+const ownFetch:typeof fetch=(globalThis as any).fetch?.bind(globalThis)
+const codeOfSandbox=()=>sandboxCode||(sandboxCode=ownFetch(sandboxUrl()).then(r=>{if(!r.ok)throw Error('Book source sandbox: HTTP '+r.status);return r.text()}).catch(e=>{sandboxCode=null;throw e}))
 function closeBox(b:Box,why:string){
  if(box===b)box=null
  for(const[id,c]of bcalls)if(c.box===b){bcalls.delete(id);c.ko(Error(why))}

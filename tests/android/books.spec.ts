@@ -587,11 +587,14 @@ test('Android: backup saved to a file the person chooses, and restored from one'
 test('Android, app closed: the hidden page finds the novels with new chapters, once, through the native bridge', async ({ page }) => {
   // The host (ChapterCheck.java) seen from the page: web requests and the final report.
   await page.addInitScript(() => {
+    if (window !== window.top) return // (not in the book sources' sandboxed frame)
     const w = window as any, real = window.fetch.bind(window)
     w.Capacitor = undefined
     w.__bg = { done: null as any, http: [] as string[] }
     w.NRBackground = {
       http: (id: number, json: string) => { const q = JSON.parse(json); w.__bg.http.push(q.method + ' ' + q.url)
+        // (Like the phone: its native HTTP cannot reach the page's own address.)
+        if (q.url.startsWith(location.origin + '/')) { setTimeout(() => w.__nrHttp(id, { error: 'Unable to resolve host "localhost"' }), 0); return }
         real(q.url, { method: q.method, headers: q.headers, body: q.body || undefined }).then(async (r: Response) => { const b = new Uint8Array(await r.arrayBuffer()); let s = ''; b.forEach(x => { s += String.fromCharCode(x) }); const h: any = {}; r.headers.forEach((v, k) => { h[k] = v }); w.__nrHttp(id, { status: r.status, headers: h, url: q.url, body: btoa(s) }) }, (e: any) => w.__nrHttp(id, { error: String(e) })) },
       done: (json: string) => { w.__bg.done = JSON.parse(json) } }
     const src = { id: 'testsrc', name: 'Test Source', url: 'https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', lang: 'English' }
@@ -606,6 +609,7 @@ test('Android, app closed: the hidden page finds the novels with new chapters, o
   const first = await page.evaluate(() => (window as any).__bg)
   expect(first.done.names).toEqual(['Shadow Slave'])
   expect(first.http).toContain('GET https://novels.test/novel/shadow')
+  expect(first.http.filter((u: string) => u.includes('plugin-sandbox'))).toEqual([]) // the page's own files never go through the phone
   // The interface itself is not started in that page.
   await expect(page.locator('.app')).toHaveCount(0)
   // The app will run its own check as soon as it opens.
