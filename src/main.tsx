@@ -14,7 +14,9 @@ import'./lib/theme'
 import{t,plural,getLang,setLang,LANGS,type Lang}from'./i18n'
 import{NovelDetail,NovelLibrary,readingOf}from'./features/library'
 import type{Removed,Shelf,UpdateState}from'./features/library'
-import{NotesPage,ChapterHighlights,SelectionToolbar,BookmarkButton}from'./features/annotations'
+import{NotesPage,ChapterHighlights,SelectionToolbar,BookmarkButton,moveAnnotations,putAnnotations,readAnnotations}from'./features/annotations'
+import{MoveSource}from'./features/migrate'
+import{landing,sameChapters,type Landing}from'./lib/migrate'
 import type{Annotation}from'./features/annotations'
 import{readableBlocks}from'./features/reader'
 import{useFolderSync}from'./features/sync'
@@ -161,17 +163,22 @@ const merged=saved.map((r:any)=>/kohiden\.xyz/i.test(String(r?.url||''))?{...r,e
   if(checkingRef.current)return
   const list=libraryRef.current.filter(n=>n&&n.source&&n.path);if(!list.length)return
   checkingRef.current=true
-  let done=0,found=0,failed=0;const updates:Record<string,any>={},queue=[...list]
+  let done=0,found=0,failed=0;const updates:Record<string,any>={},misses:Record<string,any>={},queue=[...list]
   setUpdateState({running:true,done,total:list.length,found,failed,at:updateState.at})
   const worker=async()=>{while(queue.length){const n=queue.shift()!
    try{const detail:any=await Promise.race([window.novelReader.parseNovel(n.source,n.path),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),30000))])
     const chs=Array.isArray(detail?.chapters)?detail.chapters:[],old=n.chapters?.length||Number(n.chapterCount)||0
     const g=genreList(detail?.genres??detail?.genre);const gp=g.length?{genres:g}:{}
-    if(chs.length>old){updates[n.id]={chapters:chs,chapterCount:chs.length,newChapters:(Number(n.newChapters)||0)+(chs.length-old),checkedAt:Date.now(),...gp};found++}
-    else updates[n.id]={checkedAt:Date.now(),...gp}
-   }catch{failed++}
+    const ok=n.fails?{fails:0,failSince:0}:{}
+    if(chs.length>old){updates[n.id]={chapters:chs,chapterCount:chs.length,newChapters:(Number(n.newChapters)||0)+(chs.length-old),checkedAt:Date.now(),...gp,...ok};found++}
+    else updates[n.id]={checkedAt:Date.now(),...gp,...ok}
+   }catch{failed++;misses[n.id]={fails:(Number(n.fails)||0)+1,failSince:Number(n.failSince)||Date.now()}}
    done++;setUpdateState(st=>({...st,done,found,failed}))}}
   try{await Promise.all([worker(),worker(),worker()])}finally{
+   // A title whose checks keep failing is shown with a way to move it (lib/book-status.ts),
+   // unless this device was offline (every title failing, from several sources).
+   const offline=(failed>=list.length&&new Set(list.map(n=>n.source?.id)).size>1)||(typeof navigator!=='undefined'&&navigator.onLine===false)
+   if(!offline)Object.assign(updates,misses)
    setLibrary(prev=>{const next=prev.map(x=>updates[x.id]?{...x,...updates[x.id]}:x);saveLibrary(next);return next})
    const at=Date.now();lsSet('lastUpdateCheck',String(at));setUpdateState({running:false,done,total:list.length,found,failed,at});checkingRef.current=false
    if(found>0)notifyNewChapters(found,list.filter(n=>updates[n.id]?.newChapters).map(n=>n.name),()=>{setModeState('books');lsSet('mode','books');setPageState('library')})}
@@ -207,6 +214,42 @@ const merged=saved.map((r:any)=>/kohiden\.xyz/i.test(String(r?.url||''))?{...r,e
   return{added:items.length,exists,skipped:r.skipped||0,unknown:[...unknown]}
  }
  const clearNew=(n:any)=>{if(!n?.newChapters)return;setLibrary(prev=>{const next=prev.map(x=>x.id===n.id?{...x,newChapters:0}:x);saveLibrary(next);return next})}
+ // ---- A novel moved to another source (features/migrate.tsx) ----
+ // It takes the place of the old one in the library, with its reading place (the chapter
+ // with the same number), its notes and its downloaded chapters. Undo puts everything back
+ // for a few seconds; the old downloads are deleted after that.
+ const[moveOf,setMoveOf]=useState<any>(null),[moved,setMoved]=useState<null|{text:string,undo:()=>void,done:()=>void}>(null)
+ useEffect(()=>{if(!moved)return;const tm=setTimeout(()=>{moved.done();setMoved(null)},12000);return()=>clearTimeout(tm)},[moved])
+ const checkMove=async(h:{plugin:Plugin,novel:any})=>{await install(h.plugin);return window.novelReader.parseNovel(h.plugin,h.novel.path)}
+ const moveNovel=async(old:any,h:{plugin:Plugin,novel:any},detail:any)=>{
+  const chapters:any[]=Array.isArray(detail?.chapters)?detail.chapters:[];if(!chapters.length)throw Error(t('No chapters on this source.'))
+  const id=h.plugin.id+':'+h.novel.path;if(id===old.id)return
+  if(libraryRef.current.some(x=>x.id===id))throw Error(t('This title from that source is already in your library.'))
+  await install(h.plugin)
+  const now=Date.now(),oldChapters:any[]=old.chapters||[],same=sameChapters(oldChapters,chapters)
+  const genres=[...new Set([...(Array.isArray(old.genres)?old.genres:[]),...genreList(detail.genres)])]
+  const item={...old,id,path:h.novel.path,source:h.plugin,cover:detail.cover||h.novel.cover||old.cover||'',author:old.author||detail.author||'',chapters,chapterCount:chapters.length,newChapters:0,checkedAt:now,fails:0,failSince:0,movedFrom:{id:old.id,source:old.source?.name||'',at:now},...(genres.length?{genres}:{})}
+  // Where the reader was: the same chapter number there (else the closest before it, or the same place).
+  const reading=readingOf(old.id),oldReading=localStorage.getItem('reading:'+old.id);let land:Landing|null=null
+  if(reading){land=landing(oldChapters,reading.index,chapters);const c=chapters[land.index];lsSet('reading:'+id,JSON.stringify({...reading,index:land.index,path:c?.path||c?.url||'',at:now,...(land.how==='number'?{}:{scroll:0})}));try{localStorage.removeItem('reading:'+old.id)}catch{}}
+  const notes=readAnnotations().filter(a=>a.novelId===old.id)
+  moveAnnotations(old.id,id,item.name,(path,index)=>{const m=same.get(path);if(m)return m;const l=landing(oldChapters,index,chapters),c=chapters[l.index];return c?{index:l.index,path:String(c.path||c.url||'')}:null})
+  setLibrary(prev=>{const next=prev.map(x=>x.id===old.id?item:x);saveLibrary(next);return next});markRemoved(old.id,true);markRemoved(id,false)
+  setSelectedNovel((cur:any)=>cur?.id===old.id?item:cur)
+  // The chapters downloaded from the old source, under their chapter there.
+  const api:any=window.novelReader;let copied=0
+  try{for(const p of (await api.offlineList?.(old.id))||[]){const m=same.get(p);if(!m?.path)continue;const html=await api.offlineGet?.(old.id,p);if(html&&await api.offlineSave?.(id,m.path,html,item.name))copied++}}catch{}
+  setMoveOf(null)
+  const at=land?String(chapters[land.index]?.name||chapters[land.index]?.title||t('Chapter {n}',{n:land.index+1})):''
+  let undone=false
+  setMoved({text:(at?t('“{name}” is now read on {source}. You continue at “{chapter}”.',{name:item.name,source:h.plugin.name,chapter:at}):t('“{name}” is now read on {source}.',{name:item.name,source:h.plugin.name}))+(copied?' '+plural(copied,'{n} downloaded chapter came along.','{n} downloaded chapters came along.'):''),
+   undo:()=>{undone=true
+    setLibrary(prev=>{const next=prev.map(x=>x.id===id?old:x);saveLibrary(next);return next});markRemoved(id,true);markRemoved(old.id,false)
+    if(oldReading)lsSet('reading:'+old.id,oldReading);try{localStorage.removeItem('reading:'+id)}catch{}
+    putAnnotations(notes);api.offlineRemove?.(id)?.catch?.(()=>{})
+    setSelectedNovel((cur:any)=>cur?.id===id?old:cur)},
+   done:()=>{if(!undone)api.offlineRemove?.(old.id)?.catch?.(()=>{})}})
+ }
  // Book sources set aside by the automatic check are left out of search and Discover.
  const[bookScanTick,setBookScanTick]=useState(0)
  useEffect(()=>{const f=()=>setBookScanTick(x=>x+1);window.addEventListener('nr-book-scan',f);loadBookStatus().catch(()=>{});return()=>window.removeEventListener('nr-book-scan',f)},[])
@@ -470,9 +513,11 @@ useEffect(()=>{const W=(window as any).Capacitor?.Plugins?.Widget;if(!W?.update)
  {page==='seriesDetail'&&selectedSeries&&(()=>{const eps=orderedEpisodes(selectedSeries.episodes||[]),idx=selectedEpisode?eps.indexOf(selectedEpisode):-1,prev=idx>0?()=>{setSelectedAnime({...selectedSeries,sourceId:selectedSeries.sourceId,url:selectedSeries.url||selectedSeries.path});playAnimeEpisode(eps[idx-1],selectedSeries)}:undefined,next=idx>=0&&idx<eps.length-1?()=>{setSelectedAnime({...selectedSeries,sourceId:selectedSeries.sourceId,url:selectedSeries.url||selectedSeries.path});playAnimeEpisode(eps[idx+1],selectedSeries)}:undefined;return <div className="media-detail-page"><header className="series-detail-head"><button className="backbtn" onClick={()=>{if(inMediaLib('series',selectedSeries)||!goBack())setPage('series')}}>{'← '+(inMediaLib('series',selectedSeries)?t('Series Library'):t('Back'))}</button>{!inMediaLib('series',selectedSeries)&&<div className="preview-bar" role="status"><span>{t('Not in your library: you can watch it as it is.')}</span><button className="primary" onClick={()=>addFromPage('series')}>{'＋ '+t('Add to library')}</button></div>}{switchNote&&<p className="switch-note" role="status">{switchNote}</p>}<SourcePicker kind="Series" item={selectedSeries} onPick={alt=>pickSource('series',selectedSeries,alt)} onFound={f=>addAlternates('series',selectedSeries,f)}/></header><NextAiring kind="series" item={selectedSeries}/>{(()=>{const li=lastEpisodeIndex(selectedSeries,eps),ct=continueTarget('series:',selectedSeries,eps),target=eps[ct.index];return <MediaHero item={selectedSeries} kicker={t('SERIES')} subtitle={(selectedSeries.sourceName||t('Video source'))+' · '+plural(eps.length,'{n} episode','{n} episodes')} progress={eps.length?(li+1)/eps.length*100:undefined} note={li>=0?t('Last watched: episode {n} of {total}',{n:eps.some((e:any)=>seasonNo(e)!==seasonNo(eps[0]))?li+1:episodeNo(eps[li],li+1),total:eps.length}):t('Not started')} actions={ct.kind==='done'?<NextSeasonButton name={selectedSeries.name||selectedSeries.title} eps={eps} onSearch={q=>{setSeriesQuery(q);sessionStorage.setItem('autoSearch','series');setPage('seriesSearch')}}/>:target?<button className="primary" disabled={animeVideoLoading} onClick={()=>{if(alreadyOn(target))return;setSelectedAnime({...selectedSeries,sourceId:selectedSeries.sourceId,url:selectedSeries.url||selectedSeries.path});playAnimeEpisode(target,selectedSeries)}}>{continueLabel(ct.kind,episodeNo(target,ct.index+1))}</button>:null}/>})()}<MediaFacts item={selectedSeries}/>{selectedEpisode&&<section className="panel media-player-top"><div className="media-player-title"><div><span className="media-kicker">{t('NOW PLAYING')}</span><h2><span className="media-fs-name">{(selectedSeries.name||selectedSeries.title||'')+' · '}</span>{selectedEpisode.name||selectedEpisode.title||'Episode'}</h2></div>{idx>=0&&<small>{t('Episode')} {episodeNo(selectedEpisode,idx+1)} · {idx+1} / {eps.length}</small>}</div>{animeVideoLoading?<p className="player-loading"><span className="spinner"/> {animeNotice&&animeNotice.scope==='player'?animeNotice.text:t('Extracting video streams…')}</p>:selectedVideo?<AnimeVideo key={selectedVideo.streamUrl} video={selectedVideo} variants={animeVideos} onVariant={setSelectedVideo} info={subInfo('series',selectedSeries)} onUnsupported={nextVariant} onPlaying={()=>rememberServer(selectedSeries,selectedVideo)} mediaKey={'series:'+(selectedSeries.id||selectedSeries.url||selectedSeries.name)+':'+(selectedEpisode.url||selectedEpisode.path||selectedEpisode.number||idx)} onPrev={prev} onNext={next}/>:(animeNotice&&!animeNotice.ok&&animeNotice.scope==='detail'?<div className="anime-toast error"><NoticeText text={animeNotice.text}/>{<ReportButton context={animeNotice.text}/>}</div>:<p>{t('Select an episode below to start watching.')}</p>)}</section>}<section className="panel media-episodes"><div className="episode-heading"><div><h2>{t('Episodes')}</h2><p>{t('Oldest to newest')}</p></div><span>{plural(eps.length,'{n} episode','{n} episodes')}</span></div>{!eps.length?<p>{t('No episodes returned by this source.')}</p>:<><BatchDownload kind="series" media={selectedSeries} eps={eps} list={downloads} onError={dlError}/><EpisodeGrid eps={eps} prefix="series:" mediaId={String(selectedSeries.id||selectedSeries.url||selectedSeries.name)} selected={selectedEpisode} renderExtra={(ep:any,i:number)=><EpisodeDownload kind="series" media={selectedSeries} ep={ep} index={i} list={downloads} onError={dlError}/>} onPlay={(ep:any)=>{if(alreadyOn(ep))return;setSelectedAnime({...selectedSeries,sourceId:selectedSeries.sourceId,url:selectedSeries.url||selectedSeries.path});playAnimeEpisode(ep,selectedSeries)}}/></>}</section></div>})()}
  {page==='seriesDiscover'&&<MediaDiscover kind="Series" onWatch={(a:any)=>watchMedia('series',a)} onFind={(q:string)=>{setSeriesQuery(q);sessionStorage.setItem('autoSearch','series');setPage('seriesSearch')}} library={seriesLibrary} onAdd={addSeries} onLibrary={()=>setPage('series')}/>}
  {page==='seriesSearch'&&<MediaSearch kind="Series" onWatch={(a:any)=>watchMedia('series',a)} query={seriesQuery} setQuery={setSeriesQuery} library={seriesLibrary} onAdd={addSeries} onSources={()=>setPage('seriesSources')}/>}
- {page==='library'&&<NovelLibrary library={library} updates={updateState} onCheckUpdates={checkUpdates} onShelf={setShelfOf} onOpen={(n:any)=>{clearNew(n);if(n.shelf==='plan')setShelfOf(n,'reading');if(!readingOf(n.id)&&n.chapters?.length){setSelectedNovel(n);setChapterFilter('');openChapter(n,n.chapters[0],0)}else resumeNovel(n)}} onDetails={(n:any)=>{clearNew(n);setSelectedNovel(n);setChapterFilter('');setPage('novel')}} onRemove={removeFromLibrary} onRestore={restoreToLibrary} onSearch={()=>setPage('search')}/>}
+ {page==='library'&&<NovelLibrary library={library} updates={updateState} onCheckUpdates={checkUpdates} onShelf={setShelfOf} onMove={(n:any)=>setMoveOf(n)} onOpen={(n:any)=>{clearNew(n);if(n.shelf==='plan')setShelfOf(n,'reading');if(!readingOf(n.id)&&n.chapters?.length){setSelectedNovel(n);setChapterFilter('');openChapter(n,n.chapters[0],0)}else resumeNovel(n)}} onDetails={(n:any)=>{clearNew(n);setSelectedNovel(n);setChapterFilter('');setPage('novel')}} onRemove={removeFromLibrary} onRestore={restoreToLibrary} onSearch={()=>setPage('search')}/>}
  {(page==='novel'||page==='reader'||page==='library')&&error&&<div className="anime-toast error search-toast" role="alert"><NoticeText text={error}/><button aria-label={t('Dismiss')} onClick={()=>setError('')}>×</button></div>}
-{page==='novel'&&selectedNovel&&<NovelDetail onShowNotes={()=>{setNotesNovel(selectedNovel.id);setPage('notes')}} novel={selectedNovel} filter={chapterFilter} setFilter={setChapterFilter} loading={readerLoading} onAdd={library.some(x=>x.id===selectedNovel.id)?undefined:addPreviewNovel} backLabel={library.some(x=>x.id===selectedNovel.id)?undefined:t('Back')} onBack={()=>{const prev=navStack.current[navStack.current.length-1];if(library.some(x=>x.id===selectedNovel.id)){if(prev?.page==='library')goBack();else setPage('library')}else if(!goBack())setPage('library')}} onOpenChapter={(c,i)=>openChapter(selectedNovel,c,i)} onContinue={()=>resumeNovel(selectedNovel)}/>}
+ {moved&&<div className="anime-toast ok search-toast move-toast" role="status"><span>{moved.text}</span><div><button className="undo-btn" onClick={()=>{moved.undo();setMoved(null)}}>{t('Undo')}</button><button aria-label={t('Dismiss')} onClick={()=>{moved.done();setMoved(null)}}>×</button></div></div>}
+ {moveOf&&<MoveSource novel={moveOf} plugins={activePlugins} ensurePlugins={ensureActivePlugins} onCheck={checkMove} onMove={(h,d)=>moveNovel(moveOf,h,d)} onClose={()=>setMoveOf(null)}/>}
+{page==='novel'&&selectedNovel&&<NovelDetail onShowNotes={()=>{setNotesNovel(selectedNovel.id);setPage('notes')}} novel={selectedNovel} filter={chapterFilter} setFilter={setChapterFilter} loading={readerLoading} onAdd={library.some(x=>x.id===selectedNovel.id)?undefined:addPreviewNovel} onMove={library.some(x=>x.id===selectedNovel.id)?()=>setMoveOf(library.find(x=>x.id===selectedNovel.id)):undefined} backLabel={library.some(x=>x.id===selectedNovel.id)?undefined:t('Back')} onBack={()=>{const prev=navStack.current[navStack.current.length-1];if(library.some(x=>x.id===selectedNovel.id)){if(prev?.page==='library')goBack();else setPage('library')}else if(!goBack())setPage('library')}} onOpenChapter={(c,i)=>openChapter(selectedNovel,c,i)} onContinue={()=>resumeNovel(selectedNovel)}/>}
  {page==='reader'&&reader&&(()=>{const total=reader.novel.chapters.length,title=reader.chapter.name||reader.chapter.title||t('Chapter {n}',{n:reader.index+1}),first=reader.index===0,last=reader.index>=total-1
  return <section className={'readerpage rtheme-'+readerPrefs.theme} style={{'--r-size':readerPrefs.size+'px','--r-leading':String(readerPrefs.leading),'--r-width':READER_WIDTHS[readerPrefs.width],'--r-font':READER_FONTS[readerPrefs.font]} as React.CSSProperties}>
   <div className={'readerbar'+(readerBarHidden&&!readerSettingsOpen&&!findOpen?' hidden':'')}>

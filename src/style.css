@@ -1916,3 +1916,29 @@ html.android .rs-foot small{display:none}
    ("E401" and "E1150" were cut on both sides). */
 .episodebadge.long b{font-size:var(--fs-sm);letter-spacing:-.02em}
 .episodebadge.xlong b{font-size:var(--fs-2xs);letter-spacing:-.03em}
+/* Moving a novel to another source (features/migrate.tsx) */
+.move-panel{width:min(680px,100%);max-height:84vh}
+.move-body{overflow:auto;padding:4px 18px 16px;display:grid;gap:12px;align-content:start}
+.move-intro{margin:0;color:var(--text-2);font-size:var(--fs-sm);line-height:1.5}
+.move-body .searchstatus{margin:0}
+.move-all{font-size:var(--fs-sm);color:var(--text-2)}
+.move-empty{margin:4px 0;color:var(--text-2)}
+.move-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.move-hit{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-sunken);overflow:hidden}
+.move-hit.open{border-color:var(--line-accent)}
+.move-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px;padding:8px 10px}
+.move-row .libcover{width:44px;border-radius:6px}
+.move-meta{display:grid;min-width:0}.move-meta b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.move-meta small{color:var(--text-3)}
+.move-detail{padding:2px 12px 12px 66px;display:grid;gap:6px;font-size:var(--fs-sm);color:var(--text-2)}
+.move-detail p{margin:0}.move-detail .spinner{width:12px;height:12px;vertical-align:-1px}
+.move-land b{color:var(--text)}.move-land small{color:var(--text-3)}
+.move-actions{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.move-error{color:var(--text-danger)}
+.move-toast{max-width:min(560px,calc(100vw - 32px))}
+/* A library title whose source no longer answers */
+.lib-trouble{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:2px 0 0!important;color:var(--text-warn)!important;font-size:var(--fs-sm)!important;white-space:normal!important}
+.lib-trouble .icon{width:14px;height:14px}
+.lib-trouble .linkbtn{font-size:var(--fs-sm);text-decoration:underline}
+.trouble-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:10px 0;padding:10px 14px;border:1px solid var(--line-warn);border-radius:var(--radius-md);background:var(--bg-warn);color:var(--text-warn);font-size:var(--fs-sm)}
+.trouble-bar span{flex:1 1 240px}
+@media (max-width:640px){.move-detail{padding-left:12px}.move-row{grid-template-columns:40px 1fr auto}}

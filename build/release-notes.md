@@ -1,3 +1,11 @@
+## NovelReader 0.44.0
+
+- **Changer de source sans perdre ta place.** Quand une source de romans casse, ou qu'une autre est meilleure, le bouton « Changer de source » de la page du roman cherche le même titre ailleurs. Pour chaque source, tu vois ses chapitres et l'endroit où tu reprendras. Le roman y passe avec ta place (le chapitre qui porte le même numéro, même si la liste est rangée autrement), tes signets, tes notes et tes chapitres téléchargés. « Annuler » remet tout comme avant.
+- **Tu es prévenu quand une source ne répond plus.** Un roman dont la source ne marche plus depuis plusieurs jours l'indique dans la bibliothèque (« Source muette depuis 3 jours ») et sur sa page, avec le bouton pour le trouver sur une autre source.
+- **Regarder ensemble : la voix et les caméras reviennent toutes seules après une coupure.** Si un appel lâche (petit souci de wifi, PC qui change de réseau), il est relancé sans quitter le salon vocal ni éteindre la caméra. Pendant ce temps, la bulle de la caméra garde la lettre. Deux personnes qui rejoignent la voix au même moment sont maintenant bien reliées.
+
+---
+
 ## NovelReader 0.43.1
 
 - **La caméra passe même quand la connexion ne marche que dans un sens.** Entre certaines connexions, un appel ne passe que si c'est l'un des deux qui le lance : la caméra de l'un s'affichait chez l'autre, mais pas l'inverse, et il ne restait qu'une bulle avec la lettre qui chargeait sans fin. Maintenant, quand une caméra n'arrive pas, l'application de celui qui regarde va la chercher elle-même, dans le sens qui marche. Pareil pour la voix (celui qui reçoit l'appel rappelle) et pour la diffusion d'une vidéo.
