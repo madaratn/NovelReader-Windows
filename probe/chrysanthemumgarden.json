@@ -1,0 +1,51 @@
+{
+ "id": "chrysanthemumgarden",
+ "name": "Chrysanthemum Garden",
+ "site": "https://chrysanthemumgarden.com",
+ "version": "1.0.4",
+ "url": "https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/english/chrysanthemumgarden.js",
+ "steps": [
+  {
+   "name": "popular",
+   "ok": true,
+   "ms": 201,
+   "value": []
+  },
+  {
+   "name": "search",
+   "ok": false,
+   "ms": 39,
+   "error": "Failed to execute 'json' on 'Response': Unexpected end of JSON input"
+  }
+ ],
+ "requests": [
+  {
+   "url": "https://chrysanthemumgarden.com/books/",
+   "method": "GET",
+   "status": 404,
+   "final": "https://chrysanthemumgarden.com/books/",
+   "headers": {
+    "cf-ray": "a61ba2febfda03ee-DFW",
+    "server": "cloudflare",
+    "server-timing": "cfExtPri"
+   },
+   "ms": 92,
+   "length": 0,
+   "body": ""
+  },
+  {
+   "url": "https://chrysanthemumgarden.com/wp-json/cg/novels",
+   "method": "GET",
+   "status": 404,
+   "final": "https://chrysanthemumgarden.com/wp-json/cg/novels",
+   "headers": {
+    "cf-ray": "a61ba2ff0ff303ee-DFW",
+    "server": "cloudflare",
+    "server-timing": "cfExtPri"
+   },
+   "ms": 37,
+   "length": 0,
+   "body": ""
+  }
+ ]
+}

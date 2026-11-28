@@ -1,0 +1,49 @@
+{
+ "id": "readfrom",
+ "name": "Read From Net",
+ "site": "https://readfrom.net/",
+ "version": "1.1.1",
+ "url": "https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/english/readfrom.js",
+ "steps": [
+  {
+   "name": "popular",
+   "ok": true,
+   "ms": 1448,
+   "value": []
+  },
+  {
+   "name": "search",
+   "ok": true,
+   "ms": 297,
+   "value": []
+  }
+ ],
+ "requests": [
+  {
+   "url": "https://readfrom.net/allbooks/page/1",
+   "method": "GET",
+   "status": 200,
+   "final": "https://readfrom.net/allbooks/page/1",
+   "headers": {
+    "content-type": "text/html",
+    "server": "nginx"
+   },
+   "ms": 1350,
+   "length": 960,
+   "body": "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"><title>Проверка безопасности...</title></head>\n<body>\n<p>Пожалуйста, подождите пару секунд, идет проверка браузера...</p>\n<script>\n(function() {\n    // 1. Проверка на автоматизацию (Selenium, Puppeteer, Playwright)\n    var isBot = navigator.webdriver || \n                !navigator.languages || \n                navigator.languages.length === 0 ||\n                /HeadlessChrome/.test(navigator.userAgent);\n\n    if (isBot) {\n        document.body.innerHTML = \"Доступ ограничен.\";\n        return;\n    }\n\n    // 2. Небольшая задержка + проверка таймеров (боты часто ускоряют setTimeout)\n    var start = Date.now();\n    setTimeout(function() {\n        if (Date.now() - start < 900) return; // Защита от подмены таймеров\n\n        document.cookie = \"bot_verified=passed_154; path=/; max-age=86400; SameSite=Lax\";\n        window.location.replace(window.location.href);\n    }, 1000);\n})();\n</script>\n</body>\n</html>"
+  },
+  {
+   "url": "https://readfrom.net/build_in_search/?q=the",
+   "method": "GET",
+   "status": 200,
+   "final": "https://readfrom.net/build_in_search/?q=the",
+   "headers": {
+    "content-type": "text/html",
+    "server": "nginx"
+   },
+   "ms": 296,
+   "length": 960,
+   "body": "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"><title>Проверка безопасности...</title></head>\n<body>\n<p>Пожалуйста, подождите пару секунд, идет проверка браузера...</p>\n<script>\n(function() {\n    // 1. Проверка на автоматизацию (Selenium, Puppeteer, Playwright)\n    var isBot = navigator.webdriver || \n                !navigator.languages || \n                navigator.languages.length === 0 ||\n                /HeadlessChrome/.test(navigator.userAgent);\n\n    if (isBot) {\n        document.body.innerHTML = \"Доступ ограничен.\";\n        return;\n    }\n\n    // 2. Небольшая задержка + проверка таймеров (боты часто ускоряют setTimeout)\n    var start = Date.now();\n    setTimeout(function() {\n        if (Date.now() - start < 900) return; // Защита от подмены таймеров\n\n        document.cookie = \"bot_verified=passed_154; path=/; max-age=86400; SameSite=Lax\";\n        window.location.replace(window.location.href);\n    }, 1000);\n})();\n</script>\n</body>\n</html>"
+  }
+ ]
+}

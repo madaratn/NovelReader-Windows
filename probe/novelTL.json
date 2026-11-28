@@ -1,0 +1,47 @@
+{
+ "id": "novelTL",
+ "name": "NovelTranslate",
+ "site": "https://noveltranslate.com/",
+ "version": "2.4.1",
+ "url": "https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/english/NovelTranslate[madara].js",
+ "steps": [
+  {
+   "name": "popular",
+   "ok": true,
+   "ms": 339,
+   "value": []
+  },
+  {
+   "name": "search",
+   "ok": true,
+   "ms": 39,
+   "value": []
+  }
+ ],
+ "requests": [
+  {
+   "url": "https://noveltranslate.com/page/1/?s=&post_type=wp-manga",
+   "method": "GET",
+   "status": 200,
+   "final": "https://noveltranslate.com/page/1/?s=&post_type=wp-manga",
+   "headers": {
+    "content-type": "text/html"
+   },
+   "ms": 202,
+   "length": 136,
+   "body": "<!DOCTYPE html><html><head><script>window.onload=function(){window.location.href=\"/lander?post_type=wp-manga&s=\"}</script></head></html>"
+  },
+  {
+   "url": "https://noveltranslate.com/page/1/?s=the&post_type=wp-manga",
+   "method": "GET",
+   "status": 200,
+   "final": "https://noveltranslate.com/page/1/?s=the&post_type=wp-manga",
+   "headers": {
+    "content-type": "text/html"
+   },
+   "ms": 38,
+   "length": 139,
+   "body": "<!DOCTYPE html><html><head><script>window.onload=function(){window.location.href=\"/lander?post_type=wp-manga&s=the\"}</script></head></html>"
+  }
+ ]
+}
