@@ -85,8 +85,27 @@ async function genres(plugin){const p=await loadPlugin(plugin.url);const g=libs.
 async function popular(plugin,{page=1,latest=false,genre=''}={}){const p=await loadPlugin(plugin.url);if(!p||typeof p.popularNovels!=='function')throw Error('popularNovels unavailable');let filters={};for(const [k,f] of Object.entries(p.filters||{}))if(f&&typeof f==='object')filters[k]={type:f.type,value:f.value};if(genre!==''&&genre!=null)filters=libs.withGenre(filters,libs.genreFilter(p.filters),genre);const results=await withDeadline(p.popularNovels(Number(page)||1,{showLatestNovels:!!latest&&!genre,filters}),'Timeout',15000);return (results||[]).map(x=>({name:x.name,path:x.path,cover:x.cover,sourceId:plugin.id,sourceName:plugin.name,lang:plugin.lang}))}
 // (A long novel can take many pages to list its chapters: one minute, not for ever. Without
 // a limit, a site that stops answering left "Opening…" and the check for new chapters waiting.)
-async function parseNovel(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return withDeadline(p.parseNovel(path),'Novel timeout',60000)}
+async function parseNovel(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return allChapters(p,path,await withDeadline(p.parseNovel(path),'Novel timeout',60000))}
+// Sources that list their chapters page by page (LNReader's totalPages + parsePage: Sunovels,
+// Rewayat Club, LightNovelVF, Ranobes…): every page is asked, a few at a time, within a
+// minute. Without a number of pages, pages are asked one after another until one brings nothing new.
+async function allChapters(p,path,novel){
+ if(!novel||typeof p.parsePage!=='function')return novel
+ const have=Array.isArray(novel.chapters)?novel.chapters:[],total=Math.floor(Number(novel.totalPages))
+ const known=Number.isFinite(total)&&total>=1
+ if(have.length&&(!known||total<2))return novel
+ const seen=new Set(have.map(c=>c&&c.path)),chapters=[...have],end=Date.now()+60e3,MAX=300
+ const page=async i=>{try{const r=await withDeadline(p.parsePage(path,String(i)),'Page timeout',20000);return Array.isArray(r&&r.chapters)?r.chapters:[]}catch{return null}}
+ const add=list=>{let n=0;for(const c of list||[])if(c&&c.path&&!seen.has(c.path)){seen.add(c.path);chapters.push(c);n++}return n}
+ if(known){
+  const todo=[];for(let i=have.length?2:1;i<=Math.min(total,MAX);i++)todo.push(i)
+  const got=new Map()
+  await Promise.all(Array.from({length:3},async()=>{while(todo.length&&Date.now()<end){const i=todo.shift();got.set(i,await page(i))}}))
+  for(let i=1;i<=Math.min(total,MAX);i++)add(got.get(i))
+ }else for(let i=1;i<=MAX&&Date.now()<end;i++){const list=await page(i);if(!list||!add(list))break}
+ return{...novel,chapters}
+}
 async function parseChapter(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseChapter!=='function')throw Error('parseChapter unavailable');return withDeadline(p.parseChapter(path),'Chapter timeout',15000)}
 // The app's window is gone (not only hidden): the sources' hidden window goes too.
 function closeSandbox(){if(sandbox)sandbox.close()}
-module.exports={search,popular,genres,parseNovel,parseChapter,configure,closeSandbox,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}
+module.exports={search,popular,genres,parseNovel,parseChapter,configure,closeSandbox,_allChapters:allChapters,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}

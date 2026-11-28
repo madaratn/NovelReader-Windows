@@ -26,6 +26,15 @@ function challengeKind(status, headers, text) {
   return ''
 }
 const isChallenge = (status, headers, text) => !!challengeKind(status, headers, text)
+// A small check page that only sets a fixed cookie and reloads (document.cookie = "name=value";
+// ReadFrom…): the cookie is set directly, no window needed. Computed values are left alone.
+// Same as src/lib/site-check.ts.
+function staticCookies(text) {
+  const out = [], re = /document\.cookie\s*=\s*(["'`])([^"'`\n]+)\1\s*(?=[;,)}\n<]|$)/g
+  let m
+  while ((m = re.exec(String(text || '')))) { const first = m[2].split(';')[0], i = first.indexOf('='); if (i > 0 && i < first.length - 1 && !/[${}+]/.test(first)) out.push({ name: first.slice(0, i).trim(), value: first.slice(i + 1).trim() }) }
+  return out.slice(0, 5)
+}
 
 // A source may only reach web sites: no file:, no other scheme, and not this PC or
 // the home network (the video engine, the phone link and the router live there).
@@ -129,6 +138,13 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
     let a = await go()
     if (a.status !== 200 || Number(a.headers.get('content-length') || 0) < 12000) {
       const kind = challengeKind(a.status, a.headers, a.text())
+      const fixed = kind === 'script' ? staticCookies(a.text()) : []
+      if (fixed.length) {
+        const origin = new URL(String(url)).origin
+        for (const c of fixed) { try { await ses.cookies.set({ url: origin + '/', name: c.name, value: c.value, path: '/' }) } catch {} }
+        const b = await go()
+        if (!challengeKind(b.status, b.headers, b.text())) return toResponse(b)
+      }
       if (kind) {
         // A form post cannot be replayed in a window: pass the check on the site's home page.
         const page = (init.method || 'GET').toUpperCase() === 'GET' ? String(url) : new URL(String(url)).origin + '/'
@@ -144,4 +160,4 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
   return { fetch: fetchBook, solve, isCheckWindow, allowed, solving: () => solving.size, userAgent: ua, partition: PARTITION }
 }
 
-module.exports = { createBookWeb, allowedBookUrl, isChallenge, challengeKind, PARTITION }
+module.exports = { staticCookies, createBookWeb, allowedBookUrl, isChallenge, challengeKind, PARTITION }

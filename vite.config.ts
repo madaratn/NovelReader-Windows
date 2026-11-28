@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
-import { buildSync } from 'esbuild'
+// @ts-ignore - plain CommonJS helper
+import { buildSandbox } from './scripts/build-sandbox.cjs'
 import react from '@vitejs/plugin-react'
 // @ts-ignore - plain CommonJS helper
 import { lightTheme } from './scripts/light-theme.cjs'
@@ -40,16 +41,12 @@ const cspFor = (mode: string): Plugin => ({
 })
 // The book-source sandbox (src/sandbox/plugin-sandbox.ts) as one script of its own,
 // /plugin-sandbox.js: loaded by the sandboxed frame on the phone (platform/plugin-runtime.ts)
-// and by the hidden window on the PC (electron/plugin-sandbox.cjs).
-const sandboxOptions = (mode: string) => ({ entryPoints: ['src/sandbox/plugin-sandbox.ts'], bundle: true, format: 'iife' as const, minify: true, write: false, platform: 'browser' as const, target: mode === 'android' ? ['es2019', 'chrome79'] : ['es2020'], legalComments: 'none' as const, logLevel: 'silent' as const })
-const sandbox = (mode: string): Plugin => {
-  const build = () => buildSync(sandboxOptions(mode)).outputFiles![0].text
-  return {
-    name: 'novelreader-plugin-sandbox',
-    generateBundle() { this.emitFile({ type: 'asset', fileName: 'plugin-sandbox.js', source: build() }) },
-    configureServer(server) { server.middlewares.use('/plugin-sandbox.js', (_req, res) => { res.setHeader('Content-Type', 'text/javascript'); res.end(build()) }) }
-  }
-}
+// and by the hidden window on the PC (electron/plugin-sandbox.cjs). scripts/build-sandbox.cjs.
+const sandbox = (mode: string): Plugin => ({
+  name: 'novelreader-plugin-sandbox',
+  async generateBundle() { this.emitFile({ type: 'asset', fileName: 'plugin-sandbox.js', source: await buildSandbox(mode) }) },
+  configureServer(server) { server.middlewares.use('/plugin-sandbox.js', (_req, res) => { buildSandbox(mode).then(code => { res.setHeader('Content-Type', 'text/javascript'); res.end(code) }, e => { res.statusCode = 500; res.end(String(e)) }) }) }
+})
 // @ts-ignore - JSON import of the version
 import pkg from './package.json'
 
