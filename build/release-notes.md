@@ -1,3 +1,12 @@
+## NovelReader 0.43.1
+
+- **La caméra passe même quand la connexion ne marche que dans un sens.** Entre certaines connexions, un appel ne passe que si c'est l'un des deux qui le lance : la caméra de l'un s'affichait chez l'autre, mais pas l'inverse, et il ne restait qu'une bulle avec la lettre qui chargeait sans fin. Maintenant, quand une caméra n'arrive pas, l'application de celui qui regarde va la chercher elle-même, dans le sens qui marche. Pareil pour la voix (celui qui reçoit l'appel rappelle) et pour la diffusion d'une vidéo.
+- **Quand une caméra ne peut vraiment pas passer, la bulle le dit** : un point d'exclamation à la place du chargement, et la raison dans la discussion (il faut un relais, ou mettre l'application à jour des deux côtés). En agrandissant la bulle, tu lis aussi la raison.
+- **Le rapport de séance détaille chaque appel** : caméras, voix et diffusion, dans quel sens ils passent, s'ils sont connectés, en direct ou par le relais, et le format d'image.
+- **Mets à jour les deux appareils** : la caméra ne peut passer dans l'autre sens que si les deux ont la 0.43.1.
+
+---
+
 ## NovelReader 0.43.0
 
 - **Kol Novel (ملوك الروايات) remarche.** Le site a changé toutes ses pages et la source ne trouvait plus rien. Elle est réécrite pour le nouveau site : listes, recherche, romans, chapitres.

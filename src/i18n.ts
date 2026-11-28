@@ -1399,6 +1399,9 @@ const FR: Record<string, string> = {
   'A repository NovelReader does not know': 'Un dépôt que NovelReader ne connaît pas',
   'Its extensions are programs that run on this device, in the video engine, with access to the internet. NovelReader has not checked them: add it only if you trust where it comes from.': 'Ses extensions sont des programmes qui tournent sur cet appareil, dans le moteur vidéo, avec accès à internet. NovelReader ne les a pas vérifiées : ajoute-le seulement si tu as confiance en sa provenance.',
   'I trust it, add it': 'J’ai confiance, l’ajouter',
+  'The camera of {name} cannot reach you: your connection and theirs do not reach each other. A relay solves it: Options › Connection › Relay (advanced).': 'La caméra de {name} n’arrive pas jusqu’à toi : ta connexion et la sienne ne se joignent pas. Un relais règle ça : Options › Connexion › Relais (avancé).',
+  'The camera of {name} cannot reach you. Update NovelReader, and ask {name} to do the same: it can then come the other way round.': 'La caméra de {name} n’arrive pas jusqu’à toi. Mets NovelReader à jour, et demande à {name} d’en faire autant : elle pourra alors passer dans l’autre sens.',
+  'The camera of {name} connects but shows nothing.': 'La caméra de {name} se connecte mais n’affiche rien.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

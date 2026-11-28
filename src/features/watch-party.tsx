@@ -16,7 +16,7 @@ import{lsGet,lsSet}from'../lib/util'
 import{engineFetch}from'../lib/engine'
 import{ClockSync,posNow,driftFix,describeChange,clockTime,opusMusic,epKey,DRIFT,type Action}from'../lib/party-sync'
 import{StreamSource,streamQuality,canStream}from'./party-stream'
-import{iceConfig,linkOf,validRelay,netTest as runNetTest,relayLabel,netVerdict,type Relay,type Link,type NetTest}from'../lib/party-net'
+import{iceConfig,linkOf,linkFromStats,validRelay,netTest as runNetTest,relayLabel,netVerdict,type Relay,type Link,type NetTest}from'../lib/party-net'
 import{partySound}from'./party-sounds'
 
 export type PartyMedia={kind:'anime'|'series'|'movie',sourceId:string,sourceName?:string,sourcePkg?:string,url:string,name:string,cover?:string,id?:string}
@@ -36,12 +36,14 @@ type Msg={t:'hello',name:string,v?:number}|{t:'welcome',v:number,lock:boolean,ca
 // pc: the connection underneath (its statistics say whether it goes direct or through a relay).
 type Conn={id:string,send:(m:Msg)=>void,onMessage:(cb:(m:Msg)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void,pc?:()=>RTCPeerConnection|undefined}
 type CallKind='voice'|'cam'|'stream'
-type CallStats={state:string,inBytes:number,inFrames:number,outBytes:number,outFrames:number,height:number,fps:number}
+type CallStats={state:string,inBytes:number,inFrames:number,outBytes:number,outFrames:number,height:number,fps:number,codec?:string,via?:'direct'|'relay'}
 // replace: same call, other tracks (the film changes episode). tune: ceiling on the bitrate
 // and the height of a film sent to someone. smooth: a little waiting on arrival (a film is not a call).
-type Call={peer:string,kind:CallKind,stats:()=>Promise<CallStats|null>,limit:(bps:number)=>void,tune:(q:{bps:number,height:number})=>void,replace:(s:MediaStream)=>void,smooth:(ms:number)=>void,answer:(s:MediaStream)=>void,onStream:(cb:(s:MediaStream)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void}
+// pulled: asked the other way round (the one who receives started the call: 'pull'), when
+// calls started by the one who sends do not get through between two networks.
+type Call={peer:string,kind:CallKind,pulled?:boolean,stats:()=>Promise<CallStats|null>,limit:(bps:number)=>void,tune:(q:{bps:number,height:number})=>void,replace:(s:MediaStream)=>void,smooth:(ms:number)=>void,answer:(s:MediaStream)=>void,onStream:(cb:(s:MediaStream)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void}
 // setIce: the servers used by the connections made from now on (a relay given by the host).
-type Transport={host:(code:string,onConn:(c:Conn)=>void)=>Promise<void>,join:(code:string,patience?:number)=>Promise<Conn>,destroy:()=>void,selfId:()=>string,call:(peer:string,s:MediaStream,kind?:CallKind,codec?:string)=>Call,onCall:(cb:(c:Call)=>void)=>void,setIce:(cfg:RTCConfiguration)=>void}
+type Transport={host:(code:string,onConn:(c:Conn)=>void)=>Promise<void>,join:(code:string,patience?:number)=>Promise<Conn>,destroy:()=>void,selfId:()=>string,call:(peer:string,s:MediaStream,kind?:CallKind,codec?:string,pull?:boolean)=>Call,onCall:(cb:(c:Call)=>void)=>void,setIce:(cfg:RTCConfiguration)=>void}
 // The host answered, but the two devices found no path to each other (no direct one, no relay).
 const netFail=()=>t("Your friend's party answered, but your two connections cannot reach each other (one of the networks blocks direct connections). Try another network, for example your phone's connection sharing, or ask the host to set a relay in the options.")
 
@@ -52,7 +54,11 @@ function capBitrate(pc:()=>RTCPeerConnection|undefined,bps:number){let n=0;const
 async function callStats(pc:RTCPeerConnection|undefined):Promise<CallStats|null>{
  if(!pc)return null
  const out:CallStats={state:pc.connectionState,inBytes:0,inFrames:0,outBytes:0,outFrames:0,height:0,fps:0}
- try{(await pc.getStats()).forEach((r:any)=>{if(r.kind!=='video'&&r.mediaType!=='video')return;if(r.type==='inbound-rtp'){out.inBytes+=r.bytesReceived||0;out.inFrames+=r.framesDecoded||0;out.height=r.frameHeight||out.height;out.fps=r.framesPerSecond||out.fps}else if(r.type==='outbound-rtp'){out.outBytes+=r.bytesSent||0;out.outFrames+=r.framesEncoded||0;out.height=out.height||r.frameHeight||0}})}catch{return null}
+ try{const rep=await pc.getStats(),all=new Map<string,any>();let codecId=''
+  rep.forEach((r:any)=>{all.set(r.id,r);if(r.kind!=='video'&&r.mediaType!=='video')return;if(r.type==='inbound-rtp'){out.inBytes+=r.bytesReceived||0;out.inFrames+=r.framesDecoded||0;out.height=r.frameHeight||out.height;out.fps=r.framesPerSecond||out.fps;codecId=r.codecId||codecId}else if(r.type==='outbound-rtp'){out.outBytes+=r.bytesSent||0;out.outFrames+=r.framesEncoded||0;codecId=codecId||r.codecId||''}})
+  // (Which picture format, and whether it goes direct or through a relay: for the party report.)
+  const codec=String(all.get(codecId)?.mimeType||'').replace(/^video\//i,'');if(codec)out.codec=codec
+  const link=linkFromStats(rep);if(link)out.via=link.via}catch{}
  return out}
 // The film sent to someone: a ceiling on the bitrate and on the height of the picture.
 function tuneVideo(pc:()=>RTCPeerConnection|undefined,q:{bps:number,height:number}){let n=0;const go=()=>{const p=pc();const ss=p?.getSenders().filter(x=>x.track?.kind==='video')||[];if(!ss.length){if(++n<20)setTimeout(go,500);return}for(const sd of ss){try{const prm=sd.getParameters();if(!prm.encodings||!prm.encodings.length)prm.encodings=[{}];const h=Number(sd.track?.getSettings().height)||0;prm.encodings[0].maxBitrate=q.bps;prm.encodings[0].scaleResolutionDownBy=h>q.height?h/q.height:1;(prm as any).degradationPreference='balanced';sd.setParameters(prm).catch(()=>{})}catch{}}};go()}
@@ -73,7 +79,9 @@ export function preferVideoCodec(sdp:string,codec:string):string{
  return lines.join('\r\n')}
 const CAM_CODECS=['H264','VP9','VP8']
 // Tests shorten the wait.
-const CAM_WAIT=Number((globalThis as any).__partyCamWait)||7000,CAM_CHECKS=4
+const CAM_WAIT=Number((globalThis as any).__partyCamWait)||7000,CAM_CHECKS=4,CAM_TRIES=5
+// A voice call or a film stream that has not connected after this long is asked the other way round.
+const backWait=()=>Number((globalThis as any).__partyBackWait)||10000
 const PREFIX='novelreader-wp-'
 async function peerTransport(ice:RTCConfiguration):Promise<Transport>{
  const{default:Peer}=await import('peerjs')
@@ -108,10 +116,11 @@ async function peerTransport(ice:RTCConfiguration):Promise<Transport>{
   destroy:()=>{try{peer?.destroy()}catch{}peer=null},
   selfId:()=>String(peer?.id||''),
   setIce:c=>{cfg=c;try{if(peer?.options)peer.options.config=c}catch{}},
-  call:(id,stream,kind='voice',codec='')=>wrapCall(peer.call(id,stream,{metadata:{kind},...(kind==='stream'?{sdpTransform:(sdp:string)=>opusMusic(sdp)}:codec?{sdpTransform:(sdp:string)=>preferVideoCodec(sdp,codec)}:{})})),
+  // (A pull offers to receive: the one asked answers with what it sends.)
+  call:(id,stream,kind='voice',codec='',pull=false)=>wrapCall(peer.call(id,stream,{metadata:{kind,...(pull?{pull:true}:{})},...(pull?{constraints:{offerToReceiveAudio:kind!=='cam',offerToReceiveVideo:kind!=='voice'}}:{}),...(kind==='stream'?{sdpTransform:(sdp:string)=>opusMusic(sdp)}:codec?{sdpTransform:(sdp:string)=>preferVideoCodec(sdp,codec)}:{})})),
   onCall:cb=>{peer.on('call',(mc:any)=>cb(wrapCall(mc)))}
  }
- function wrapCall(mc:any):Call{const kind=kindOf(mc.metadata?.kind);return{peer:String(mc.peer),kind,stats:()=>callStats(mc.peerConnection),limit:bps=>capBitrate(()=>mc.peerConnection,bps),tune:q=>tuneVideo(()=>mc.peerConnection,q),replace:s=>swapTracks(mc.peerConnection,s),smooth:ms=>smoothPlayout(mc.peerConnection,ms),answer:st=>mc.answer(st&&st.getTracks().length?st:undefined,kind==='stream'?{sdpTransform:(sdp:string)=>opusMusic(sdp)}:undefined),onStream:cb=>mc.on('stream',cb),onClose:cb=>{mc.on('close',cb);mc.on('error',cb)},close:()=>{try{mc.close()}catch{}}}}
+ function wrapCall(mc:any):Call{const kind=kindOf(mc.metadata?.kind);return{peer:String(mc.peer),kind,pulled:!!mc.metadata?.pull,stats:()=>callStats(mc.peerConnection),limit:bps=>capBitrate(()=>mc.peerConnection,bps),tune:q=>tuneVideo(()=>mc.peerConnection,q),replace:s=>swapTracks(mc.peerConnection,s),smooth:ms=>smoothPlayout(mc.peerConnection,ms),answer:st=>mc.answer(st&&st.getTracks().length?st:undefined,kind==='stream'?{sdpTransform:(sdp:string)=>opusMusic(sdp)}:undefined),onStream:cb=>mc.on('stream',cb),onClose:cb=>{mc.on('close',cb);mc.on('error',cb)},close:()=>{try{mc.close()}catch{}}}}
 }
 // Tests: two windows of the same browser talk through a BroadcastChannel.
 function fakeTransport():Transport{
@@ -119,12 +128,14 @@ function fakeTransport():Transport{
  let me=Math.random().toString(36).slice(2,8)
  const sig=new BroadcastChannel('wp-voice');chans.push(sig)
  const pcs=new Map<string,RTCPeerConnection>();let onCallCb:(c:Call)=>void=()=>{}
- const mkCall=(peer:string,id:string,pc:RTCPeerConnection,incoming?:RTCSessionDescriptionInit,kind:CallKind='voice'):Call=>{let onS:(s:MediaStream)=>void=()=>{},onC:()=>void=()=>{};pc.ontrack=e=>onS(e.streams[0]);pc.onicecandidate=e=>{if(e.candidate)sig.postMessage({to:peer,from:me,id,ice:e.candidate.toJSON()})};pc.onconnectionstatechange=()=>{if(['closed','failed'].includes(pc.connectionState))onC()}
-  return{peer,kind,stats:()=>(window as any).__partyCamBlack?.(peer,kind)?Promise.resolve({state:'connected',inBytes:0,inFrames:0,outBytes:1,outFrames:1,height:0,fps:0}):callStats(pc),limit:bps=>capBitrate(()=>pc,bps),tune:q=>tuneVideo(()=>pc,q),replace:s=>swapTracks(pc,s),smooth:ms=>smoothPlayout(pc,ms),answer:async st=>{for(const tr of st.getTracks())pc.addTrack(tr,st);await pc.setRemoteDescription(incoming!);let a=await pc.createAnswer();if(kind==='stream'&&a.sdp)a={type:a.type,sdp:opusMusic(a.sdp)};await pc.setLocalDescription(a);sig.postMessage({to:peer,from:me,id,answer:a})},onStream:cb=>{onS=cb},onClose:cb=>{onC=cb},close:()=>{pc.close();sig.postMessage({to:peer,from:me,id,bye:1});onC()}}}
+ // (Tests: a call marked blocked never connects, like one started from a network the other cannot be reached from.)
+ const blocked=new Set<string>()
+ const mkCall=(peer:string,id:string,pc:RTCPeerConnection,incoming?:RTCSessionDescriptionInit,kind:CallKind='voice',pulled=false):Call=>{let onS:(s:MediaStream)=>void=()=>{},onC:()=>void=()=>{};pc.ontrack=e=>onS(e.streams[0]||new MediaStream([e.track]));pc.onicecandidate=e=>{if(e.candidate&&!blocked.has(id))sig.postMessage({to:peer,from:me,id,ice:e.candidate.toJSON()})};pc.onconnectionstatechange=()=>{if(['closed','failed'].includes(pc.connectionState))onC()}
+  return{peer,kind,pulled,stats:()=>(window as any).__partyCamBlack?.(peer,kind)?Promise.resolve({state:'connected',inBytes:0,inFrames:0,outBytes:1,outFrames:1,height:0,fps:0}):callStats(pc),limit:bps=>capBitrate(()=>pc,bps),tune:q=>tuneVideo(()=>pc,q),replace:s=>swapTracks(pc,s),smooth:ms=>smoothPlayout(pc,ms),answer:async st=>{for(const tr of st.getTracks())pc.addTrack(tr,st);await pc.setRemoteDescription(incoming!);let a=await pc.createAnswer();if(kind==='stream'&&a.sdp)a={type:a.type,sdp:opusMusic(a.sdp)};await pc.setLocalDescription(a);sig.postMessage({to:peer,from:me,id,answer:a})},onStream:cb=>{onS=cb},onClose:cb=>{onC=cb},close:()=>{pc.close();sig.postMessage({to:peer,from:me,id,bye:1});onC()}}}
  sig.onmessage=async e=>{const d=e.data;if(d.to!==me)return;const pc=pcs.get(d.id)
-  if(d.offer){const p2=new RTCPeerConnection();pcs.set(d.id,p2);onCallCb(mkCall(d.from,d.id,p2,d.offer,kindOf(d.kind)))}
+  if(d.offer){const p2=new RTCPeerConnection();pcs.set(d.id,p2);if(d.blocked)blocked.add(d.id);onCallCb(mkCall(d.from,d.id,p2,d.offer,kindOf(d.kind),!!d.pull))}
   else if(d.answer&&pc)await pc.setRemoteDescription(d.answer)
-  else if(d.ice&&pc)await pc.addIceCandidate(d.ice).catch(()=>{})
+  else if(d.ice&&pc&&!blocked.has(d.id))await pc.addIceCandidate(d.ice).catch(()=>{})
   // (The other side hung up. Like on the real network, this end is not told at once: whoever
   // needs to know says so in a message, or sees it in the other person's status.)
   else if(d.bye&&pc){pc.close();pcs.delete(d.id)}}
@@ -136,7 +147,7 @@ function fakeTransport():Transport{
   destroy:()=>{for(const p of pcs.values())p.close();pcs.clear();for(const c of chans)try{c.close()}catch{}chans=[]},
   selfId:()=>me,
   setIce:()=>{},
-  call:(peer,stream,kind='voice',codec='')=>{const id=Math.random().toString(36).slice(2);const pc=new RTCPeerConnection();pcs.set(id,pc);const c=mkCall(peer,id,pc,undefined,kind);if(kind==='cam')((window as any).__partyCamCalls=(window as any).__partyCamCalls||[]).push(codec);if(kind==='stream')((window as any).__partyStreamCalls=(window as any).__partyStreamCalls||[]).push({peer,pc});for(const tr of stream.getTracks())pc.addTrack(tr,stream);pc.createOffer().then(async o=>{if(kind==='stream'&&o.sdp)o={type:o.type,sdp:opusMusic(o.sdp)};else if(codec&&o.sdp)o={type:o.type,sdp:preferVideoCodec(o.sdp,codec)};await pc.setLocalDescription(o);sig.postMessage({to:peer,from:me,id,offer:o,kind})});return c},
+  call:(peer,stream,kind='voice',codec='',pull=false)=>{const id=Math.random().toString(36).slice(2);const pc=new RTCPeerConnection();pcs.set(id,pc);const w=window as any,cut=!!w.__partyNoPathOut;if(cut)blocked.add(id);const c=mkCall(peer,id,pc,undefined,kind,pull);if(kind==='cam')(w.__partyCamCalls=w.__partyCamCalls||[]).push(pull?'pull:'+codec:codec);if(kind==='stream')(w.__partyStreamCalls=w.__partyStreamCalls||[]).push({peer,pc,pull});if(kind==='voice')(w.__partyVoiceCalls=w.__partyVoiceCalls||[]).push(peer);for(const tr of stream.getTracks())pc.addTrack(tr,stream);if(pull){if(kind!=='voice')pc.addTransceiver('video',{direction:'recvonly'});if(kind!=='cam')pc.addTransceiver('audio',{direction:'recvonly'})}pc.createOffer().then(async o=>{if(kind==='stream'&&o.sdp)o={type:o.type,sdp:opusMusic(o.sdp)};else if(codec&&o.sdp)o={type:o.type,sdp:preferVideoCodec(o.sdp,codec)};await pc.setLocalDescription(o);sig.postMessage({to:peer,from:me,id,offer:o,kind,pull,blocked:cut})});return c},
   onCall:cb=>{onCallCb=cb}
  }
 }
@@ -147,8 +158,9 @@ type Chat={name:string,text:string,at:number,mine?:boolean,system?:boolean,old?:
 export type View={id:string,state:'asking'|'on'|'error',error:string,why:string,stream:MediaStream|null}
 // v2: the host speaks the newer protocol (clock, presence, streams). synced: this PC's clock is in
 // step with the host's. lock: only the host drives the video. cast: who sends their video to everyone.
-type Snapshot={role:''|'host'|'guest',code:string,status:'idle'|'connecting'|'ready'|'error',error:string,members:Member[],chat:Chat[],unread:number,state:PartyState|null,stateAt:number,voice:'off'|'joining'|'on',muted:boolean,speaking:string[],voiceError:string,selfId:string,waiting:{id:string,name:string}[],missing:PartyMedia|null,missingState:''|'installing'|'error',missingError:string,reconnecting:boolean,ptt:boolean,talking:boolean,cam:'off'|'starting'|'on',camError:string,camLocal:MediaStream|null,cams:{id:string,stream:MediaStream,live?:boolean}[],v2:boolean,synced:boolean,rtt:number|null,lock:boolean,cast:string,presence:Record<string,Presence>,typing:{id:string,name:string}[],count:{at:number,name:string}|null,view:View|null,viewers:string[],cue:string,room:boolean,net:Record<string,Link>}
-const PROTOCOL=2
+type Snapshot={role:''|'host'|'guest',code:string,status:'idle'|'connecting'|'ready'|'error',error:string,members:Member[],chat:Chat[],unread:number,state:PartyState|null,stateAt:number,voice:'off'|'joining'|'on',muted:boolean,speaking:string[],voiceError:string,selfId:string,waiting:{id:string,name:string}[],missing:PartyMedia|null,missingState:''|'installing'|'error',missingError:string,reconnecting:boolean,ptt:boolean,talking:boolean,cam:'off'|'starting'|'on',camError:string,camLocal:MediaStream|null,cams:{id:string,stream:MediaStream,live?:boolean,failed?:string}[],v2:boolean,synced:boolean,rtt:number|null,lock:boolean,cast:string,presence:Record<string,Presence>,typing:{id:string,name:string}[],count:{at:number,name:string}|null,view:View|null,viewers:string[],cue:string,room:boolean,net:Record<string,Link>}
+// 3: calls can be asked the other way round (pull: cameras, film stream, voice call back).
+const PROTOCOL=3
 const FRESH={v2:false,synced:false,rtt:null,lock:false,cast:'',presence:{},typing:[],count:null,view:null,viewers:[],cue:'',room:false,net:{}}
 export const REACTIONS=['😂','❤️','😮','😱','🔥','👏','😢']
 const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -200,6 +212,7 @@ class Party{
  // The host measures each guest's connection; a guest measures its own. Every 4 s.
  private links=new Map<string,Link>()
  private async measureLinks(){
+  this.measureCalls().catch(()=>{})
   const role=this.snap.role,fake=(window as any).__partyNet
   const of=async(c:Conn,id:string)=>{const l=c.pc?await linkOf(c.pc()):typeof fake==='function'?fake(id,this.snap.selfId):null;if(!l)return
    const prev=this.links.get(id);if(!prev||prev.via!==l.via)this.log('link '+(role==='host'?this.names.get(id)||id:'to the host')+': '+l.via+(l.rtt!=null?' '+l.rtt+' ms':''));this.links.set(id,l)}
@@ -235,6 +248,7 @@ class Party{
    out.push('- '+m.name+(m.id===s.selfId?' (this device)':'')+(m.id===s.members[0]?.id?' (host)':'')+' · protocol '+(m.v||1)+(m.voice?' · voice'+(m.muted?' (muted)':''):'')+(m.cam?' · camera':'')+(p?' · '+(p.view?'watches a stream':!p.ep?'no video open':p.buf?'loading':p.playing?'playing':'paused')+' at '+Math.round(p.pos)+' s':'')+(l?' · '+l.via+(l.rtt!=null?' '+l.rtt+' ms':''):''))}}
   out.push('voice: '+s.voice+(s.voiceError?' ('+s.voiceError+')':'')+' · camera: '+s.cam+(s.camError?' ('+s.camError+')':'')+' · stream: '+(s.view?'watching '+this.nameOf(s.view.id)+' ('+s.view.state+(s.view.error?', '+s.view.error:'')+')':s.viewers.length?'sent to '+s.viewers.length:s.cast?'cast by '+this.nameOf(s.cast):'none'))
   if(s.state?.media)out.push('video: '+s.state.media.kind+' · '+(s.state.media.sourceName||s.state.media.sourceId)+' · '+(s.state.playing?'playing':'paused')+' at '+Math.round(s.state.time)+' s')
+  if(this.callDiag.length){out.push('calls:');for(const l of this.callDiag)out.push('- '+l)}
   if(this.events.length){out.push('events:');for(const e of this.events.slice(-60))out.push(clock(e.at)+' '+e.text)}
   return out.join('\n')}
  private lastTestAt=0
@@ -297,7 +311,7 @@ class Party{
   this.forgetTyping(now)
   if(this.snap.count&&(this.hostNow()??now)>this.snap.count.at+1500)this.set({count:null})},1000)}
  private dropGuest(c:Conn){if(!this.conns.includes(c))return;const quiet=this.kicked.delete(c.id);this.log((this.names.get(c.id)||c.id)+(quiet?' removed':' left'));this.links.delete(c.id);this.conns=this.conns.filter(x=>x!==c);this.seen_.delete(c);const n=this.names.get(c.id);this.names.delete(c.id);this.vers.delete(c.id);this.theirs.delete(c.id);this.typingAt.delete(c.id);this.voiceOf.delete(c.id);this.hangUp(c.id);this.stopServing(c.id);if(this.snap.view?.id===c.id)this.dropView();this.noteBuffer(c.id,false,0);if(n&&!quiet){this.system(t('{name} left.',{name:n}));partySound('leave')}if(this.snap.cast===c.id){this.applyCast('');this.sendOpts();this.system(t('The stream for everyone ended.'))}this.sendMembers()}
- private closeLinks(){clearInterval(this.alive);this.alive=null;this.voiceLeave(true);this.camStop(true);for(const c of this.camIn.values()){try{c.close()}catch{}}this.camIn.clear();this.dropView();this.stopServing();this.set({cams:[],typing:[],presence:{},viewers:[],count:null});for(const c of this.conns)c.close();this.conns=[];this.seen_.clear();this.names.clear();this.vers.clear();this.theirs.clear();this.typingAt.clear();this.mine=null;this.voiceOf.clear();this.buffering.clear();this.links.clear();if(Object.keys(this.snap.net).length)this.set({net:{}});this.transport?.destroy();this.transport=null}
+ private closeLinks(){clearInterval(this.alive);this.alive=null;this.voiceLeave(true);this.camStop(true);for(const c of [...this.camIn.values(),...this.camSpare.values()]){try{c.close()}catch{}}this.camIn.clear();this.camSpare.clear();this.camTries.clear();this.camAsked.clear();this.voiceBack.clear();this.callDiag=[];this.dropView();this.stopServing();this.set({cams:[],typing:[],presence:{},viewers:[],count:null});for(const c of this.conns)c.close();this.conns=[];this.seen_.clear();this.names.clear();this.vers.clear();this.theirs.clear();this.typingAt.clear();this.mine=null;this.voiceOf.clear();this.buffering.clear();this.links.clear();if(Object.keys(this.snap.net).length)this.set({net:{}});this.transport?.destroy();this.transport=null}
  private lost(next?:string){
   if(this.recovering||!this.snap.role)return
   const code=this.snap.code,self=this.snap.selfId,members=this.snap.members,hostId=members[0]?.id
@@ -352,7 +366,7 @@ class Party{
    const v=this.snap.view;if(v&&!m.list.some(x=>x.id===v.id))this.dropView();else if(!v&&this.wantView&&m.list.some(x=>x.id===this.wantView))this.watch(this.wantView)
    for(const id of [...this.streamOut.keys()])if(!m.list.some(x=>x.id===id))this.stopServing(id)}
   else if(m.t==='voice'&&host){this.voiceOf.set(from.id,{on:!!m.on,muted:!!m.muted,cam:!!m.cam});if(!m.on)this.hangUp(from.id);this.sendMembers();this.syncCalls()}
-  else if(m.t==='camfix'){if(m.to===self){if(this.snap.cam==='on'&&Number(m.n)>(this.camTry.get(String(m.from))||0)&&Number(m.n)<=3)this.camAgain(String(m.from),Number(m.n))}else if(host){const k=this.conns.find(x=>x.id===m.to);k?.send(m)}}
+  else if(m.t==='camfix'){if(m.to===self){if(this.snap.cam==='on'&&Number(m.n)>(this.camTry.get(String(m.from))||0)&&Number(m.n)<=3)this.camAgain(String(m.from),Number(m.n),true)}else if(host){const k=this.conns.find(x=>x.id===m.to);k?.send(m)}}
   else if(m.t==='chat'){const name=String(m.name||'').slice(0,30);this.addChat({name,text:String(m.text).slice(0,500),at:m.at});if(!this.panelOpen)partySound('message');for(const[id,x]of this.typingAt)if(x.name===name){this.typingAt.delete(id);this.pushTyping()}if(host)this.relay(m,from)}
   else if(m.t==='react'){if(REACTIONS.includes(m.emoji)){this.emitReact(m.emoji,String(m.name||'').slice(0,30));if(host)this.relay(m,from)}}
   else if(m.t==='buffer'&&host)this.noteBuffer(from.id,!!m.on,Number(m.time)||0)
@@ -438,15 +452,16 @@ class Party{
  private quality(){return streamQuality(lsGet('partyQuality')||'',this.streamOut.size,onPhone()||[...this.streamOut.keys()].some(id=>{const l=this.links.get(id)||this.snap.net[id];return!!l&&(l.via==='relay'||(l.rtt??0)>=200)}))}
  /** The quality of what I send changed (options), or the number of viewers did. */
  retune(){const q=this.quality();for(const c of this.streamOut.values())c.tune(q)}
- private async serve(id:string){
-  if(this.snap.status!=='ready'||!id||id===this.snap.selfId)return
-  const no=(why:string)=>this.direct({t:'stream',op:'no',to:id,from:this.snap.selfId,why})
+ // pulled: the viewer asked for it the other way round (my call did not reach it): the answer.
+ private async serve(id:string,pulled?:Call){
+  if(this.snap.status!=='ready'||!id||id===this.snap.selfId){pulled?.close();return}
+  const no=(why:string)=>{pulled?.close();this.direct({t:'stream',op:'no',to:id,from:this.snap.selfId,why})}
   if(lsGet('partyShare')==='0'){no('off');return}
   let st:MediaStream
   try{st=await this.source.start()}catch(e:any){no(/^(novideo|capture)$/.test(String(e?.message))?String(e.message):'capture');if(!this.streamOut.size)this.source.stop();return}
-  if(this.snap.status!=='ready'||!this.transport||!this.snap.members.some(x=>x.id===id)){if(!this.streamOut.size)this.source.stop();return}
+  if(this.snap.status!=='ready'||!this.transport||!this.snap.members.some(x=>x.id===id)){pulled?.close();if(!this.streamOut.size)this.source.stop();return}
   const old=this.streamOut.get(id);if(old){this.streamOut.delete(id);try{old.close()}catch{}}
-  const c=this.transport.call(id,st,'stream');this.streamOut.set(id,c)
+  const c=pulled||this.transport.call(id,st,'stream');if(pulled){pulled.answer(st);this.log('my stream: '+this.nameOf(id)+' asks for it the other way round')}this.streamOut.set(id,c)
   c.onClose(()=>{if(this.streamOut.get(id)===c)this.stopServing(id)})
   this.source.onChange=()=>{const s=this.source.stream();for(const k of this.streamOut.values())k.replace(s);this.retune()}
   this.source.onCue=text=>{for(const k of this.streamOut.keys())this.direct({t:'cue',to:k,from:this.snap.selfId,text})}
@@ -455,7 +470,12 @@ class Party{
   if(!old)this.system(t('{name} is watching your stream.',{name:this.nameOf(id)}))
   // Some videos give no picture to a call (unusual colour formats): after a moment
   // without any picture sent, the picture is redrawn instead (works for every video).
-  setTimeout(async()=>{if(this.streamOut.get(id)!==c)return;const s=await c.stats();if(this.streamOut.get(id)===c&&s&&s.outFrames===0)this.source.redraw()},3500)
+  // (Only on a call that is through: before that, no call sends any picture.)
+  const check=async(n:number,seen:boolean)=>{if(this.streamOut.get(id)!==c)return;const s=await c.stats();if(this.streamOut.get(id)!==c||!s)return
+   if(s.state!=='connected'){if(n<15)setTimeout(()=>check(n+1,false),2000);return}
+   if(!seen&&n>0){setTimeout(()=>check(n+1,true),2000);return}
+   if(s.outFrames===0)this.source.redraw()}
+  setTimeout(()=>check(0,false),3500)
  }
  private stopServing(id?:string){
   const ids=id?[id]:[...this.streamOut.keys()];let n=0
@@ -487,12 +507,18 @@ class Party{
  private retryView(){const v=this.snap.view;if(v&&v.state==='error'&&v.why==='novideo'&&this.snap.presence[v.id]?.can){this.set({view:{...v,state:'asking',error:'',why:''}});this.ask(v.id)}}
  private streamIncoming(c:Call){
   const v=this.snap.view;if(!v||v.id!==c.peer){c.close();return}
-  const old=this.streamIn;this.streamIn=c;this.viewAsked=0;if(old){try{old.close()}catch{}}
-  c.answer(new MediaStream());c.smooth(250)
+  c.answer(new MediaStream());this.takeStream(c)}
+ private takeStream(c:Call){
+  const old=this.streamIn;this.streamIn=c;this.viewAsked=0;if(old&&old!==c){try{old.close()}catch{}}
+  c.smooth(250)
   c.onStream(st=>{c.smooth(250);const cur=this.snap.view;if(this.streamIn===c&&cur)this.set({view:{...cur,state:'on',error:'',why:'',stream:st}})})
   // The call dropped but the sender is still there (its player reloaded, a network hiccup): ask again.
   c.onClose(()=>{if(this.streamIn!==c)return;this.streamIn=null;const cur=this.snap.view;if(!cur)return;this.set({view:{...cur,state:'asking',stream:null},cue:''});setTimeout(()=>{const now=this.snap.view;if(now&&now.id===cur.id&&now.state==='asking'&&!this.streamIn&&this.snap.status==='ready')this.ask(cur.id)},1500)})
- }
+  // Its call did not get through (some pairs of networks only connect when the other one starts): asked the other way round, once.
+  setTimeout(async()=>{if(this.streamIn!==c||c.pulled||!this.transport)return;const st=await c.stats();if(this.streamIn!==c||(st&&(st.state==='connected'||st.inFrames>0)))return
+   if((this.snap.members.find(m=>m.id===c.peer)?.v||1)<3)return
+   this.log('stream of '+this.nameOf(c.peer)+': no path their way ('+(st?.state||'no call')+'), asking for it the other way round')
+   this.takeStream(this.transport.call(c.peer,new MediaStream(),'stream','',true))},backWait())}
  /** What arrives from the stream being watched (height of the picture, pictures a second). */
  viewStats(){return this.streamIn?this.streamIn.stats():Promise.resolve(null)}
  /** Send my video to everyone (the others watch it instead of opening the episode). */
@@ -541,7 +567,7 @@ class Party{
   catch(e:any){this.set({missingState:'error',missingError:String(e?.message||e)})}}
  // ---- Voice channel ----
  private local:MediaStream|null=null
- private calls=new Map<string,{call:Call,audio?:HTMLAudioElement}>()
+ private calls=new Map<string,{call:Call,audio?:HTMLAudioElement,mine?:boolean}>()
  private meter:any=null
  private voiceMsg(){if(this.snap.role==='host'){this.sendMembers();this.syncCalls()}else this.broadcast({t:'voice',on:this.snap.voice==='on',muted:this.snap.muted,cam:this.snap.cam==='on'})}
  async voiceJoin(){
@@ -557,12 +583,22 @@ class Party{
   if(this.snap.voice!=='on'||!this.local||!this.transport)return
   const self=this.transport.selfId()
   for(const m of this.snap.members){if(m.id===self)continue
-   if(m.voice&&!this.calls.has(m.id)&&callOut){this.track(this.transport.call(m.id,this.local))}
+   if(m.voice&&!this.calls.has(m.id)&&callOut){this.track(this.transport.call(m.id,this.local),true)}
    if(!m.voice&&this.calls.has(m.id))this.hangUp(m.id)}
  }
- private incoming(c:Call){if(this.snap.voice!=='on'||!this.local){c.close();return}this.hangUp(c.peer);c.answer(this.local);this.track(c)}
- private track(c:Call){
-  const entry:{call:Call,audio?:HTMLAudioElement}={call:c};this.calls.set(c.peer,entry)
+ private incoming(c:Call){if(this.snap.voice!=='on'||!this.local){c.close();return}this.hangUp(c.peer);c.answer(this.local);this.track(c);this.watchVoice(c)}
+ // A voice call that does not get through (some pairs of networks only connect when the other
+ // one starts): the one who received it calls back (once in a while, and only someone who knows
+ // how to take it: protocol 3).
+ private voiceBack=new Map<string,number>()
+ private watchVoice(c:Call){setTimeout(async()=>{
+  if(this.calls.get(c.peer)?.call!==c||this.snap.voice!=='on'||!this.local||!this.transport)return
+  const st=await c.stats();if(this.calls.get(c.peer)?.call!==c||(st&&st.state==='connected'))return
+  if((this.snap.members.find(m=>m.id===c.peer)?.v||1)<3||Date.now()-(this.voiceBack.get(c.peer)||0)<120000)return
+  this.voiceBack.set(c.peer,Date.now());this.log('voice of '+this.nameOf(c.peer)+': no path their way ('+(st?.state||'no call')+'), calling back')
+  this.hangUp(c.peer);this.track(this.transport.call(c.peer,this.local),true)},backWait())}
+ private track(c:Call,mine=false){
+  const entry:{call:Call,audio?:HTMLAudioElement,mine?:boolean}={call:c,mine};this.calls.set(c.peer,entry)
   c.onStream(st=>{const a=entry.audio||document.createElement('audio');a.autoplay=true;a.dataset.wpVoice=c.peer;a.srcObject=st;a.volume=voiceVolume()*this.personVolume(c.peer);if(!entry.audio){a.style.display='none';document.body.appendChild(a)}entry.audio=a;a.play().catch(()=>{});this.listen(c.peer,st)})
   c.onClose(()=>{if(this.calls.get(c.peer)===entry)this.hangUp(c.peer)})
  }
@@ -587,11 +623,14 @@ class Party{
   catch(e:any){this.set({voiceError:String(e?.message||e)})}}
  voiceLeave(silent=false){for(const id of [...this.calls.keys()])this.hangUp(id);this.local?.getTracks().forEach(tr=>tr.stop());this.local=null;clearInterval(this.meter);this.meter=null;this.levels.clear();const was=this.snap.voice==='on';this.set({voice:'off',muted:false,speaking:[]});if(was&&!silent){this.system(t('You left the voice channel.'));this.voiceMsg()}}
  // ---- Cameras (small bubbles over the video) ----
- // Off by default. Whoever turns their camera on sends it to every other person
- // (video only, small and capped); the others only receive.
- private camOut=new Map<string,Call>()
- private camIn=new Map<string,Call>()
- private route(c:Call){if(c.kind==='cam')this.camIncoming(c);else if(c.kind==='stream')this.streamIncoming(c);else this.incoming(c)}
+ // Off by default. Whoever turns their camera on sends it to every other person (video only,
+ // small and capped): their app calls each one ("push"); the others only receive. Some pairs of
+ // networks only connect when one of the two starts: when a camera's call does not get through,
+ // the one who watches asks for it the other way round ("pull": it calls, the camera answers).
+ private camOut=new Map<string,Call>()     // my camera, called to each person
+ private camPulled=new Map<string,Call>()  // my camera, asked for by someone (calls I answered)
+ private camIn=new Map<string,Call>()      // their cameras, as they reach me
+ private route(c:Call){if(c.kind==='cam'){if(c.pulled)this.camServe(c);else this.camIncoming(c)}else if(c.kind==='stream'){if(c.pulled)this.serve(c.peer,c);else this.streamIncoming(c)}else this.incoming(c)}
  async camStart(){
   if(this.snap.status!=='ready'||this.snap.cam!=='off')return
   this.set({cam:'starting',camError:''})
@@ -600,41 +639,134 @@ class Party{
   catch(e:any){const n=String(e?.name||e);this.set({cam:'off',camError:/NotAllowed|Permission/i.test(n)?(onPhone()?t('The camera is not allowed. Allow it for NovelReader in the settings of the phone (Apps › NovelReader › Permissions).'):t('The camera is not allowed. Check Windows Settings › Privacy › Camera.')):/NotFound|Overconstrained/i.test(n)?t('No camera found.'):/NotReadable|TrackStart/i.test(n)?t('The camera is used by another app.'):String(e?.message||e)});return}
   this.set({cam:'on',camLocal:st});this.voiceMsg();this.syncCams()
  }
- camStop(silent=false){for(const c of this.camOut.values()){try{c.close()}catch{}}this.camOut.clear();this.camTry.clear();this.snap.camLocal?.getTracks().forEach(tr=>tr.stop());const was=this.snap.cam==='on';this.set({cam:'off',camLocal:null});if(was&&!silent)this.voiceMsg()}
+ camStop(silent=false){for(const c of [...this.camOut.values(),...this.camPulled.values()]){try{c.close()}catch{}}this.camOut.clear();this.camPulled.clear();this.camTry.clear();this.snap.camLocal?.getTracks().forEach(tr=>tr.stop());const was=this.snap.cam==='on';this.set({cam:'off',camLocal:null});if(was&&!silent)this.voiceMsg()}
  private syncCams(){
   const self=this.snap.selfId;if(!this.transport)return
   const ids=new Set(this.snap.members.filter(m=>m.id!==self).map(m=>m.id))
-  // Mine to everyone (newcomers included).
-  if(this.snap.cam==='on'&&this.snap.camLocal){for(const id of ids)if(!this.camOut.has(id)){const n=this.camTry.get(id)||0;const c=this.transport.call(id,this.snap.camLocal,'cam',n?CAM_CODECS[(n-1)%CAM_CODECS.length]:'');this.camOut.set(id,c);c.limit(250000);c.onClose(()=>{if(this.camOut.get(id)===c)this.camOut.delete(id)});this.watchCamOut(id,c)}}
+  // Mine to everyone (newcomers included), unless they already ask for it themselves.
+  if(this.snap.cam==='on'&&this.snap.camLocal){for(const id of ids)if(!this.camOut.has(id)&&!this.camPulled.has(id))this.camPush(id)}
   for(const[id,c]of[...this.camOut])if(!ids.has(id)){try{c.close()}catch{}this.camOut.delete(id);this.camTry.delete(id)}
+  for(const[id,c]of[...this.camPulled])if(!ids.has(id)){try{c.close()}catch{}this.camPulled.delete(id)}
   // Theirs: dropped when they turn it off or leave.
   const on=new Set(this.snap.members.filter(m=>m.cam).map(m=>m.id))
   for(const[id,c]of[...this.camIn])if(!on.has(id)){try{c.close()}catch{}this.dropCam(id)}
+  for(const id of [...this.camTries.keys()])if(!on.has(id)){this.camTries.delete(id);this.camAsked.delete(id)}
  }
- // (The new call takes the place first: the bubble stays while the old call closes.)
- private camIncoming(c:Call){const old=this.camIn.get(c.peer);this.camIn.set(c.peer,c);if(old){try{old.close()}catch{}}c.answer(new MediaStream());c.onStream(st=>{const was=this.snap.cams.find(x=>x.id===c.peer);this.set({cams:[...this.snap.cams.filter(x=>x.id!==c.peer),{id:c.peer,stream:st,live:false}]});if(!was||was.stream!==st)this.watchCamIn(c)});c.onClose(()=>{if(this.camIn.get(c.peer)===c)this.dropCam(c.peer)})}
- // ---- A camera that connects but shows nothing (black) ----
- // The viewer checks that pictures really arrive. If none after a few seconds, it
- // asks the sender to call again, which then uses another video format (VP8, H264,
- // VP9 in turn): a black picture usually comes from one PC's encoder or decoder for
- // one format. The sender also checks by itself that its pictures leave. Three tries.
- private camTry=new Map<string,number>()
- private camAsked=new Map<string,number>()
+ private camPush(id:string){
+  const n=this.camTry.get(id)||0,c=this.transport!.call(id,this.snap.camLocal!,'cam',n?CAM_CODECS[(n-1)%CAM_CODECS.length]:'')
+  this.camOut.set(id,c);c.limit(250000);c.onClose(()=>{if(this.camOut.get(id)===c)this.camOut.delete(id)});this.watchCamOut(id,c)}
+ // Someone asks for my camera the other way round (my calls do not reach them): it is the answer.
+ // (My own call stays open beside it: whichever brings pictures first stays, the viewer closes the other.)
+ private camServe(c:Call){
+  if(this.snap.cam!=='on'||!this.snap.camLocal){c.close();return}
+  const id=c.peer,old=this.camPulled.get(id);this.camPulled.set(id,c);if(old&&old!==c){try{old.close()}catch{}}
+  c.answer(this.snap.camLocal);c.limit(250000)
+  c.onClose(()=>{if(this.camPulled.get(id)===c)this.camPulled.delete(id)})
+  this.log('my camera: '+this.nameOf(id)+' asks for it the other way round')}
+ // Their camera reaches me in one call (the one shown). While another way is tried, the earlier
+ // call stays open beside it (spare): the first of the two to bring pictures stays.
+ private camSpare=new Map<string,Call>()
+ private camStreams=new WeakMap<Call,MediaStream>()
+ private camIncoming(c:Call){
+  const id=c.peer,cur=this.camIn.get(id);c.answer(new MediaStream())
+  // (A picture already comes the other way round: the new call is only tried beside it.)
+  if(cur?.pulled&&this.snap.cams.some(x=>x.id===id&&x.live)){this.spare(id,c);this.takeCam(c);return}
+  this.camIn.set(id,c);if(cur){try{cur.close()}catch{}}this.unspare(id);this.takeCam(c)}
+ // Their camera, asked for the other way round (their calls do not reach me), in a given picture format or not.
+ private camPull(id:string,codec='',keep=false){
+  if(!this.transport)return
+  const c=this.transport.call(id,new MediaStream(),'cam',codec,true),old=this.camIn.get(id)
+  this.camIn.set(id,c);if(old){if(keep)this.spare(id,old);else{try{old.close()}catch{}}}
+  this.takeCam(c)}
+ private spare(id:string,c:Call){const sp=this.camSpare.get(id);this.camSpare.set(id,c);if(sp&&sp!==c){try{sp.close()}catch{}}this.watchSpare(id,c)}
+ private unspare(id:string){const sp=this.camSpare.get(id);if(!sp)return;this.camSpare.delete(id);try{sp.close()}catch{}}
+ private takeCam(c:Call){
+  const id=c.peer
+  c.onStream(st=>{this.camStreams.set(c,st);if(this.camIn.get(id)!==c)return;const was=this.snap.cams.find(x=>x.id===id);if(was?.stream===st)return;this.set({cams:[...this.snap.cams.filter(x=>x.id!==id),{id,stream:st,live:false,failed:''}]})})
+  c.onClose(()=>{if(this.camSpare.get(id)===c){this.camSpare.delete(id);return}if(this.camIn.get(id)!==c)return
+   // The one shown closed: the spare, if any, takes its place.
+   const sp=this.camSpare.get(id);if(sp){this.camSpare.delete(id);this.promote(id,sp)}else this.dropCam(id)})
+  if(this.camIn.get(id)===c)this.watchCamIn(c)}
+ private promote(id:string,c:Call){
+  const cur=this.camIn.get(id);this.camIn.set(id,c);if(cur&&cur!==c){try{cur.close()}catch{}}
+  const st=this.camStreams.get(c),was=this.snap.cams.find(x=>x.id===id)
+  if(st&&was?.stream!==st)this.set({cams:[...this.snap.cams.filter(x=>x.id!==id),{id,stream:st,live:false,failed:''}]})
+  this.watchCamIn(c)}
+ private watchSpare(id:string,c:Call){
+  const tick=async()=>{
+   if(this.camSpare.get(id)!==c)return
+   const st=await c.stats();if(this.camSpare.get(id)!==c)return
+   if(st&&st.inFrames>0){this.camSpare.delete(id);this.log('camera of '+this.nameOf(id)+': the earlier call came through');this.promote(id,c);return}
+   setTimeout(tick,1500)}
+  setTimeout(tick,1500)}
+ // ---- A camera whose pictures do not arrive ----
+ // The viewer checks that pictures really arrive. If none after a few seconds:
+ // - the call did not get through (no path that way between the two networks): asked the
+ //   other way round;
+ // - it connects but shows nothing (black: one PC's encoder or decoder for one picture format):
+ //   called again with another format (VP8, H264, VP9 in turn), the same way round.
+ // The sender also checks by itself that its pictures leave. A few tries in all, then the
+ // bubble says why.
+ private camTry=new Map<string,number>()    // sender side: formats tried, per person
+ private camAsked=new Map<string,number>()  // viewer side: formats asked for, per camera
+ private camTries=new Map<string,number>()  // viewer side: tries in all, per camera
  private watchCamIn(c:Call){
-  const id=c.peer;let checks=0
+  const id=c.peer;let checks=0,decided=false
   const tick=async()=>{
    if(this.camIn.get(id)!==c)return
    const st=await c.stats();if(this.camIn.get(id)!==c)return
-   if(st&&st.inFrames>0){this.camAsked.delete(id);if(this.snap.cams.some(x=>x.id===id&&!x.live))this.set({cams:this.snap.cams.map(x=>x.id===id?{...x,live:true}:x)});return}
-   // Still nothing: ask once for this call, then keep looking (the picture may come late).
-   if(++checks===CAM_CHECKS){const n=(this.camAsked.get(id)||0)+1;if(n<=3){this.camAsked.set(id,n);const m:Msg={t:'camfix',to:id,from:this.snap.selfId,n};for(const k of this.conns)k.send(m)}}
+   if(st&&st.inFrames>0){
+    const shown=this.snap.cams.find(x=>x.id===id)
+    if(this.camTries.has(id)||!shown?.live)this.log('camera of '+this.nameOf(id)+': pictures arrive ('+[c.pulled?'asked the other way round':'called by them',st.codec,st.via].filter(Boolean).join(', ')+')')
+    this.camTries.delete(id);this.camAsked.delete(id);this.unspare(id)
+    if(shown&&(!shown.live||shown.failed)){this.set({cams:this.snap.cams.map(x=>x.id===id?{...x,live:true,failed:''}:x)});this.measureCalls().catch(()=>{})}return}
+   if(!decided&&++checks>=CAM_CHECKS){decided=true;this.camDecide(c,st)}
    setTimeout(tick,checks<CAM_CHECKS?CAM_WAIT/CAM_CHECKS:3000)}
   setTimeout(tick,CAM_WAIT/CAM_CHECKS)}
+ private camDecide(c:Call,st:CallStats|null){
+  const id=c.peer,name=this.nameOf(id),n=(this.camTries.get(id)||0)+1;this.camTries.set(id,n)
+  const connected=st?.state==='connected',canPull=(this.snap.members.find(m=>m.id===id)?.v||1)>=3
+  const way=c.pulled?'asked the other way round':'called by them'
+  if(!connected){
+   // No path that way: the other way round, once; after that there is no path at all.
+   if(!c.pulled&&canPull&&n<CAM_TRIES){this.log('camera of '+name+': no path their way ('+(st?.state||'no call')+'), asking for it the other way round');this.camPull(id,'',true);return}
+   if(!c.pulled&&!canPull&&n<2){this.log('camera of '+name+': no path their way, they call again');this.camfix(id);return}
+   this.log('camera of '+name+': no path '+(canPull?'either way':'their way')+' ('+way+', '+(st?.state||'no call')+')');this.camFailed(id,canPull?'path':'old');return}
+  // It connects but no picture comes: another picture format, the same way round.
+  const k=(this.camAsked.get(id)||0)+1
+  if(k>3||n>=CAM_TRIES){this.log('camera of '+name+': connects but shows nothing ('+way+')');this.camFailed(id,'black');return}
+  this.camAsked.set(id,k);this.log('camera of '+name+': connected but no picture ('+way+'), trying the format '+CAM_CODECS[(k-1)%CAM_CODECS.length])
+  if(c.pulled)this.camPull(id,CAM_CODECS[(k-1)%CAM_CODECS.length]);else this.camfix(id,k)}
+ // The sender is asked to call again (with the next picture format).
+ private camfix(id:string,k=(this.camAsked.get(id)||0)+1){this.camAsked.set(id,k);const m:Msg={t:'camfix',to:id,from:this.snap.selfId,n:k};for(const x of this.conns)x.send(m)}
+ // (Said once in the chat too, where it can be read on a phone.)
+ private camSaid=new Set<string>()
+ private camFailed(id:string,why:'path'|'old'|'black'){
+  const name=this.nameOf(id),failed=why==='path'?t('The camera of {name} cannot reach you: your connection and theirs do not reach each other. A relay solves it: Options › Connection › Relay (advanced).',{name}):why==='old'?t('The camera of {name} cannot reach you. Update NovelReader, and ask {name} to do the same: it can then come the other way round.',{name}):t('The camera of {name} connects but shows nothing.',{name})
+  const was=this.snap.cams.find(x=>x.id===id)
+  this.set({cams:[...this.snap.cams.filter(x=>x.id!==id),{id,stream:was?.stream||new MediaStream(),live:false,failed}]})
+  if(!this.camSaid.has(id+why)){this.camSaid.add(id+why);this.system(failed)}
+  this.measureCalls().catch(()=>{})}
  private watchCamOut(id:string,c:Call){
-  setTimeout(async()=>{if(this.camOut.get(id)!==c)return;const st=await c.stats();if(this.camOut.get(id)!==c||!st)return
-   if(st.outFrames===0&&(this.camTry.get(id)||0)<3)this.camAgain(id,(this.camTry.get(id)||0)+1)},CAM_WAIT+2000)}
- private camAgain(id:string,n:number){const c=this.camOut.get(id);if(c){this.camOut.delete(id);try{c.close()}catch{}}this.camTry.set(id,Math.min(n,3));setTimeout(()=>this.syncCams(),400)}
- private dropCam(id:string){this.camIn.delete(id);if(this.snap.cams.some(x=>x.id===id))this.set({cams:this.snap.cams.filter(x=>x.id!==id)})}
+  // (Later than the viewer's own check: it may ask for the camera the other way round first.)
+  setTimeout(async()=>{if(this.camOut.get(id)!==c||this.camPulled.has(id))return;const st=await c.stats();if(this.camOut.get(id)!==c||!st)return
+   if(st.outFrames===0&&(this.camTry.get(id)||0)<3)this.camAgain(id,(this.camTry.get(id)||0)+1)},2*CAM_WAIT+2000)}
+ private camAgain(id:string,n:number,asked=false){
+  // (Asked by the viewer: it wants my calls again, even if it was asking for the camera itself.)
+  const p=this.camPulled.get(id);if(p){if(!asked)return;this.camPulled.delete(id);try{p.close()}catch{}}
+  const c=this.camOut.get(id);if(c){this.camOut.delete(id);try{c.close()}catch{}}this.camTry.set(id,Math.min(n,3));setTimeout(()=>this.syncCams(),400)}
+ private dropCam(id:string){this.camIn.delete(id);this.unspare(id);if(this.snap.cams.some(x=>x.id===id))this.set({cams:this.snap.cams.filter(x=>x.id!==id)})}
+ // What each call of this party carries, kept for the party report (refreshed with the links).
+ private callDiag:string[]=[]
+ private async measureCalls(){
+  const out:string[]=[],line=async(what:string,c:Call)=>{const st=await c.stats().catch(()=>null);out.push(what+' · '+(c.pulled?'asked the other way round':'called by '+(what.startsWith('camera to')||what.startsWith('stream to')?'me':'them'))+' · '+(st?st.state:'no call')+(st?' · '+(st.inFrames||st.outFrames)+' pictures'+(st.codec?' · '+st.codec:'')+(st.via?' · '+st.via:''):''))}
+  for(const[id,c]of this.camIn)await line('camera from '+this.nameOf(id),c)
+  for(const[id,c]of this.camOut)await line('camera to '+this.nameOf(id),c)
+  for(const[id,c]of this.camPulled)await line('camera to '+this.nameOf(id),c)
+  for(const[id,c]of this.streamOut)await line('stream to '+this.nameOf(id),c)
+  if(this.streamIn)await line('stream from '+this.nameOf(this.streamIn.peer),this.streamIn)
+  for(const[id,e]of this.calls){const st=await e.call.stats().catch(()=>null);out.push('voice with '+this.nameOf(id)+' · '+(e.mine?'called by me':'called by them')+' · '+(st?st.state:'no call')+(st?.via?' · '+st.via:''))}
+  this.callDiag=out}
  // Who is speaking: audio level of each voice (and mine), checked 6 times a second.
  private ctx:AudioContext|null=null
  private levels=new Map<string,AnalyserNode>()

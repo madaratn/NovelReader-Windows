@@ -330,7 +330,10 @@ export function PartyCams(){
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);drag.current={end}}
  const node=<div ref={ref} className={'party-cams'+(fs?' in-full':'')+(moving?' moving':'')} style={style} onPointerDown={down} aria-label={t('Cameras')}>
   {list.map(c=><figure key={c.id} className={'cam-bubble'+(big===c.id?' big':'')+(snap.speaking.includes(c.id)?' speaking':'')} onClick={()=>{if(dragged.current){dragged.current=false;return}setBig(b=>b===c.id?'':c.id)}} title={c.me?t('You'):name(c.id)}>
-   <CamVideo stream={c.stream} mirror={c.me}/>{!c.me&&c.live===false&&<span className="cam-wait" role="status" title={t('Waiting for the picture…')}><b>{(name(c.id)||'?').slice(0,1).toUpperCase()}</b><span className="spinner" aria-hidden="true"/></span>}<figcaption>{c.me?t('You'):name(c.id)}</figcaption></figure>)}
+   <CamVideo stream={c.stream} mirror={c.me}/>{!c.me&&c.live===false&&(c.failed
+    // (It did not come through: why, in full when the bubble is opened, and in the chat.)
+    ?<span className="cam-wait cam-failed" role="status" title={c.failed}><b>{(name(c.id)||'?').slice(0,1).toUpperCase()}</b><i aria-hidden="true">!</i><small>{c.failed}</small></span>
+    :<span className="cam-wait" role="status" title={t('Waiting for the picture…')}><b>{(name(c.id)||'?').slice(0,1).toUpperCase()}</b><span className="spinner" aria-hidden="true"/></span>)}<figcaption>{c.me?t('You'):name(c.id)}</figcaption></figure>)}
  </div>
  return createPortal(node,(fs as HTMLElement)||document.body)
 }
