@@ -123,6 +123,28 @@ test('a video whose pictures a call does not take is redrawn for the stream', as
   await expect.poll(frames, { timeout: 10_000 }).toBeGreaterThan(f0 + 10)
 })
 
+// Some pairs of networks only connect when one of the two starts: here nothing started from
+// Ali's PC gets through to Sara, while what Sara starts reaches Ali.
+test('a stream whose call cannot get through is asked for the other way round', async ({ context }) => {
+  test.setTimeout(90_000)
+  const { pages: [a, b] } = await party(context, [{ name: 'Sara', opts: { sources: [] } }])
+  await a.evaluate(() => { (window as any).__partyNoPathOut = true })
+  await b.evaluate(() => { (window as any).__partyBackWait = 3000 })
+  await openEpisode(a)
+  await b.locator('.wp-missing').getByRole('button', { name: 'Watch the stream of Ali' }).click()
+  await expect.poll(() => b.locator('.pt-video').evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 25_000 }).toBe(320)
+  const frames = () => b.evaluate(async () => (await (window as any).__nrParty.viewStats())?.inFrames || 0)
+  const f0 = await frames()
+  await expect.poll(frames, { timeout: 10_000 }).toBeGreaterThan(f0 + 10)
+  expect(await b.evaluate(() => ((window as any).__partyStreamCalls || []).map((c: any) => c.pull))).toEqual([true]) // Sara asked for it herself
+  expect(await a.evaluate(() => ((window as any).__partyStreamCalls || []).length)).toBe(1) // Ali's own call, which never got through
+  // A call that is not through is not taken for a video without pictures (no redrawing).
+  expect(await a.evaluate(() => (window as any).__nrParty.source.drawing)).toBe(false)
+  await expect(a.locator('.wp-chat')).toContainText('Sara is watching your stream.')
+  const said = await b.evaluate(() => (window as any).__nrParty.report() as string)
+  expect(said).toContain('stream of Ali: no path their way')
+})
+
 test('the party starts while the host already watches: the video is loaded again once to be sent, at the same position', async ({ context }) => {
   test.setTimeout(90_000)
   const a = await pc(context, [series(1, 'Lanterns')])
