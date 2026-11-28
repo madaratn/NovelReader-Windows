@@ -141,6 +141,20 @@ function createSubtitles({app,fetchImpl=globalThis.fetch,spawnImpl=spawn,ensureF
   return job
  }
  const aiReady=(size='base')=>fs.existsSync(modelPath(size))&&(fs.existsSync(cliPath())||platform!=='win32')
- return{search,fetchSub,imdbFind,prepare,transcribe,aiReady}
+ // The sound of a stretch of a local stream, to put subtitles back in time (src/lib/sub-sync.ts):
+ // mono, 8 000 samples a second, 16 bits. A few minutes take a few seconds.
+ function sound({src,start=0,dur=300}){
+  if(!LOCAL_SRC.test(String(src)))return Promise.reject(new Error('Only local streams can be read'))
+  return(async()=>{
+   const ff=await ensureFfmpeg(()=>{})
+   return await new Promise((res,rej)=>{const chunks=[];let size=0,err=''
+    const c=spawnImpl(ff,['-hide_banner','-loglevel','error','-ss',String(Math.max(0,Number(start)||0)),'-t',String(Math.max(10,Math.min(600,Number(dur)||300))),'-i',String(src),'-vn','-ac','1','-ar','8000','-f','s16le','pipe:1'],{windowsHide:true})
+    const timer=setTimeout(()=>{try{c.kill()}catch{}},90000)
+    c.stdout.on('data',d=>{chunks.push(d);size+=d.length;if(size>10e6){try{c.kill()}catch{}}})
+    c.stderr&&c.stderr.on('data',d=>{err=(err+String(d)).slice(-1000)})
+    c.on('error',e=>{clearTimeout(timer);rej(e)})
+    c.on('close',()=>{clearTimeout(timer);if(size>=16000)res(Buffer.concat(chunks));else rej(new Error(('No sound: '+err.trim().split('\n').pop()).slice(0,200)))})})
+  })()}
+ return{search,fetchSub,imdbFind,prepare,transcribe,aiReady,sound}
 }
 module.exports={createSubtitles,srtToVtt,assToVtt,decode,vttTime,WHISPER_ZIP,WHISPER_SHA256}

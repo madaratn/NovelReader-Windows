@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('novelReader',{
  subsAiReady:(size)=>ipcRenderer.invoke('subs:aiReady',size),
  subsAiPrepare:(size)=>ipcRenderer.invoke('subs:aiPrepare',size),
  subsAiChunk:(o)=>ipcRenderer.invoke('subs:aiChunk',o),
+ subsSound:(o)=>ipcRenderer.invoke('subs:sound',o),
  onSubsAiProgress:(cb)=>{const f=(_e,p)=>cb(p);ipcRenderer.on('subs:aiProgress',f);return()=>ipcRenderer.removeListener('subs:aiProgress',f)},
  castScan:()=>ipcRenderer.invoke('cast:scan'),
  castStart:(o)=>ipcRenderer.invoke('cast:start',o),

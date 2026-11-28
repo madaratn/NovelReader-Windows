@@ -55,11 +55,13 @@ test('Android: the watch party fits the phone (start, people, options, a watched
   await a.getByRole('button', { name: 'Options for Sara' }).click()
   await a.getByRole('button', { name: 'QR code for a phone' }).click()
   await audit(a, 'people')
-  // A phone watches a stream but cannot send its player: no button and no settings for that
-  await expect(a.locator('.wp-tools button')).toHaveText(['Voice chat', 'Camera'])
+  // An Android phone can also send its video (its engine allows the capture): the button and its settings
+  await expect(a.locator('.wp-tools button')).toHaveText(['Voice chat', 'Camera', 'Stream'])
   await a.locator('.wp-gear').click()
   await expect(a.locator('.wp-options')).toContainText("Hide the others' cameras")
-  await expect(a.locator('.wp-options')).not.toContainText('Quality of the video I send')
+  await expect(a.locator('.wp-options')).toContainText('Quality of the video I send')
+  // The connection: test, report, relay (fits the phone too)
+  await expect(a.getByRole('button', { name: 'Test my connection' })).toBeVisible()
   await audit(a, 'options')
   // Sara watches a stream (the picture is a drawing here): the bars and buttons fit a finger
   await b.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d')!; setInterval(() => { g.fillStyle = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0'); g.fillRect(0, 0, 320, 180) }, 100); const P = (window as any).__nrParty; P.set({ view: { id: P.snap.members[0].id, state: 'on', error: '', why: '', stream: (c as any).captureStream(10) }, cue: 'Hello there', state: { media: { kind: 'series', sourceId: '42', url: '/s/1', name: 'Lanterns' }, episodeUrl: '/ep/1', episodeName: 'S1 E1 - Chapter 1', playing: false, time: 12, rate: 1, by: 'Ali', dur: 600 } }) })
