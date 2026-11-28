@@ -13,11 +13,10 @@ const CHANNEL = 'nr-book-sandbox'
 // Nothing but the script that is given to it; eval for the sources themselves.
 const PAGE = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-eval\'; base-uri \'none\'; form-action \'none\'"><title>Book sources</title>'
 
-function bundleCode() {
+async function bundleCode() {
   const built = path.join(__dirname, '..', 'dist', 'plugin-sandbox.js')
   if (fs.existsSync(built)) return fs.readFileSync(built, 'utf8')
-  const { buildSync } = require('esbuild')
-  return buildSync({ entryPoints: [path.join(__dirname, '..', 'src', 'sandbox', 'plugin-sandbox.ts')], bundle: true, format: 'iife', minify: true, write: false, platform: 'browser', target: ['es2020'], legalComments: 'none', logLevel: 'silent' }).outputFiles[0].text
+  return require('../scripts/build-sandbox.cjs').buildSandbox()
 }
 
 function createPluginSandbox({ app, BrowserWindow, session, ipcMain, onFetch, log = () => {}, code = bundleCode }) {
@@ -92,7 +91,7 @@ function createPluginSandbox({ app, BrowserWindow, session, ipcMain, onFetch, lo
       win = w
       await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE))
       if (gen !== generation) throw Error('The book source page closed')
-      await w.webContents.executeJavaScript(code() + '\n;0')
+      await w.webContents.executeJavaScript((await code()) + '\n;0')
       await ready
       return w
     })()

@@ -11,6 +11,7 @@ import * as cheerio from 'cheerio'
 import dayjs from 'dayjs'
 import * as htmlparser2 from 'htmlparser2'
 import{FilterTypes,NovelStatus,makeStorage,aes,constants,pluginError}from'../platform/plugin-libs'
+import{fixSource}from'./book-fixes'
 
 const g:any=globalThis
 // Where this script runs:
@@ -105,6 +106,8 @@ function requireFor(plugin:string,net:ReturnType<typeof libsFor>){
 // ---- Sources ----
 const plugins=new Map<string,any>()
 function load(url:string,code:string){
+ // (A source repaired here runs in place of the official one, for that version only: book-fixes.ts.)
+ code=fixSource(url,code)
  const module:any={exports:{}},net=libsFor(url)
  // (A source that calls fetch directly gets ours too, never the page's.)
  // eslint-disable-next-line no-new-func
