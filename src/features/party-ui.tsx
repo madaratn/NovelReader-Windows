@@ -12,7 +12,8 @@ import{fullShell,shellOf,togglePlayerFull}from'./player-full'
 import{posNow,epKey,nameHue}from'../lib/party-sync'
 import{STREAM_QUALITY,canSend}from'./party-stream'
 import{partySound,partySoundsOn}from'./party-sounds'
-import{party,useParty,REACTIONS,partyName,roomFixed,roomCode,recentParties,forgetParty,inviteText,inviteLink,voiceVolume,type Member,type Recent}from'./watch-party'
+import{party,useParty,REACTIONS,partyName,roomFixed,roomCode,recentParties,forgetParty,inviteText,inviteLink,voiceVolume,partyRelay,setPartyRelay,type Member,type Recent}from'./watch-party'
+import{linkLevel,netVerdict,validRelay,type Link,type NetTest}from'../lib/party-net'
 
 type Snap=ReturnType<typeof useParty>
 const openPanel=()=>{party.panelOpen=true;party.seen();window.dispatchEvent(new Event('nr-party-open'))}
@@ -38,7 +39,8 @@ export function streamSources(snap:Snap):Member[]{
 function statusOf(m:Member,snap:Snap):{text:string,tone:string,title:string}{
  const p=snap.presence[m.id],st=snap.state
  if(!p)return{text:'',tone:'',title:''}
- const title=p.rtt!=null&&m.id!==snap.members[0]?.id?t('Connection: {n} ms',{n:p.rtt}):''
+ // (The connection has its own sign next to the name.)
+ const title=''
  if(p.view)return{text:t('Stream of {name}',{name:nameOf(snap,p.view)}),tone:'info',title}
  if(!st?.media)return{text:'',tone:'',title}
  if(!p.ep)return{text:t('No video open'),tone:'off',title}
@@ -50,6 +52,11 @@ function statusOf(m:Member,snap:Snap):{text:string,tone:string,title:string}{
  if(Math.abs(gap)<0.6)return{text:t('In sync'),tone:'ok',title}
  return{text:gap>0?t('{n} s ahead',{n}):t('{n} s behind',{n}),tone:'warn',title}
 }
+// How a person reaches the party: three bars (how quick), and in words when pointed at or read aloud.
+export function netLabel(l:Link){const via=l.via==='relay'?t('Through a relay'):t('Direct connection'),ms=l.rtt!=null?' · '+t('{n} ms',{n:l.rtt}):''
+ return linkLevel(l.rtt)==='weak'?t('Weak connection')+' · '+via.toLowerCase()+ms:via+ms}
+function NetBars({l}:{l:Link}){const lv=linkLevel(l.rtt)||'ok',label=netLabel(l)
+ return <span className={'wp-net '+lv+(l.via==='relay'?' relay':'')} role="img" aria-label={label} title={label}><i/><i/><i/></span>}
 function Person({m,snap,open,onToggle}:{m:Member,snap:Snap,open:boolean,onToggle:()=>void}){
  const me=m.id===snap.selfId,host=m.id===snap.members[0]?.id,st=statusOf(m,snap),speaking=snap.speaking.includes(m.id)
  const viewing=snap.view?.id===m.id,canWatch=!me&&!viewing&&streamSources(snap).some(x=>x.id===m.id)
@@ -61,6 +68,7 @@ function Person({m,snap,open,onToggle}:{m:Member,snap:Snap,open:boolean,onToggle
    <span className={'wp-member'+(m.voice?' in-voice':'')+(speaking?' speaking':'')} title={m.voice?(m.muted?t('In the voice channel (muted)'):t('In the voice channel')):''}>{m.voice?(m.muted?<Icon name="mute" inline/>:<Icon name="mic" inline/>):''}{m.cam?<Icon name="camera" inline/>:''}{m.name}{me?' ('+t('you')+')':''}</span>
    {host&&<span className="wp-role" role="img" aria-label={t('Host')} title={t('Host')}><Icon name="crown" inline/></span>}
    {st.text&&<span className={'wp-status '+st.tone} title={st.title}>{st.text}</span>}
+   {snap.net[m.id]&&<NetBars l={snap.net[m.id]}/>}
    {more&&<button className="wp-more" aria-expanded={open} aria-label={t('Options for {name}',{name:m.name})} title={t('Options for {name}',{name:m.name})} onClick={onToggle}><Icon name="more"/></button>}
   </div>
   {open&&more&&<div className="wp-person-more">
@@ -71,6 +79,42 @@ function Person({m,snap,open,onToggle}:{m:Member,snap:Snap,open:boolean,onToggle
   </div>}
  </div>
 }
+
+// ---- Connection: a test of this device's network, a report, the relay ----------------
+const VERDICT:Record<string,()=>string>={good:()=>t('Good for a party.'),'good-relay':()=>t('Good for a party, even with a strict network: the relay takes over.'),'relay-needed':()=>t('Works with most friends. With a friend on 4G or on a strict network, it can fail without a relay.'),blocked:()=>t('Direct connections are blocked here: without a relay, the party cannot connect.'),'relay-broken':()=>t('The relay set here does not answer.')}
+function NetResult({n}:{n:NetTest}){
+ const v=netVerdict(n),relay=['udp','tcp','tls'].filter(k=>(n.relay as any)[k]).map(k=>k.toUpperCase()).join(', ')
+ const line=(ok:boolean|null,text:string)=><li className={ok===null?'':ok?'ok':'warn'}><span aria-hidden="true">{ok===null?'•':ok?'✓':'!'}</span>{text}</li>
+ return <div className="wp-net-test" role="status">
+  <p className={'wp-net-verdict '+(v==='good'||v==='good-relay'?'ok':'warn')}>{VERDICT[v]()}</p>
+  <ul>
+   {line(n.public,n.public?t('Public address found: direct connections are possible.'):t('No public address: this network blocks direct connections (UDP).'))}
+   {n.changing!=null&&line(!n.changing,n.changing?t('This network gives a new address for every contact (frequent on 4G): with a friend in the same case, a relay is needed.'):t('The address stays the same: direct connections work with most networks.'))}
+   {line(n.relay.set?!!relay:null,n.relay.set?(relay?t('The relay answers ({list}).',{list:relay}):t('The relay does not answer: check its address, user and password.')):t('No relay set.'))}
+  </ul></div>}
+function NetSection(){
+ const cur=partyRelay()
+ const[res,setRes]=useState<NetTest|null>(null),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false),[urls,setUrls]=useState(cur?.urls||''),[user,setUser]=useState(cur?.username||''),[pass,setPass]=useState(cur?.credential||''),[saved,setSaved]=useState(''),[bad,setBad]=useState(false)
+ const test=async()=>{setBusy(true);try{setRes(await party.testNet())}finally{setBusy(false)}}
+ const copy=()=>{const text=party.report();(window as any).__lastReport=text;navigator.clipboard?.writeText(text).catch(()=>{});setCopied(true);setTimeout(()=>setCopied(false),4000)}
+ const save=(e:React.FormEvent)=>{e.preventDefault();const r=validRelay({urls,username:user,credential:pass});if(!r){setBad(true);setSaved('');return}setBad(false);setPartyRelay(r);setUrls(r.urls);setSaved(t('Relay saved: the next connections use it.'));setRes(null)}
+ const remove=()=>{setPartyRelay(null);setUrls('');setUser('');setPass('');setBad(false);setSaved(t('Relay removed.'));setRes(null)}
+ return <div className="wp-net-section">
+  <h4>{t('Connection')}</h4>
+  <div className="wp-net-actions"><button onClick={test} disabled={busy}>{busy?<><span className="spinner" aria-hidden="true"/>{t('Testing…')}</>:t('Test my connection')}</button><button onClick={copy}>{copied?'✓ '+t('Report copied'):t('Copy a party report')}</button></div>
+  {copied&&<p className="wp-hint" role="status">{t('Paste it in a message to whoever helps you (no password in it).')}</p>}
+  {res&&<NetResult n={res}/>}
+  <details className="wp-relay"><summary>{cur?t('Relay (advanced): set'):t('Relay (advanced)')}</summary>
+   <p className="wp-hint">{t('A relay lets two networks that block direct connections watch together (4G, strict routers). Some relay services are free with an account: paste here the address, user and password they give. The host gives its relay to the guests during the party.')}</p>
+   <form onSubmit={save} className="wp-relay-form">
+    <label className="wp-field">{t('Address (turn: or turns:)')}<input value={urls} onChange={e=>setUrls(e.target.value)} placeholder="turn:relay.example.com:3478" spellCheck={false} autoCapitalize="off" autoCorrect="off"/></label>
+    <label className="wp-field">{t('User')}<input value={user} onChange={e=>setUser(e.target.value)} autoComplete="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"/></label>
+    <label className="wp-field">{t('Password')}<input type="password" value={pass} onChange={e=>setPass(e.target.value)} autoComplete="new-password"/></label>
+    {bad&&<p className="wp-error" role="alert">{t('Check the relay: an address that starts with turn: or turns:, a user and a password.')}</p>}
+    {saved&&<p className="wp-hint" role="status">{saved}</p>}
+    <div className="wp-net-actions"><button type="submit" className="primary">{t('Save the relay')}</button>{cur&&<button type="button" onClick={remove}>{t('Remove')}</button>}</div>
+   </form></details>
+ </div>}
 
 // ---- Panel ------------------------------------------------------------------------
 function useRecent():Recent[]{const[l,setL]=useState(recentParties);useEffect(()=>{const f=()=>setL(recentParties());window.addEventListener('nr-party-recent',f);return()=>window.removeEventListener('nr-party-recent',f)},[]);return l}
@@ -122,6 +166,8 @@ export function WatchPartyPanel(){
    <form className="wp-join" onSubmit={e=>{e.preventDefault();saveName();party.join(code)}}><input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={7} placeholder={t('Code (6 letters)')} aria-label={t('Watch party code')}/><button type="submit" disabled={code.trim().length<6||snap.status==='connecting'}>{t('Join')}</button></form>
    {recent.length>0&&<div className="wp-recent"><span className="wp-recent-title">{t('Join again')}</span>{recent.map(r=><div className="wp-recent-row" key={r.code}><button className="wp-recent-go" disabled={snap.status==='connecting'} onClick={()=>{saveName();setCode(r.code);party.join(r.code,r.name)}}><span className="wp-avatar" style={{'--hue':nameHue(r.name)} as React.CSSProperties} aria-hidden="true">{r.name.slice(0,1).toUpperCase()}</span><span className="wp-recent-name">{t('Room of {name}',{name:r.name})}</span><code>{r.code}</code></button><button className="wp-x wp-recent-x" aria-label={t('Forget the room of {name}',{name:r.name})} title={t('Forget')} onClick={()=>forgetParty(r.code)}>×</button></div>)}</div>}
    {snap.status==='error'&&<p className="wp-error" role="alert">{snap.error}</p>}
+   {/* (When a party does not connect: test this network, copy a report, set a relay.) */}
+   {snap.status==='error'&&<NetSection/>}
   </div>:<div className="wp-body">
    {snap.status==='connecting'?<p className="wp-help"><span className="spinner"/> {snap.reconnecting?t('Reconnecting to the watch party…'):snap.role==='host'?t('Creating the watch party…'):t('Joining…')}</p>:opts?
     // What is chosen once and left alone has its own page (the gear), out of the way of the party.
@@ -131,11 +177,12 @@ export function WatchPartyPanel(){
      <label className="wp-check"><input type="checkbox" checked={hideCams} onChange={e=>setHideCams(e.target.checked)}/> {t("Hide the others' cameras")}</label>
      {snap.role==='host'&&<label className="wp-check"><input type="checkbox" defaultChecked={lsGet('partyWait')!=='0'} onChange={e=>lsSet('partyWait',e.target.checked?'1':'0')}/> {t('Wait for people whose video is loading')}</label>}
      {snap.role==='host'&&<label className="wp-check"><input type="checkbox" checked={snap.lock} onChange={e=>party.setLock(e.target.checked)}/> {t('Only I control the playback (play, pause, position)')}</label>}
-     {/* (A phone receives a stream but cannot send its player: nothing to choose there.) */}
+     {/* (A device whose browser cannot capture a video, an iPhone, has nothing to choose there.) */}
      {canSend()&&<><label className="wp-check"><input type="checkbox" defaultChecked={lsGet('partyShare')!=='0'} onChange={e=>lsSet('partyShare',e.target.checked?'1':'0')}/> {t('Let the others watch my video when they do not have it')}</label>
      <label className="wp-select"><span><Icon name="signal" inline/>{t('Quality of the video I send')}</span><select defaultValue={lsGet('partyQuality')||''} onChange={e=>{lsSet('partyQuality',e.target.value);party.retune()}}><option value="">{t('Automatic')}</option>{Object.keys(STREAM_QUALITY).map(q=><option key={q} value={q}>{q}p</option>)}</select></label></>}
      <label className="wp-check"><input type="checkbox" defaultChecked={partySoundsOn()} onChange={e=>lsSet('partySounds',e.target.checked?'1':'0')}/> {t('Sounds of the party (someone comes in, leaves, a message)')}</label>
      {snap.voice==='on'&&<p className="wp-hint">{t('Tip: use headphones so the film does not come back through your microphone.')}</p>}
+     <NetSection/>
      <button onClick={()=>setOpts(false)}>{'← '+t('Back')}</button>
     </div>:<>
     {/* What is set once stays on top and scrolls if it must; the chat takes the rest and the message field stays in sight. */}

@@ -269,7 +269,7 @@ async function connect() {
   // Real player: the first working title, opened from the library like a person would.
   // (DASH manifests are not read by the player, on the PC either.)
   const first = (v.results || []).find(x => x.ok && x.kind === 'hls') || (v.results || []).find(x => x.ok && x.kind === 'file')
-  let played = null
+  let played = null, stream = null
   if (first) {
     await evaluate(p => {
       localStorage.setItem('onboarded', '1'); localStorage.setItem('lang', 'en')
@@ -301,6 +301,48 @@ async function connect() {
     console.log('fullscreen:', JSON.stringify(fs1))
     require('child_process').execSync('adb exec-out screencap -p > shots/android-fullscreen.png')
     await evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); return true })
+    // Watch party from the phone: the player's video is captured and sent over a call, as
+    // party-stream.ts does (loaded again with permission when it comes from the engine's
+    // address), then received on a second connection of the same page: pictures decoded.
+    stream = await evaluate(async () => {
+      const sleep = ms => new Promise(r => setTimeout(r, ms))
+      const v = document.querySelector('.remote-player video'), out = { src: String(v.currentSrc || '').slice(0, 60) }
+      let s = null
+      try { s = v.captureStream() } catch (e) { out.first = e.name }
+      if (!s || !s.getVideoTracks().length) {
+        const t = v.currentTime, src = v.currentSrc
+        v.crossOrigin = 'anonymous'; v.src = src; v.currentTime = t; v.muted = true; v.play().catch(() => {})
+        for (let i = 0; i < 40 && v.readyState < 3; i++) await sleep(250)
+        try { s = v.captureStream() } catch (e) { out.second = e.name }
+      }
+      const track = s && s.getVideoTracks()[0]
+      if (!track) return { ...out, ok: false, why: 'no picture track' }
+      out.track = track.readyState
+      const a = new RTCPeerConnection(), b = new RTCPeerConnection()
+      a.onicecandidate = e => { if (e.candidate) b.addIceCandidate(e.candidate).catch(() => {}) }
+      b.onicecandidate = e => { if (e.candidate) a.addIceCandidate(e.candidate).catch(() => {}) }
+      a.addTrack(track, s)
+      await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription)
+      await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription)
+      await sleep(7000)
+      const st = {}
+      ;(await b.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') { st.decoded = r.framesDecoded; st.width = r.frameWidth; st.height = r.frameHeight; st.decoder = r.decoderImplementation } })
+      ;(await a.getStats()).forEach(r => { if (r.type === 'outbound-rtp' && r.kind === 'video') { st.encoded = r.framesEncoded; st.encoder = r.encoderImplementation } })
+      a.close(); b.close()
+      // The sound of the same capture, as the automatic subtitle timing listens to it (sub-sync-run.ts).
+      try {
+        const A = window.AudioContext || window.webkitAudioContext
+        if (s.getAudioTracks().length && A) {
+          const ctx = new A(); if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
+          const an = ctx.createAnalyser(); ctx.createMediaStreamSource(s).connect(an)
+          const buf = new Float32Array(2048); let peak = 0
+          for (let i = 0; i < 20; i++) { await sleep(100); an.getFloatTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x)) }
+          out.sound = { tracks: s.getAudioTracks().length, peak: Math.round(peak * 1000) / 1000, state: ctx.state }; ctx.close()
+        } else out.sound = { tracks: s.getAudioTracks().length }
+      } catch (e) { out.sound = { error: e.name } }
+      return { ...out, ...st, ok: (st.decoded || 0) > 10 }
+    })
+    console.log('watch party stream from the phone:', JSON.stringify(stream))
   }
   // Cloudflare on Android: the app's solver (hidden WebView, FlareSolverr API) passes a
   // check page, then the engine fetches through it and keeps the clearance.
@@ -454,6 +496,7 @@ async function connect() {
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
   if (!played || played.step !== 'playing') { console.error('The player did not play'); process.exit(1) }
+  if (!stream || !stream.ok) { console.error('The phone cannot send its video to a watch party'); process.exit(1) }
   console.log('Android smoke test OK')
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

@@ -74,3 +74,42 @@ test('live watch party over PeerJS: a friend without the source watches the host
   // In step with the host's clock over the real connection
   expect(await b.evaluate(() => (window as any).__nrParty.snap.synced)).toBe(true)
 })
+
+// Two networks that block direct connections, through the relay set in the options (a
+// relay of our own on the test machine, LIVE_TURN): the party connects, each side says
+// it goes through a relay, the stream arrives, and the test of the connection sees the
+// relay. A third device with no path at all is told so.
+test('live watch party through a relay only: joins, says "through a relay", the stream arrives; no path at all is explained', async ({ browser }) => {
+  test.skip(!process.env.LIVE_TURN, 'needs a relay on the test machine (LIVE_TURN=ip:port)')
+  test.setTimeout(180_000)
+  const relay = JSON.stringify({ urls: 'turn:' + process.env.LIVE_TURN + ' turn:' + process.env.LIVE_TURN + '?transport=tcp', username: 'test', credential: 'test' })
+  const ca = await browser.newContext(), cb = await browser.newContext(), cc = await browser.newContext()
+  const a = await partyPc(ca, [series(1, 'Lanterns')], { real: true, storage: { partyRelay: relay } })
+  const b = await partyPc(cb, [], { real: true, sources: [], storage: { partyRelay: relay } })
+  // (Only relayed paths, as between two networks that give a new address for every contact.)
+  for (const p of [a, b]) await p.evaluate(() => { (window as any).__partyIce = { iceTransportPolicy: 'relay' } })
+  const code = await start(a)
+  await join(b, 'Sara', code)
+  await expect(a.locator('.wp-member')).toHaveText(['Ali (you)', 'Sara'], { timeout: 45_000 })
+  await expect(a.locator('.wp-person', { hasText: 'Sara' }).locator('.wp-net')).toHaveAttribute('aria-label', /^(Through a relay|Weak connection · through a relay)/, { timeout: 20_000 })
+  await expect(b.locator('.wp-person', { hasText: 'Sara' }).locator('.wp-net')).toHaveAttribute('aria-label', /relay/i, { timeout: 20_000 })
+  await openEpisode(a)
+  await b.locator('.wp-missing').getByRole('button', { name: 'Watch the stream of Ali' }).click({ timeout: 30_000 })
+  await expect.poll(() => b.locator('.pt-video').evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 45_000 }).toBe(320)
+  const frames = () => b.evaluate(async () => (await (window as any).__nrParty.viewStats())?.inFrames || 0)
+  const f0 = await frames()
+  await expect.poll(frames, { timeout: 15_000 }).toBeGreaterThan(f0 + 10)
+  // The test of the connection sees the relay answering (the stream view is closed first: it covers the page)
+  await b.getByRole('button', { name: 'Close the stream' }).click()
+  await expect(b.locator('.party-theater')).toHaveCount(0)
+  await b.locator('.wp-x[aria-label="Minimize"]').click({ timeout: 3000 }).catch(() => {})
+  await b.locator('.wp-open').click()
+  await b.locator('.wp-gear').click()
+  await b.getByRole('button', { name: 'Test my connection' }).click()
+  await expect(b.locator('.wp-net-test')).toContainText('The relay answers (UDP', { timeout: 20_000 })
+  // Someone with no path at all (relayed paths only, and no relay): told why, not "wrong code"
+  const c = await partyPc(cc, [], { real: true })
+  await c.evaluate(() => { (window as any).__partyIce = { iceTransportPolicy: 'relay', iceServers: [] } })
+  await join(c, 'Omar', code)
+  await expect(c.locator('.wp-error')).toContainText("Your friend's party answered, but your two connections cannot reach each other", { timeout: 40_000 })
+})

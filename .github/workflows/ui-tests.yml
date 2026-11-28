@@ -36,6 +36,14 @@ jobs:
         run: npm run build:android && npx playwright test -c playwright.android.config.ts
       # Watch party over the real public PeerJS server: depends on an outside
       # service, so it reports but does not block.
+      # A relay on this machine (coturn) for the live party through a relay only.
+      - name: Relay for the live watch party
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y coturn >/dev/null; sudo systemctl stop coturn 2>/dev/null || true; sudo pkill turnserver || true
+          IP=$(hostname -I | awk '{print $1}'); echo "LIVE_TURN=$IP:3479" >> $GITHUB_ENV
+          sudo turnserver -n --listening-ip=$IP --relay-ip=$IP --listening-port=3479 --min-port=49160 --max-port=49200 --user=test:test --realm=novelreader --lt-cred-mech --no-tls --no-dtls --fingerprint --log-file=stdout > turn.log 2>&1 &
+          sleep 2; tail -3 turn.log
       - name: Live watch party (PeerJS)
         continue-on-error: true
         env:

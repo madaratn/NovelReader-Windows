@@ -9,6 +9,8 @@ import{useCast}from'./cast'
 import{useAudioFix}from'./audio-fix'
 import{party}from'./watch-party'
 import{capturable}from'./party-stream'
+import{findTiming}from'./sub-sync-run'
+import{vttCues}from'../lib/sub-sync'
 import React,{useEffect,useRef,useState}from'react'
 import type HlsT from'hls.js'
 // hls.js (about a third of the app's code) is loaded when a video needs it, not at start.
@@ -124,7 +126,9 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const[subTr,setSubTr]=useState<{busy:boolean,auto:boolean,error:string}>(()=>({busy:false,auto:localStorage.getItem('subAutoTranslate')==='1',error:''}))
  const subLang=useSubtitleLang(),trLang=()=>subLang,trLangName=()=>(TRANSLATE_LANGS.find(([c])=>c===trLang())||['',trLang()])[1]
  const translateSubs=async(i:number)=>{const src=extSubs[i];if(!src||subTr.busy)return;setSubTr(x=>({...x,busy:true,error:''}))
-  try{const vtt=String(src.text||'');if(!vtt)throw new Error(t('No subtitle text'));const out=await translateVtt(vtt,trLang(),window.novelReader.translate!);const url=URL.createObjectURL(new Blob([out],{type:'text/vtt'}));const name=trLangName()+' ('+t('translated')+')';const entry={src:url,name,label:name+' #auto',lang:trLang().slice(0,2),auto:true}
+  try{const vtt=String(src.srcText||src.text||'');if(!vtt)throw new Error(t('No subtitle text'));const out=await translateVtt(vtt,trLang(),window.novelReader.translate!);const url=URL.createObjectURL(new Blob([out],{type:'text/vtt'}));const name=trLangName()+' ('+t('translated')+')'
+   // (The translation keeps the times of the lines it comes from, and so their timing.)
+   const entry={src:url,name,label:name+' #auto',lang:trLang().slice(0,2),auto:true,text:out,srcText:vtt,base:src.base||src.id||('#'+i)}
    setExtSubs(list=>{const next=[...list.filter((x:any)=>!x.auto),entry];setTimeout(()=>setSubIndex(next.length-1),0);return next})}
   catch(e:any){setSubTr(x=>({...x,error:t('Translation failed:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'')}))}
   finally{setSubTr(x=>({...x,busy:false}))}}
@@ -132,6 +136,12 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  useEffect(()=>{if(!subTr.auto||!extSubs.length||extSubs.some((x:any)=>x.auto&&x.lang===trLang().slice(0,2))||!window.novelReader.translate)return;const want=trLang().slice(0,2),names:Record<string,RegExp>={fr:/fr|fran/i,en:/^en|engl/i,es:/^es|spa|espa/i,de:/^de|germ|deut/i,it:/^it|ital/i,pt:/^pt|portu/i,ar:/^ar|arab/i};const re=names[want]||new RegExp('^'+want,'i');if(extSubs.some((x:any)=>re.test(String(x.name||x.lang))))return;const base=Math.max(0,extSubs.findIndex((x:any)=>/^en|engl/i.test(String(x.name))));translateSubs(base)},[extSubs.length,subTr.auto,subLang])
  const showExtSub=(list:any[],i:number)=>{const el=ref.current;if(!el)return;const want=i>=0?list[i]?.label:null;for(let n=0;n<el.textTracks.length;n++){const t=el.textTracks[n];if(list.some(x=>x.label===t.label))t.mode=t.label===want?'showing':'disabled'}}
  useEffect(()=>{if(extSubs.length&&!hlsSubs.length)showExtSub(extSubs,subIndex)},[extSubs,subIndex,hlsSubs.length])
+ // Subtitles found online: put back in time once, by themselves, as soon as the film plays.
+ useEffect(()=>{const entry:any=extSubs[subIndex],el=ref.current;if(!el||!entry||!String(entry.id||'').startsWith('online:')||lsGet('subAutoSync')==='0')return
+  const sid=String(video?.streamUrl||'')+'|'+entry.id;if(syncedSubs.current.has(sid))return;syncedSubs.current.add(sid)
+  const go=()=>{runSync(true)}
+  if(el.readyState>=2){const id=setTimeout(go,300);return()=>clearTimeout(id)}
+  el.addEventListener('loadeddata',go,{once:true});return()=>el.removeEventListener('loadeddata',go)},[extSubs,subIndex])
  // Intro/outro markers from the source (Video.timestamps: Opening / Ending).
  const stamps=(Array.isArray(video?.timestamps)?video.timestamps:[]).filter((x:any)=>Number(x?.end)>Number(x?.start))
  const seg=stamps.find((x:any)=>nowT>=Number(x.start)&&nowT<Number(x.end)-1)
@@ -155,7 +165,48 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  // Subtitle style (size / colour / background) and timing offset.
  const updSub=(patch:any)=>setSubStyle(x=>{const n={...x,...patch};try{localStorage.setItem('subStyle',JSON.stringify({...n,offset:0}))}catch{}return n})
  const cueBase=useRef(new WeakMap<any,[number,number]>())
- useEffect(()=>{const apply=()=>{const el=ref.current;if(!el)return;for(let i=0;i<el.textTracks.length;i++){const cues=el.textTracks[i].cues;if(!cues)continue;for(let j=0;j<cues.length;j++){const c:any=cues[j];let b=cueBase.current.get(c);if(!b){b=[c.startTime,c.endTime];cueBase.current.set(c,b)}const st=Math.max(0,b[0]+subStyle.offset),en=Math.max(st+0.05,b[1]+subStyle.offset);if(Math.abs(c.startTime-st)>0.001){c.startTime=st;c.endTime=en}}}};apply();if(!subStyle.offset)return;const id=setInterval(apply,1000);return()=>clearInterval(id)},[subStyle.offset,video?.streamUrl])
+ // (Subtitles made for the film at another speed are also stretched: scale, found by the automatic timing.)
+ const[subScale,setSubScale]=useState(1)
+ useEffect(()=>{const apply=()=>{const el=ref.current;if(!el)return;for(let i=0;i<el.textTracks.length;i++){const cues=el.textTracks[i].cues;if(!cues)continue;for(let j=0;j<cues.length;j++){const c:any=cues[j];let b=cueBase.current.get(c);if(!b){b=[c.startTime,c.endTime];cueBase.current.set(c,b)}const st=Math.max(0,b[0]*subScale+subStyle.offset),en=Math.max(st+0.05,b[1]*subScale+subStyle.offset);if(Math.abs(c.startTime-st)>0.001||Math.abs(c.endTime-en)>0.001){c.startTime=st;c.endTime=en}}}};apply();if(!subStyle.offset&&subScale===1)return;const id=setInterval(apply,1000);return()=>clearInterval(id)},[subStyle.offset,subScale,video?.streamUrl])
+ // ---- Subtitles put back in time by themselves (features/sub-sync-run.ts) ----
+ // On demand ("Auto"), and by itself for subtitles found online (they are often made for
+ // another cut of the film). The change can be undone.
+ const[sync,setSync]=useState<{state:'idle'|'busy'|'done'|'fail',text:string,undo:{offset:number,scale:number}|null,auto?:boolean}>({state:'idle',text:'',undo:null})
+ const syncAbort=useRef<AbortController|null>(null),syncedSubs=useRef(new Set<string>())
+ // A timing found for one subtitle file is for that file only (a translation of it shares it):
+ // other subtitles put back the timing there was before it (or the one found for them), coming
+ // back to the file brings its timing back, another video starts again. Turning subtitles off
+ // changes nothing.
+ type Timing={offset:number,scale:number}
+ const syncFor=useRef<{key:string,before:Timing}|null>(null),syncMemo=useRef(new Map<string,Timing&{before:Timing}>()),lastKey=useRef('')
+ const curSub:any=subIndex>=0?extSubs[subIndex]:null
+ const subKey=curSub?String(video?.streamUrl||'')+'|'+String(curSub.base||curSub.id||('#'+subIndex)):''
+ const putTiming=(x:Timing)=>{updSub({offset:x.offset});setSubScale(x.scale)}
+ useEffect(()=>{syncAbort.current?.abort();setSync({state:'idle',text:'',undo:null});lastKey.current='';syncMemo.current.clear();const s=syncFor.current;if(!s)return;syncFor.current=null;putTiming(s.before)},[video?.streamUrl])
+ useEffect(()=>{if(!subKey||subKey===lastKey.current)return;const prev=lastKey.current;lastKey.current=subKey;if(!prev)return
+  syncAbort.current?.abort();setSync({state:'idle',text:'',undo:null})
+  const s=syncFor.current,memo=syncMemo.current.get(subKey),now={offset:subStyle.offset,scale:subScale}
+  if(s&&s.key===prev){syncMemo.current.set(prev,{...now,before:s.before});if(memo){syncFor.current={key:subKey,before:memo.before};putTiming(memo)}else{syncFor.current=null;putTiming(s.before)}}
+  else if(memo){syncFor.current={key:subKey,before:now};putTiming(memo)}},[subKey])
+ const runSync=async(auto=false)=>{
+  const el=ref.current,entry:any=extSubs[subIndex];if(!el||!entry?.text)return
+  const cues=vttCues(entry.text);if(cues.length<8){if(!auto)setSync({state:'fail',text:t('Not enough subtitle lines to compare.'),undo:null});return}
+  syncAbort.current?.abort();const ac=new AbortController();syncAbort.current=ac
+  const key=subKey,before=syncFor.current?.key===key?syncFor.current.before:{offset:subStyle.offset,scale:subScale}
+  setSync({state:'busy',text:t('Reading the sound of the film…'),undo:null,auto})
+  const r=await findTiming(el,String(video?.streamUrl||el.currentSrc||''),cues,(step,done,total)=>{if(!ac.signal.aborted)setSync({state:'busy',text:step==='reading'?t('Reading the sound of the film…'):t('Listening to the film… {n} / {total} s',{n:done||0,total:total||0}),undo:null,auto})},ac.signal,auto).catch(()=>null)
+  if(ac.signal.aborted)return
+  const fail=(text:string)=>setSync({state:'fail',text,undo:null,auto})
+  if(!r)return fail(t('The sound of this video cannot be read here: set the timing by hand.'))
+  if(!r.ok)return fail(r.why==='no-speech'?t('No speech heard here: try again during a dialogue.'):r.why==='few-lines'?t('Not enough subtitle lines here to compare: try again a bit further in the film.'):t('The right timing could not be found for sure: set it by hand.'))
+  putTiming(r);syncFor.current={key,before};syncMemo.current.set(key,{offset:r.offset,scale:r.scale,before})
+  const moved=Math.abs(r.offset-before.offset)>0.05||r.scale!==before.scale,n=(r.offset>0?'+':'')+r.offset.toFixed(1).replace('.',',')
+  setSync({state:'done',text:moved?t('Subtitles moved by {n} s.',{n})+(r.scale!==1?' '+t('Speed adjusted to the film.'):''):t('The subtitles were already in time.'),undo:moved?before:null,auto})
+ }
+ const undoSync=()=>{const u=sync.undo;if(!u)return;putTiming(u);syncFor.current=null;syncMemo.current.delete(subKey);setSync({state:'idle',text:'',undo:null})}
+ const cancelSync=()=>{syncAbort.current?.abort();setSync({state:'idle',text:'',undo:null})}
+ // (A result found by itself shows over the film for a few seconds, with a way back.)
+ useEffect(()=>{if(!sync.auto||sync.state==='busy'||sync.state==='idle')return;const id=setTimeout(()=>setSync(s=>s.auto?{...s,auto:false}:s),8000);return()=>clearTimeout(id)},[sync.auto,sync.state])
  const tapSeek=useDoubleTapSeek(ref,video?.streamUrl);const[mini,setMini]=useState(false)
  // Full screen is the whole player (features/player-full.ts); the phone keeps the system's.
  const shell=!nativePlayer(),{full,idle}=usePlayerFull(ref)
@@ -253,8 +304,10 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
    <span>{t('Colour')}</span><div className="rs-seg">{[['white',t('White')],['yellow',t('Yellow')]].map(([v,l])=><button key={v} className={subStyle.color===v?'on':''} onClick={()=>updSub({color:v})}>{l}</button>)}</div>
    <span>{t('Background')}</span><div className="rs-seg">{[['none',t('None')],['shadow',t('Shadow')],['box',t('Box')]].map(([v,l])=><button key={v} className={subStyle.bg===v?'on':''} onClick={()=>updSub({bg:v})}>{l}</button>)}</div>
    {extSubs.length>0&&window.novelReader.translate&&<><span>{t('Translate')}</span><div className="sub-translate"><SubLangPicker label=""/>{subTr.busy?<span>{t('Translating the subtitles…')}</span>:extSubs[subIndex]?.auto?<span>{'✓ '+t('Translated subtitles shown')}</span>:<button disabled={subIndex<0} onClick={()=>translateSubs(subIndex)}>{t('Translate into {lang}',{lang:trLangName()})}</button>}<label className="sub-auto"><input type="checkbox" checked={subTr.auto} onChange={e=>{localStorage.setItem('subAutoTranslate',e.target.checked?'1':'0');setSubTr(x=>({...x,auto:e.target.checked}))}}/> {t('Always, when there is no subtitle in this language')}</label>{subTr.error&&<small className="sub-err">{subTr.error}</small>}</div></>}
-   <span>{t('Timing')}</span><div className="sub-offset"><button onClick={()=>updSub({offset:Math.round((subStyle.offset-0.5)*10)/10})}>−0,5 s</button><b>{(subStyle.offset>0?'+':'')+subStyle.offset.toFixed(1).replace('.',',')+' s'}</b><button onClick={()=>updSub({offset:Math.round((subStyle.offset+0.5)*10)/10})}>+0,5 s</button>{subStyle.offset!==0&&<button onClick={()=>updSub({offset:0})}>{t('Reset')}</button>}</div>
-  </div>}<audio ref={audioRef} style={{display:'none'}}/>{fix.node}<div className={'player-stage cue-'+subStyle.size+' cue-'+subStyle.color+' cue-bg-'+subStyle.bg}>{mini&&<div className="mini-bar"><span className="mini-drag">{info?.title||video?.videoTitle||''}</span><button onClick={()=>setMiniMode(false)} title={t('Back to the app (Esc)')}>{'⤢ '+t('Back to the app')}</button></div>}{cast.panel}{tapSeek}<video ref={ref} controls autoPlay playsInline {...(shell?{controlsList:'nofullscreen',onDoubleClick:(e:React.MouseEvent)=>{e.preventDefault();togglePlayerFull(ref.current)}}:{})} style={{width:'100%',maxHeight:'70vh',background:'#000'}}
+   <span>{t('Timing')}</span><div className="sub-timing"><div className="sub-offset"><button onClick={()=>updSub({offset:Math.round((subStyle.offset-0.5)*10)/10})}>−0,5 s</button><b>{(subStyle.offset>0?'+':'')+subStyle.offset.toFixed(1).replace('.',',')+' s'}{subScale!==1?' · ×'+subScale.toFixed(3).replace('.',','):''}</b><button onClick={()=>updSub({offset:Math.round((subStyle.offset+0.5)*10)/10})}>+0,5 s</button>{(subStyle.offset!==0||subScale!==1)&&<button onClick={()=>{putTiming({offset:0,scale:1});syncFor.current=null;syncMemo.current.delete(subKey);setSync({state:'idle',text:'',undo:null})}}>{t('Reset')}</button>}{extSubs[subIndex]?.text&&!hlsSubs.length&&<button className="sub-sync-btn" disabled={sync.state==='busy'} aria-label={t('Auto: put the subtitles in time by themselves')} title={t('Put the subtitles in time by themselves: the sound of the film is compared with the lines')} onClick={()=>runSync()}>{t('Auto')}</button>}</div>
+    {sync.state!=='idle'&&<div className={'sub-sync '+sync.state} role="status">{sync.state==='busy'&&<span className="spinner" aria-hidden="true"/>}<span>{sync.text}</span>{sync.undo&&<button onClick={undoSync}>{t('Undo')}</button>}{sync.state==='busy'&&<button onClick={cancelSync}>{t('Cancel')}</button>}</div>}
+    {extSubs.some((x:any)=>String(x.id||'').startsWith('online:'))&&<label className="sub-auto-sync"><input type="checkbox" defaultChecked={lsGet('subAutoSync')!=='0'} onChange={e=>lsSet('subAutoSync',e.target.checked?'1':'0')}/> {t('Put subtitles found online in time by themselves')}</label>}</div>
+  </div>}<audio ref={audioRef} style={{display:'none'}}/>{fix.node}<div className={'player-stage cue-'+subStyle.size+' cue-'+subStyle.color+' cue-bg-'+subStyle.bg}>{mini&&<div className="mini-bar"><span className="mini-drag">{info?.title||video?.videoTitle||''}</span><button onClick={()=>setMiniMode(false)} title={t('Back to the app (Esc)')}>{'⤢ '+t('Back to the app')}</button></div>}{cast.panel}{sync.auto&&sync.state==='done'&&sync.undo&&<div className="sub-sync-note" role="status"><span>{sync.text}</span><button onClick={undoSync}>{t('Undo')}</button></div>}{tapSeek}<video ref={ref} controls autoPlay playsInline {...(shell?{controlsList:'nofullscreen',onDoubleClick:(e:React.MouseEvent)=>{e.preventDefault();togglePlayerFull(ref.current)}}:{})} style={{width:'100%',maxHeight:'70vh',background:'#000'}}
   onLoadedMetadata={e=>{e.currentTarget.playbackRate=rate;if(audioRef.current)audioRef.current.playbackRate=rate}} onVolumeChange={e=>{rememberVolume(e.currentTarget);if(audioRef.current)audioRef.current.volume=e.currentTarget.volume}}
   onTimeUpdate={e=>{setNowT(e.currentTarget.currentTime);{const el=e.currentTarget,now=el.currentTime,dt=now-watchTick.current.t;watchTick.current.t=now;if(!el.paused&&!el.seeking&&dt>0&&dt<2.5){watchTick.current.acc+=dt/(el.playbackRate||1);if(watchTick.current.acc>=15){bumpWatch({s:watchTick.current.acc});watchTick.current.acc=0}}}const ae=audioRef.current;if(ae&&audioHlsRef.current&&Math.abs(ae.currentTime-e.currentTarget.currentTime)>.5)ae.currentTime=e.currentTarget.currentTime;const now=Date.now();if(now-lastSave.current>4000){lastSave.current=now;save(e.currentTarget)}}}
   onPlaying={()=>onPlaying?.()} onPlay={()=>{const ae=audioRef.current;if(ae&&audioHlsRef.current){ae.currentTime=ref.current?.currentTime||0;ae.play().catch(()=>{})}}} onPause={e=>{audioRef.current?.pause();save(e.currentTarget)}}
