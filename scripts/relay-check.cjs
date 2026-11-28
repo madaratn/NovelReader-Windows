@@ -22,6 +22,11 @@ const SERVERS = [
   ['Open Relay, UDP 80', { urls: 'turn:openrelay.metered.ca:80', ...OPEN }],
   ['Open Relay, TCP 443', { urls: 'turn:openrelay.metered.ca:443?transport=tcp', ...OPEN }],
   ['Open Relay, TLS 443', { urls: 'turns:openrelay.metered.ca:443?transport=tcp', ...OPEN }],
+  ['PeerJS server, UDP 3478', { urls: 'turn:0.peerjs.com:3478', ...PEERJS }],
+  ['freeturn, UDP 3478', { urls: 'turn:freeturn.net:3478', username: 'free', credential: 'free' }],
+  ['freeturn, TCP 3478', { urls: 'turn:freeturn.net:3478?transport=tcp', username: 'free', credential: 'free' }],
+  ['freeturn, TLS 5349', { urls: 'turns:freeturn.tel:5349', username: 'free', credential: 'free' }],
+  ...(process.env.LOCAL_TURN ? [['Local coturn, UDP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3478', username: 'test', credential: 'test' }], ['Local coturn, TCP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3478?transport=tcp', username: 'test', credential: 'test' }]] : []),
   ['Google STUN', { urls: 'stun:stun.l.google.com:19302' }],
   ['Cloudflare STUN', { urls: 'stun:stun.cloudflare.com:3478' }],
 ]
