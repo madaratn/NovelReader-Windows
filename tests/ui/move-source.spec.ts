@@ -102,11 +102,10 @@ test('a title whose source no longer answers says so, in the library and on its 
   expect(JSON.parse((await ls(page, 'library'))!)[0]).toMatchObject({ fails: 0 })
 })
 
-test('a source set aside by the check: its titles show the way out at once (from the card menu too)', async ({ page }) => {
+test('a source set aside by the check: its titles show the way out at once', async ({ page }) => {
   await start(page, { storage: { bookFails: JSON.stringify({ src1: { n: 3, at: Date.now() - DAY } }) } })
   const card = page.locator('.libcard', { hasText: 'Shadow Slave' })
   await expect(card.locator('.lib-trouble')).toContainText('Source silent for 3 days')
-  await card.locator('.more-btn').click()
-  await card.locator('.more-pop').getByRole('button', { name: 'Change source' }).click()
+  await card.locator('.lib-trouble').getByRole('button', { name: 'Change source' }).click()
   await expect(page.getByRole('dialog', { name: 'Move to another source' })).toBeVisible()
 })
