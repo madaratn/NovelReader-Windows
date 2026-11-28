@@ -2,11 +2,10 @@ name: Book source probe
 # Records what some book sources receive from their sites, as the PC app fetches them
 # (scripts/book-probe.cjs), and keeps it on the branch probe-data to repair them offline.
 on:
-  workflow_dispatch:
-    inputs:
-      ids:
-        description: Source ids (comma separated)
-        required: true
+  # (A pushed list of sources, scripts/probe-ids.txt, on this branch: workflows only run by
+  # hand once they are on the default branch.)
+  push:
+    branches: [screens/book-probe]
 permissions:
   contents: write
 jobs:
@@ -25,7 +24,7 @@ jobs:
         run: |
           node node_modules/electron/install.js
           npx vite build >/dev/null
-          xvfb-run -a npx electron --no-sandbox scripts/book-probe.cjs probe-out "${{ inputs.ids }}"
+          xvfb-run -a npx electron --no-sandbox scripts/book-probe.cjs probe-out "$(tr -d ' \n' < scripts/probe-ids.txt)"
       - name: Keep the answers on the branch probe-data
         run: |
           git config --global user.name "probe"; git config --global user.email "probe@users.noreply.github.com"
