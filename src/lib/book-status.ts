@@ -44,4 +44,16 @@ export function bookAsideReason(id:string,now=Date.now()):''|'check'|'device'{
  if(f&&f.n>=FAIL_DAYS&&now-f.at<RETRY_DAYS*DAY)return'device'
  return''}
 export const bookSetAside=(id:string,now=Date.now())=>!!bookAsideReason(id,now)
+// A novel of the library whose source no longer answers: the source is set aside (down for
+// days by the published check, or on this device), or this novel's own checks for new
+// chapters failed 3 times or more over 2 days at least. since: when it started.
+export type Trouble={why:'aside'|'fails',since:number}
+export function novelTrouble(n:any,now=Date.now()):Trouble|null{
+ const id=String(n?.source?.id||'');if(!id)return null
+ const r=bookAsideReason(id,now)
+ if(r==='check')return{why:'aside',since:Number(readJson('bookDead',{})[id])||now}
+ if(r==='device'){const f:Streak|undefined=readJson('bookFails',{})[id];return{why:'aside',since:f?f.at-(f.n-1)*DAY:now}}
+ const fails=Number(n?.fails)||0,since=Number(n?.failSince)||0
+ return fails>=3&&since&&now-since>=2*DAY?{why:'fails',since}:null}
+export const troubleDays=(tr:Trouble,now=Date.now())=>Math.max(1,Math.round((now-tr.since)/DAY))
 export function keepBookSource(id:string){const l:string[]=readJson('bookKeep',[]);if(!l.includes(id))lsSet('bookKeep',JSON.stringify([...l,id]));const f=readJson('bookFails',{});delete f[id];lsSet('bookFails',JSON.stringify(f));window.dispatchEvent(new Event('nr-book-scan'))}

@@ -5,6 +5,7 @@ import{lsGet,lsSet,timeAgo}from'../lib/util'
 import{EmptyState,Cover,Icon,MoreMenu,GenreFilter,useShowMore,useShowAround,ViewToggle}from'../ui/common'
 import{useCardView}from'../lib/card-view'
 import{useAnnotations}from'./annotations'
+import{novelTrouble,troubleDays}from'../lib/book-status'
 
 // ---- Novel library ----------------------------------------------------------
 export type ReadingState={index:number,path?:string,scroll?:number,at?:number}
@@ -16,7 +17,7 @@ export function shelfOf(n:any,r:ReadingState|null,total:number):Shelf{if(SHELVES
 export type LibSort='recent'|'added'|'title'|'unread'
 export type Removed={novel:any,position:number,reading:string|null}
 export type UpdateState={running:boolean,done:number,total:number,found:number,failed:number,at:number}
-export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,onRemove,onRestore,onSearch,onShelf}:{library:any[],updates:UpdateState,onCheckUpdates:()=>void,onShelf:(n:any,shelf:Shelf)=>void,onOpen:(n:any)=>void,onDetails:(n:any)=>void,onRemove:(n:any)=>Removed,onRestore:(r:Removed)=>void,onSearch:()=>void}){
+export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,onRemove,onRestore,onSearch,onShelf,onMove}:{library:any[],updates:UpdateState,onCheckUpdates:()=>void,onShelf:(n:any,shelf:Shelf)=>void,onMove?:(n:any)=>void,onOpen:(n:any)=>void,onDetails:(n:any)=>void,onRemove:(n:any)=>Removed,onRestore:(r:Removed)=>void,onSearch:()=>void}){
  const[shelf,setShelf]=useState<'all'|Shelf>(()=>{const v=lsGet('libraryShelf');return v&&SHELVES.some(x=>x.id===v)?v as Shelf:'all'}),[filter,setFilter]=useState(''),[sort,setSort]=useState<LibSort>(()=>(lsGet('librarySort') as LibSort)||'recent'),[undo,setUndo]=useState<Removed|null>(null)
  useEffect(()=>{if(!undo)return;const t=setTimeout(()=>setUndo(null),7000);return()=>clearTimeout(t)},[undo])
  const rows=library.map(n=>{const r=readingOf(n.id),total=Number(n.chapterCount)||n.chapters?.length||0,done=r?r.index+1:0;return{n,r,total,done,left:Math.max(0,total-done),shelf:shelfOf(n,r,total)}})
@@ -49,9 +50,10 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
      <h2 title={n.name}><button className="libtitle" onClick={()=>onDetails(n)}>{n.name}</button></h2>
      {Number(n.newChapters)>0&&<span className="newbadge">{t('+{n} new',{n:n.newChapters})}</span>}
      <p>{[n.author,n.source?.name].filter(Boolean).join(' · ')}</p>
+     {(()=>{const tr=onMove?novelTrouble(n):null;return tr&&<p className="lib-trouble" role="note"><Icon name="alert" inline/>{plural(troubleDays(tr),'Source silent for {n} day','Source silent for {n} days')}<button className="linkbtn" onClick={e=>{e.stopPropagation();onMove!(n)}}>{t('Change source')}</button></p>})()}
      <div className="libbar" title={t('{done} of {total} chapters',{done,total})}><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
      <small>{r?`${done} / ${total} · ${t('{n} left',{n:left})}${r.at?' · '+timeAgo(r.at):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
-     <div className="libraryactions"><button className="primary" onClick={()=>onOpen(n)} aria-label={posters&&r?t('Continue · Ch. {n}',{n:r.index+1}):undefined}>{posters?<><Icon name="playsolid" inline/>{r?t('Ch. {n}',{n:r.index+1}):t('Read')}</>:r?t('Continue · Ch. {n}',{n:r.index+1}):t('Start reading')}</button><MoreMenu><label className="more-field"><span>{t('Shelf')}</span><select className="shelfselect" value={sh} aria-label={t('Shelf')} onChange={e=>onShelf(n,e.target.value as Shelf)}>{SHELVES.map(x=><option key={x.id} value={x.id}>{t(x.label)}</option>)}</select></label><button className="removebtn" onClick={()=>setUndo(onRemove(n))}><Icon name="trash" inline/>{t('Remove from the library')}</button></MoreMenu></div>
+     <div className="libraryactions"><button className="primary" onClick={()=>onOpen(n)} aria-label={posters&&r?t('Continue · Ch. {n}',{n:r.index+1}):undefined}>{posters?<><Icon name="playsolid" inline/>{r?t('Ch. {n}',{n:r.index+1}):t('Read')}</>:r?t('Continue · Ch. {n}',{n:r.index+1}):t('Start reading')}</button><MoreMenu><label className="more-field"><span>{t('Shelf')}</span><select className="shelfselect" value={sh} aria-label={t('Shelf')} onChange={e=>onShelf(n,e.target.value as Shelf)}>{SHELVES.map(x=><option key={x.id} value={x.id}>{t(x.label)}</option>)}</select></label>{onMove&&<button onClick={()=>onMove(n)}><Icon name="swap" inline/>{t('Change source')}</button>}<button className="removebtn" onClick={()=>setUndo(onRemove(n))}><Icon name="trash" inline/>{t('Remove from the library')}</button></MoreMenu></div>
     </div></article>)}</section>{showMore.more}</>}
   </>}
   {undo&&<div className="anime-toast ok lib-undo" role="status"><span>{t('Removed “{name}”.',{name:undo.novel.name})}</span><div><button className="undo-btn" onClick={()=>{onRestore(undo);setUndo(null)}}>{t('Undo')}</button><button aria-label={t('Dismiss')} onClick={()=>setUndo(null)}>×</button></div></div>}
@@ -61,7 +63,7 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
 // ---- Novel detail (chapter list) ---------------------------------------------
 // onAdd: the title is not in the library (opened from a search): it can be read as
 // it is, and added with one button.
-export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onContinue,onShowNotes,onAdd,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,backLabel?:string}){
+export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onContinue,onShowNotes,onAdd,onMove,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,backLabel?:string}){
  const notesCount=useAnnotations().filter(a=>a.novelId===novel.id).length
  const chapters:any[]=novel.chapters||[],total=chapters.length||Number(novel.chapterCount)||0
  const r=readingOf(novel.id),current=r?r.index:-1,done=r?r.index+1:0
@@ -109,6 +111,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
     <h1>{novel.name}</h1>
     {onAdd&&<div className="preview-bar" role="status"><span>{t('Not in your library: you can read it as it is.')}</span><button className="primary" onClick={onAdd}>{'＋ '+t('Add to library')}</button></div>}
     <p>{[novel.author||t('Unknown author'),novel.source?.name].filter(Boolean).join(' · ')}</p>
+    {(()=>{const tr=onMove?novelTrouble(novel):null;return tr&&<div className="trouble-bar" role="status"><span>{plural(troubleDays(tr),'{source} has not answered for {n} day: its chapters may not open any more.','{source} has not answered for {n} days: its chapters may not open any more.').replace('{source}',String(novel.source?.name||'?'))}</span><button className="primary" onClick={onMove}>{t('Find it on another source')}</button></div>})()}
     <div className="libbar"><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
     <small>{r?`${t('{done} / {total} read',{done,total})} · ${t('{n} left',{n:Math.max(0,total-done)})}${r.at?' · '+t('last read {when}',{when:timeAgo(r.at)}):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
     <div className="offlinebar">{dl&&dl.done<dl.total?<><span className="spinner" aria-hidden="true"/><span>{t('Downloading chapters {done} / {total}…',{done:dl.done,total:dl.total})}</span><button onClick={()=>{dlToken.current++;setDl(null)}}>{t('Stop')}</button></>:<>
@@ -116,7 +119,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
       <select value={dlCount} aria-label={t('How many chapters to download')} onChange={e=>{setDlCount(e.target.value);lsSet('offlineBatch',e.target.value)}}><option value="10">{t('Next {n} chapters',{n:10})}</option><option value="50">{t('Next {n} chapters',{n:50})}</option><option value="all">{t('All remaining chapters')}</option></select>
       <button onClick={download} disabled={!chapters.length}>{t('Download')}</button>
       {offline.size>0&&<button className="ghostbtn" onClick={removeDownloads}>{t('Delete downloads')}</button>}</>}</div>
-     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{r&&<button onClick={()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}</div>
+     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{r&&<button onClick={()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}</div>
    </div>
   </section>
   <section className="chapterarea">

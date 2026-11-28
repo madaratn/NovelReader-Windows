@@ -33,6 +33,18 @@ export function removeAnnotation(id: string) {
   let gone: Record<string, number> = {}; try { gone = JSON.parse(lsGet('annotationsRemoved') || '{}') || {} } catch {}
   gone[id] = Date.now(); lsSet('annotationsRemoved', JSON.stringify(gone))
 }
+// A novel moved to another source: its notes go with it (each to its chapter there).
+export function moveAnnotations(fromId: string, toId: string, toName: string, place: (path: string, index: number) => { path: string, index: number } | null) {
+  const list = readAnnotations(); let changed = false
+  const next = list.map(a => { if (a.novelId !== fromId) return a; changed = true; const m = place(a.chapterPath, a.chapterIndex); return { ...a, novelId: toId, novelName: toName, ...(m ? { chapterPath: m.path, chapterIndex: m.index } : {}), at: Date.now() } })
+  if (changed) write(next)
+}
+/** Notes as they were (undoing a move): each one by its id. */
+export function putAnnotations(items: Annotation[]) {
+  if (!items.length) return
+  const byId = new Map(items.map(a => [a.id, { ...a, at: Date.now() }]))
+  write(readAnnotations().map(a => byId.get(a.id) || a))
+}
 export function useAnnotations(): Annotation[] {
   const [list, setList] = useState<Annotation[]>(readAnnotations)
   useEffect(() => { const on = () => setList(readAnnotations()); window.addEventListener(EVENT, on); window.addEventListener('storage', on); return () => { window.removeEventListener(EVENT, on); window.removeEventListener('storage', on) } }, [])
