@@ -240,7 +240,7 @@ class Party{
   const s=this.snap,now=Date.now(),clock=(at:number)=>{try{return new Date(at).toTimeString().slice(0,8)}catch{return''}}
   const ua=navigator.userAgent,platform=/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Mac OS/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'?'
   const mine=partyRelay(),out=['NovelReader '+__APP_VERSION__+' · '+platform+' · watch party report · '+new Date(now).toISOString(),
-   'role: '+(s.role||'none')+' · status: '+s.status+(s.reconnecting?' (reconnecting)':'')+(s.code?' · code '+s.code:'')+' · host protocol '+(s.v2?2:1)+' · clock '+(s.synced?'in step':'not yet')+(s.rtt!=null?' · round trip '+s.rtt+' ms':''),
+   'role: '+(s.role||'none')+' · status: '+s.status+(s.reconnecting?' (reconnecting)':'')+(s.code?' · code '+s.code:'')+' · host protocol '+(s.members[0]?.v||(s.v2?2:1))+' · clock '+(s.synced?'in step':'not yet')+(s.rtt!=null?' · round trip '+s.rtt+' ms':''),
    'relay: '+(mine?'set here ('+relayLabel(mine)+')':'none set here')+(this.sharedRelay?' · given by the host ('+relayLabel(this.sharedRelay)+')':'')]
   if(s.error)out.push('error: '+s.error)
   if(this.lastTest){const n=this.lastTest;out.push('connection test at '+clock(this.lastTestAt)+': '+netVerdict(n)+' · public address '+(n.public?'yes':'no')+' · address changes for every contact '+(n.changing==null?'unknown':n.changing?'yes':'no')+' · relay '+(n.relay.set?['udp','tcp','tls'].filter(k=>(n.relay as any)[k]).join('+')||'no answer':'none')+' · '+n.ms+' ms'+(n.errors.length?' · '+n.errors.join(' | '):''))}
