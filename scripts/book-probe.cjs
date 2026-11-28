@@ -17,7 +17,7 @@ const limit = (p, ms, what) => Promise.race([p, new Promise((_, ko) => setTimeou
   fs.mkdirSync(OUT, { recursive: true })
   const web = require('../electron/book-web.cjs').createBookWeb({ session, BrowserWindow, showWhenStuck: false, log: m => console.log('   ', m) })
   let requests = []
-  runner.configure({ ...web, fetch: async (url, init) => {
+  const recFetch = async (url, init) => {
     const t = Date.now()
     try {
       const r = await web.fetch(url, init)
@@ -26,14 +26,15 @@ const limit = (p, ms, what) => Promise.race([p, new Promise((_, ko) => setTimeou
       requests.push({ url: String(url), method: (init && init.method) || 'GET', sent: init && init.body ? String(init.body).slice(0, 2000) : undefined, status: r.status, final: r.url, headers, ms: Date.now() - t, length: body.length, body: body.slice(0, 350000) })
       return r
     } catch (e) { requests.push({ url: String(url), method: (init && init.method) || 'GET', error: String(e && e.message || e), ms: Date.now() - t }); throw e }
-  } })
+  }
+  runner.configure({ ...web, fetch: recFetch })
   const all = await (await fetch(MANIFEST)).json()
   // Pages asked as they are ("https://…", "|"-separated header lines after it, e.g. Cookie: a=b).
   for (const item of IDS.split(',').map(s => s.trim()).filter(s => /^https?:\/\//.test(s))) {
     const [url, ...lines] = item.split('|'), headers = {}
     for (const l of lines) { const i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim()] = l.slice(i + 1).trim() }
     requests = []
-    try { await limit(web.fetch(url, { headers }), 60000, 'page') } catch (e) { console.log(url, e.message) }
+    try { await limit(recFetch(url, { headers }), 60000, 'page') } catch (e) { console.log(url, e.message) }
     fs.writeFileSync(path.join(OUT, 'page-' + url.replace(/^https?:\/\//, '').replace(/[^a-z0-9._-]/gi, '_').slice(0, 120) + '.json'), JSON.stringify({ url, headers, requests }, null, 1))
     console.log('page', url, requests.map(r => r.status || r.error).join(' '))
   }
