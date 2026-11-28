@@ -329,6 +329,17 @@ async function connect() {
       ;(await b.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') { st.decoded = r.framesDecoded; st.width = r.frameWidth; st.height = r.frameHeight; st.decoder = r.decoderImplementation } })
       ;(await a.getStats()).forEach(r => { if (r.type === 'outbound-rtp' && r.kind === 'video') { st.encoded = r.framesEncoded; st.encoder = r.encoderImplementation } })
       a.close(); b.close()
+      // The sound of the same capture, as the automatic subtitle timing listens to it (sub-sync-run.ts).
+      try {
+        const A = window.AudioContext || window.webkitAudioContext
+        if (s.getAudioTracks().length && A) {
+          const ctx = new A(); if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
+          const an = ctx.createAnalyser(); ctx.createMediaStreamSource(s).connect(an)
+          const buf = new Float32Array(2048); let peak = 0
+          for (let i = 0; i < 20; i++) { await sleep(100); an.getFloatTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x)) }
+          out.sound = { tracks: s.getAudioTracks().length, peak: Math.round(peak * 1000) / 1000, state: ctx.state }; ctx.close()
+        } else out.sound = { tracks: s.getAudioTracks().length }
+      } catch (e) { out.sound = { error: e.name } }
       return { ...out, ...st, ok: (st.decoded || 0) > 10 }
     })
     console.log('watch party stream from the phone:', JSON.stringify(stream))
@@ -485,6 +496,7 @@ async function connect() {
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
   if (!played || played.step !== 'playing') { console.error('The player did not play'); process.exit(1) }
+  if (!stream || !stream.ok) { console.error('The phone cannot send its video to a watch party'); process.exit(1) }
   console.log('Android smoke test OK')
   process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })

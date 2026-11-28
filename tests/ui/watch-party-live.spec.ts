@@ -99,8 +99,10 @@ test('live watch party through a relay only: joins, says "through a relay", the 
   const frames = () => b.evaluate(async () => (await (window as any).__nrParty.viewStats())?.inFrames || 0)
   const f0 = await frames()
   await expect.poll(frames, { timeout: 15_000 }).toBeGreaterThan(f0 + 10)
-  // The test of the connection sees the relay answering
-  await b.locator('.wp-x[aria-label="Minimize"]').click().catch(() => {})
+  // The test of the connection sees the relay answering (the stream view is closed first: it covers the page)
+  await b.getByRole('button', { name: 'Close the stream' }).click()
+  await expect(b.locator('.party-theater')).toHaveCount(0)
+  await b.locator('.wp-x[aria-label="Minimize"]').click({ timeout: 3000 }).catch(() => {})
   await b.locator('.wp-open').click()
   await b.locator('.wp-gear').click()
   await b.getByRole('button', { name: 'Test my connection' }).click()
