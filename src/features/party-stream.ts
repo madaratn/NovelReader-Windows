@@ -13,8 +13,9 @@
 
 export const STREAM_QUALITY:Record<string,{bps:number,height:number}>={'1080':{bps:5_000_000,height:1080},'720':{bps:2_800_000,height:720},'480':{bps:1_300_000,height:480}}
 /** Ceiling for each viewer: the quality chosen, or by itself 720p for one or two viewers and
- * 480p beyond (each viewer is one more encoding and one more upload for the sender). */
-export function streamQuality(choice:string,viewers:number){return STREAM_QUALITY[choice]||(viewers>2?STREAM_QUALITY['480']:STREAM_QUALITY['720'])}
+ * 480p beyond (each viewer is one more encoding and one more upload for the sender), or
+ * when a viewer is far away or reached through a relay (slow). */
+export function streamQuality(choice:string,viewers:number,slow=false){return STREAM_QUALITY[choice]||(viewers>2||slow?STREAM_QUALITY['480']:STREAM_QUALITY['720'])}
 
 export const playerVideo=()=>document.querySelector('.media-player-top video') as HTMLVideoElement|null
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms))
@@ -22,11 +23,13 @@ const capture=(el:HTMLMediaElement|null):MediaStream|null=>{try{const f=(el as a
 const liveTrack=(s:MediaStream|null|undefined,kind:string)=>s?.getTracks().find(x=>x.kind===kind&&x.readyState==='live')||null
 /** The text of a subtitle line, without its markup. */
 export const cueText=(c:any)=>String(c?.text||'').replace(/<[^>]+>/g,'').replace(/\{\\[^}]*\}/g,'').trim().slice(0,600)
-/** A video served by this PC itself (engine, downloads, torrents) answers with the permission a
- * page needs to capture it, so it can be loaded again that way; the phone's engine does not. */
-export const capturable=(url:string)=>/^http:\/\/(127\.0\.0\.1|localhost):\d+\//i.test(url)&&!(window as any).Capacitor
-/** Can this device send its player at all? (not the phone: see capturable) */
-export const canSend=()=>!(window as any).Capacitor&&typeof (HTMLMediaElement.prototype as any).captureStream==='function'
+/** A video served by this device itself (the engine, downloads, torrents; on a phone its own
+ * engine, ApiRoutes.kt) answers with the permission a page needs to capture it, so it can be
+ * loaded again that way. A video that comes straight from a site cannot be captured. */
+export const capturable=(url:string)=>/^http:\/\/(127\.0\.0\.1|localhost):\d+\//i.test(url)
+/** Can this device send its player at all? (PCs and Android phones; not an iPhone, whose
+ * browser cannot capture a video.) */
+export const canSend=()=>typeof (HTMLMediaElement.prototype as any).captureStream==='function'
 // Tried once per video: capturing it works, or it can be loaded again with the permission.
 let probed:{src:string,ok:boolean}|null=null
 /** Can the player of this window be sent to someone? (a video is loaded, and it can be captured here) */

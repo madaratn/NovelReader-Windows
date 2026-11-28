@@ -34,8 +34,14 @@ export function PartyTheater(){
  useEffect(()=>{if(!on)return;const iv=setInterval(()=>tick(x=>x+1),500);return()=>clearInterval(iv)},[on])
  // A player of the app left running underneath would talk over the stream.
  useEffect(()=>{if(!on)return;for(const v of Array.from(document.querySelectorAll('.media-player-top video'))){const el=v as HTMLVideoElement;if(!el.paused)el.pause()}},[on])
- // How the picture arrives ("720p"), looked at now and then.
- useEffect(()=>{if(!stream){setSize('');return}let live=true;const look=async()=>{const s=await party.viewStats();if(live&&s)setSize(s.height?s.height+'p':'')};const iv=setInterval(look,3000);look();return()=>{live=false;clearInterval(iv)}},[stream])
+ // How the picture arrives ("720p"), looked at now and then; "Slow connection" when it comes
+ // in fits (fewer than 8 pictures a second twice in a row while the film plays).
+ const[slow,setSlow]=useState(false)
+ useEffect(()=>{if(!stream){setSize('');setSlow(false);return}let live=true,low=0,lastFrames=-1
+  const look=async()=>{const s=await party.viewStats();if(!live||!s)return;setSize(s.height?s.height+'p':'')
+   const playing=!!party.snap.state?.playing,stuck=lastFrames>=0&&s.inFrames-lastFrames<24;lastFrames=s.inFrames
+   low=(window as any).__partyViewSlow?9:playing&&(stuck||(s.fps>0&&s.fps<12))?low+1:0;setSlow(low>=2)}
+  const iv=setInterval(look,3000);look();return()=>{live=false;clearInterval(iv)}},[stream])
  useEffect(()=>{const f=()=>setFull(!!stageRef.current&&document.fullscreenElement===stageRef.current);document.addEventListener('fullscreenchange',f);return()=>document.removeEventListener('fullscreenchange',f)},[])
  // The bars hide after 3 s without a move while the film plays.
  useEffect(()=>{if(!on)return;const el=stageRef.current;if(!el)return
@@ -94,7 +100,7 @@ export function PartyTheater(){
    </div>}
    {tap&&view.state==='on'&&<button className="pt-sound" onClick={()=>{setTap(false);setMuted(false);const v=vref.current;if(v){v.muted=false;v.play().catch(()=>{})}}}><Icon name="volume" inline/>{t('Turn the sound on')}</button>}
    <div className="pt-top">
-    <div className="pt-title"><b>{title||t('Stream of {name}',{name})}</b><span className="pt-from"><Icon name="signal" inline/>{t('Stream of {name}',{name})}{size?' · '+size:''}</span></div>
+    <div className="pt-title"><b>{title||t('Stream of {name}',{name})}</b><span className="pt-from"><Icon name="signal" inline/>{t('Stream of {name}',{name})}{size?' · '+size:''}{slow&&<span className="pt-slow" role="status">{' · '+t('Slow connection: the picture may stutter')}</span>}</span></div>
     <button className="pt-close" onClick={close} aria-label={t('Close the stream')} title={t('Close the stream')}>×</button>
    </div>
    <div className="pt-bar">
