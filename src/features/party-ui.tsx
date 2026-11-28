@@ -14,6 +14,7 @@ import{STREAM_QUALITY,canSend}from'./party-stream'
 import{partySound,partySoundsOn}from'./party-sounds'
 import{party,useParty,REACTIONS,partyName,roomFixed,roomCode,recentParties,forgetParty,inviteText,inviteLink,voiceVolume,partyRelay,setPartyRelay,type Member,type Recent}from'./watch-party'
 import{linkLevel,netVerdict,validRelay,type Link,type NetTest}from'../lib/party-net'
+import{autoRelays,loadAutoRelay}from'../lib/relay-auto'
 
 type Snap=ReturnType<typeof useParty>
 const openPanel=()=>{party.panelOpen=true;party.seen();window.dispatchEvent(new Event('nr-party-open'))}
@@ -101,6 +102,7 @@ function NetSection(){
  const remove=()=>{setPartyRelay(null);setUrls('');setUser('');setPass('');setBad(false);setSaved(t('Relay removed.'));setRes(null)}
  return <div className="wp-net-section">
   <h4>{t('Connection')}</h4>
+  {autoRelays().length>0&&<p className="wp-hint wp-relay-auto"><Icon name="check" inline/>{t('Automatic relay on: when two connections cannot reach each other, the calls go through it. Nothing to set.')}</p>}
   <div className="wp-net-actions"><button onClick={test} disabled={busy}>{busy?<><span className="spinner" aria-hidden="true"/>{t('Testing…')}</>:t('Test my connection')}</button><button onClick={copy}>{copied?'✓ '+t('Report copied'):t('Copy a party report')}</button></div>
   {copied&&<p className="wp-hint" role="status">{t('Paste it in a message to whoever helps you (no password in it).')}</p>}
   {res&&<NetResult n={res}/>}
@@ -132,6 +134,9 @@ export function WatchPartyPanel(){
  const snap=useParty(),recent=useRecent()
  const[open,setOpen]=useState(false),[name,setName]=useState(partyName),[code,setCode]=useState(''),[text,setText]=useState(''),[copied,setCopied]=useState(false),[invited,setInvited]=useState(false),[opts,setOpts]=useState(false),[qr,setQr]=useState(''),[who,setWho]=useState(''),[fixed,setFixed]=useState(roomFixed),[room,setRoom]=useState(()=>roomFixed()?roomCode():''),[,tick]=useState(0)
  const chatRef=useRef<HTMLDivElement>(null)
+ // The automatic relay is asked for when the panel opens (lib/relay-auto.ts): known before the party starts.
+ const[,relayTick]=useState(0)
+ useEffect(()=>{if(!open)return;const f=()=>relayTick(x=>x+1);window.addEventListener('nr-relay-auto',f);loadAutoRelay().then(f);return()=>window.removeEventListener('nr-relay-auto',f)},[open])
  // Invitation links (novelreader://party/CODE): open the panel and join.
  useEffect(()=>{const nr:any=window.novelReader;const handle=(url:string)=>{const m=/^novelreader:\/\/party\/([A-Z0-9]{6})/i.exec(String(url||''));if(!m)return;const c=m[1].toUpperCase();setCode(c);setOpen(true);if(party.snap.status==='ready'&&party.snap.code===c)return;if(partyName())party.join(c);else setTimeout(()=>(document.querySelector('.wp-field input') as HTMLInputElement|null)?.focus(),50)};nr?.takeDeepLink?.().then(handle).catch(()=>{});return nr?.onDeepLink?.(handle)},[])
  useEffect(()=>{const f=()=>setOpen(true);window.addEventListener('nr-party-open',f);return()=>window.removeEventListener('nr-party-open',f)},[])

@@ -113,3 +113,30 @@ test('PC share: consecutive messages with identical wall clock time both reach t
   assert.deepEqual(box.data.items.map(x=>x.id),['second'])
  }finally{Date.now=realNow;share.stop();fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('PC share from anywhere: the same sealed messages through the internet, once even when sent both ways; off on demand',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nr-share-remote-'))
+ const files={},sync={read:async()=>files.sync||null,write:async x=>{files.sync=x;return{at:1}}}
+ const share=createEngineShare({configFile:path.join(dir,'share.json'),port:0,addresses:()=>['192.168.1.5'],sync,name:'PC-SALON'})
+ try{
+  // Off while the phone link is off.
+  assert.equal((await share.remote('anything')).status,404)
+  const st=await share.enable(),keys=linkKeys(st.code)
+  assert.equal(st.remote,true);assert.equal(st.peer,'novelreader-link-'+keys.id)
+  const through=async msg=>{const r=await share.remote(seal(keys,msg,'nr1:req'));return r.status===200?unseal(keys,r.body,'nr1:res:'+msg.nonce):r}
+  assert.deepEqual((await through(message('hello'))).data,{app:'NovelReader',device:'PC-SALON',sync:true})
+  assert.equal(share.status().lastFrom,'internet')
+  // The same message on the home Wi-Fi and through the internet: done once.
+  const put=message('sync-put',{app:'NovelReader',data:{a:'1'}})
+  assert.equal((await post(st.port,keys,put)).body.ok,true)
+  assert.deepEqual(await through(put),{ok:false,error:'Already received.'})
+  // Nothing without the code, nothing too big.
+  assert.equal((await share.remote(seal(linkKeys('aaaaaaaaaa'),message('hello'),'nr1:req'))).status,404)
+  assert.equal((await share.remote('x'.repeat(80*1024*1024))).status,404)
+  // Turned off: only the home Wi-Fi.
+  const off=share.setRemote(false);assert.equal(off.remote,false);assert.equal(off.peer,'')
+  assert.equal((await share.remote(seal(keys,message('hello'),'nr1:req'))).status,404)
+  assert.equal((await ask(st.port,keys,'hello')).ok,true)
+  assert.equal(share.setRemote(true).peer,'novelreader-link-'+keys.id)
+ }finally{share.stop();fs.rmSync(dir,{recursive:true,force:true})}
+})

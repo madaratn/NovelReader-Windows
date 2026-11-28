@@ -16,6 +16,7 @@ import{lsGet,lsSet}from'../lib/util'
 import{engineFetch}from'../lib/engine'
 import{ClockSync,posNow,driftFix,describeChange,clockTime,opusMusic,epKey,DRIFT,type Action}from'../lib/party-sync'
 import{StreamSource,streamQuality,canStream}from'./party-stream'
+import{autoRelays,autoRelayExpires,loadAutoRelay}from'../lib/relay-auto'
 import{iceConfig,linkOf,linkFromStats,validRelay,netTest as runNetTest,relayLabel,netVerdict,type Relay,type Link,type NetTest}from'../lib/party-net'
 import{partySound}from'./party-sounds'
 
@@ -192,7 +193,7 @@ const cleanPresence=(p:any):Presence=>({ep:String(p?.ep||'').slice(0,600),pos:Nu
 export function partyRelay():Relay|null{try{return validRelay(JSON.parse(lsGet('partyRelay')||'null'))}catch{return null}}
 export function setPartyRelay(r:Relay|null){lsSet('partyRelay',r?JSON.stringify(r):'');party.relayChanged()}
 // (Tests can force the connection: everything through a relay, or a network that fails.)
-const iceFor=(shared:Relay|null)=>{const base=iceConfig([partyRelay(),shared]),o=(window as any).__partyIce;return o&&typeof o==='object'?{...base,...o}:base}
+const iceFor=(shared:Relay|null)=>{const base=iceConfig([partyRelay(),shared,...autoRelays()]),o=(window as any).__partyIce;return o&&typeof o==='object'?{...base,...o}:base}
 
 class Party{
  snap:Snapshot={role:'',code:'',status:'idle',error:'',members:[],chat:[],unread:0,state:null,stateAt:0,voice:'off',muted:false,speaking:[],voiceError:'',selfId:'',waiting:[],missing:null,missingState:'',missingError:'',reconnecting:false,ptt:lsGet('partyPtt')==='1',talking:false,cam:'off',camError:'',camLocal:null,cams:[],...FRESH}
@@ -205,17 +206,20 @@ class Party{
  panelOpen=false
  subscribe(f:()=>void){this.subs.add(f);return()=>{this.subs.delete(f)}}
  private set(p:Partial<Snapshot>){this.snap={...this.snap,...p};for(const f of this.subs)f()}
- private async make(){return (window as any).__partyFake?fakeTransport():await peerTransport(iceFor(this.sharedRelay))}
+ // (The automatic relay is asked for first, a few seconds at most: lib/relay-auto.ts.)
+ private async make(){if((window as any).__partyFake)return fakeTransport();await loadAutoRelay(3000);return peerTransport(iceFor(this.sharedRelay))}
  // The relay the host gave with the welcome (for the calls of this party).
  private sharedRelay:Relay|null=null
  /** The relay of the options changed: used by the connections made from now on. */
  relayChanged(){this.transport?.setIce(iceFor(this.sharedRelay))}
+ // A new access to the automatic relay (or the first one): used by the next calls.
+ private relayWatch=typeof window!=='undefined'?window.addEventListener('nr-relay-auto',()=>this.relayChanged()):undefined
  // ---- What happened, for a report ("Copy a party report") ----
  private events:{at:number,text:string}[]=[]
  log(text:string){this.events.push({at:Date.now(),text:String(text).slice(0,300)});if(this.events.length>150)this.events.shift()}
  private lastTest:NetTest|null=null
  /** Test of this device's connection: public address, an address that changes, the relay. */
- async testNet():Promise<NetTest>{const mine=partyRelay(),fake=(window as any).__partyNetTest,r:NetTest=fake?{...fake}:await runNetTest(iceFor(this.sharedRelay),!!(mine||this.sharedRelay));this.lastTest=r;this.lastTestAt=Date.now();this.log('connection test: '+netVerdict(r)+' public='+r.public+' changing='+r.changing+' relay='+JSON.stringify(r.relay)+(r.errors.length?' errors: '+r.errors.join(' | '):''));return r}
+ async testNet():Promise<NetTest>{const mine=partyRelay(),fake=(window as any).__partyNetTest;if(!fake)await loadAutoRelay(3000);const r:NetTest=fake?{...fake}:await runNetTest(iceFor(this.sharedRelay),!!(mine||this.sharedRelay||autoRelays().length));this.lastTest=r;this.lastTestAt=Date.now();this.log('connection test: '+netVerdict(r)+' public='+r.public+' changing='+r.changing+' relay='+JSON.stringify(r.relay)+(r.errors.length?' errors: '+r.errors.join(' | '):''));return r}
  // ---- How each person reaches the host ----
  // The host measures each guest's connection; a guest measures its own. Every 4 s.
  private links=new Map<string,Link>()
@@ -249,7 +253,7 @@ class Party{
   const ua=navigator.userAgent,platform=/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Mac OS/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'?'
   const mine=partyRelay(),out=['NovelReader '+__APP_VERSION__+' · '+platform+' · watch party report · '+new Date(now).toISOString(),
    'role: '+(s.role||'none')+' · status: '+s.status+(s.reconnecting?' (reconnecting)':'')+(s.code?' · code '+s.code:'')+' · host protocol '+(s.members[0]?.v||(s.v2?2:1))+' · clock '+(s.synced?'in step':'not yet')+(s.rtt!=null?' · round trip '+s.rtt+' ms':''),
-   'relay: '+(mine?'set here ('+relayLabel(mine)+')':'none set here')+(this.sharedRelay?' · given by the host ('+relayLabel(this.sharedRelay)+')':'')]
+   'relay: '+(mine?'set here ('+relayLabel(mine)+')':'none set here')+(this.sharedRelay?' · given by the host ('+relayLabel(this.sharedRelay)+')':'')+(autoRelays().length?' · automatic ('+relayLabel(autoRelays()[0])+', until '+clock(autoRelayExpires())+')':' · no automatic relay')]
   if(s.error)out.push('error: '+s.error)
   if(this.lastTest){const n=this.lastTest;out.push('connection test at '+clock(this.lastTestAt)+': '+netVerdict(n)+' · public address '+(n.public?'yes':'no')+' · address changes for every contact '+(n.changing==null?'unknown':n.changing?'yes':'no')+' · relay '+(n.relay.set?['udp','tcp','tls'].filter(k=>(n.relay as any)[k]).join('+')||'no answer':'none')+' · '+n.ms+' ms'+(n.errors.length?' · '+n.errors.join(' | '):''))}
   if(s.members.length){out.push('people:');for(const m of s.members){const p=s.presence[m.id],l=s.net[m.id]

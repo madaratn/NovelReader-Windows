@@ -541,14 +541,58 @@ test('Android: direct sync with the PC on the home Wi-Fi (link typed once), quie
   expect(pcSide.seen.map(m => m.op)).toContain('hello')
   await expect(block).toContainText('Last synced')
   await expect(page.locator('.sync-file')).toHaveCount(0)
-  // Away from home: a calm sentence, the library is untouched, nothing written.
+  // Away from home, and the PC not reachable through the internet either: a calm sentence, the library is untouched, nothing written.
   home = false; const n = posts.length
+  await page.evaluate(() => { (window as any).__linkRemote = async () => { throw new Error('peer-unavailable') } })
   await block.getByRole('button', { name: 'Sync now' }).click()
-  await expect(block.getByRole('alert')).toContainText('Sync resumes on the home Wi-Fi')
+  await expect(block.getByRole('alert')).toContainText('Sync resumes as soon as it is on and connected to the internet')
   expect(posts.length).toBe(n)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('seriesLibrary') || '[]').length)).toBe(1)
   await block.getByRole('button', { name: 'Unlink' }).click()
   await expect(page.locator('.sync-file')).toBeVisible()
+})
+
+test('Android: sync with the PC from anywhere: through the internet when its Wi-Fi address is out of reach', async ({ page }) => {
+  let file: any = { app: 'NovelReader', version: 1, at: Date.now() - 60000, deviceId: 'pc1', deviceName: 'PC-SALON', data: { seriesLibrary: JSON.stringify([{ id: 'series1', name: 'Lanterns', sourceId: '42', url: '/series/1', episodes: 2, addedAt: Date.now() }]) } }
+  const posts: any[] = [], names: string[] = []
+  let wifi = 0
+  const pcSide = sealedPc('abcdefghjk', (op, data) => {
+    if (op === 'hello') return { app: 'NovelReader', device: 'PC-SALON', sync: true }
+    if (op === 'sync-get') return file
+    if (op === 'sync-put') { file = data; posts.push(file); return { at: Date.now() } }
+    if (op === 'inbox') return { now: Date.now(), items: [] }
+    throw Error('Unknown request.')
+  })
+  // At a friend's: the PC's address on the home Wi-Fi leads nowhere; the PC is reached through the internet.
+  await page.route('http://192.168.1.5:4580/**', r => { wifi++; return r.abort('addressunreachable') })
+  await page.exposeFunction('__pcThroughInternet', async (name: string, body: string) => { names.push(name); return pcSide.reply(body) })
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    (window as any).__linkRemote = (name: string, body: string) => (window as any).__pcThroughInternet(name, body)
+    if (!sessionStorage.getItem('__linked')) { localStorage.setItem('pcEngine', 'http://192.168.1.5:4580/e/abcdefghjk'); sessionStorage.setItem('__linked', '1') }
+  })
+  await page.goto('/')
+  await page.evaluate(() => { localStorage.setItem('animeLibrary', JSON.stringify([{ id: 'a1', name: 'Phone Anime', sourceId: '7', url: '/a/1', episodes: 1, addedAt: Date.now() }])) })
+  await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
+  await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  const block = page.locator('.pc-link')
+  await block.getByRole('button', { name: 'Sync now' }).click()
+  // Both ways, as at home: the PC's series here, the phone's anime on the PC.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('seriesLibrary') || '[]').map((x: any) => x.name)), { timeout: 15000 }).toEqual(['Lanterns'])
+  await expect.poll(() => posts.length).toBeGreaterThan(0)
+  expect(JSON.parse(posts.at(-1).data.animeLibrary).map((x: any) => x.name)).toEqual(['Phone Anime'])
+  await expect(block).toContainText('Last synced')
+  await expect(block.locator('.pc-link-route')).toHaveText('Reached through the internet: you are not on the Wi-Fi of the PC.')
+  // The PC's name on the connection server comes from the link's key (the code itself never travels).
+  expect(names.length).toBeGreaterThan(0)
+  expect(names.every(n => n === pcSide.peer)).toBe(true)
+  expect(names.join(' ')).not.toContain('abcdefghjk')
+  // The test of the link answers through the internet too; the Wi-Fi address is not tried again at every message.
+  const before = wifi
+  await block.getByRole('button', { name: 'Test the link' }).click()
+  await expect(block.getByRole('status')).toContainText('Your PC answers.')
+  expect(wifi - before).toBeLessThanOrEqual(1)
 })
 
 test('Android: backup saved to a file the person chooses, and restored from one', async ({ page }) => {

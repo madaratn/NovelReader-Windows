@@ -1,0 +1,39 @@
+# NovelReader's automatic relay (relay/): deployed on the Cloudflare account of the repository
+# secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then its address is published on the
+# relay-config branch (relay.json), where the app finds it. Run by hand, once (and again after
+# a change in relay/).
+name: Deploy relay
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: deploy-relay
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Deploy the relay
+        id: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node relay/deploy.cjs
+      - name: Publish its address for the app
+        env:
+          URL: ${{ steps.relay.outputs.url }}
+        run: |
+          [ -n "$URL" ] || { echo "::error::No relay address."; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin relay-config 2>/dev/null; then git checkout -B relay-config FETCH_HEAD; else git checkout --orphan relay-config; git rm -rfq . ; fi
+          printf '{"url":"%s","at":"%s"}\n' "$URL" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > relay.json
+          git add relay.json
+          git commit -qm "Relay address: $URL" || echo "Address unchanged."
+          git push origin relay-config
