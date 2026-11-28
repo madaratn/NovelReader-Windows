@@ -29,6 +29,7 @@ import{ProfileSwitcher}from'./features/profiles'
 import{CalendarPage,NextAiring}from'./features/calendar'
 import{PinHost,PinGate,useParental,kidsBlock}from'./features/parental'
 import{ResumeElsewhere}from'./features/resume'
+import{startLinkRelay}from'./features/link-remote'
 import{YearPage}from'./features/year'
 import{saveLibrary,loadLibrary,hydrateLibrary,withChapters}from'./lib/chapter-store'
 import{WatchPartyBridge,party,videoSources,knownSourcePkg,type PartyMedia,type PartyOpen}from'./features/watch-party'
@@ -570,5 +571,7 @@ const DEVICE=(window as any).Capacitor?.isNativePlatform?.()?(window as any).Cap
  // screenshot that an embedded video is accepted from inside the app.
  if(import.meta.env.VITE_SELFTEST==='yt'){const{AnimeVideo}=await import('./features/media-player');createRoot(document.getElementById('root')!).render(<div style={{padding:'60px 0'}}><p id="selftest">selftest origin: {location.origin}</p><AnimeVideo video={{youtube:'jNQXAC9IVRw',streamUrl:'youtube:jNQXAC9IVRw',videoTitle:'YouTube'}} mediaKey="selftest"/></div>);return}
  installModalFocus()
+ // On a PC: the phone link also reachable through the internet (features/link-remote.ts).
+ startLinkRelay()
  createRoot(document.getElementById('root')!).render(<ErrorBoundary full><App/></ErrorBoundary>)
 })()

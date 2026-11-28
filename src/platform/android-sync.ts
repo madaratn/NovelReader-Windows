@@ -15,11 +15,11 @@ export function checkSyncFile(x:any){
  if(!x||x.app!=='NovelReader'||typeof x.data!=='object'||!x.data)throw Error('The sync file is not a NovelReader file.')
  for(const[k,v]of Object.entries(x.data))if(typeof k!=='string'||typeof v!=='string')throw Error('The sync file is damaged.')
  return x}
-// Two ways: directly with the linked PC on the home Wi-Fi (electron/engine-share.cjs,
-// /nr/sync), or a file in Google Drive / OneDrive picked on the phone (SyncPlugin).
+// Two ways: directly with the linked PC, on the home Wi-Fi or through the internet from anywhere
+// (electron/engine-share.cjs, lib/pc-link.ts), or a file in Google Drive / OneDrive picked on the phone (SyncPlugin).
 const pc=()=>{try{return localStorage.getItem('pcEngine')||''}catch{return''}}
 const pcName=()=>pc().replace(/^http:\/\//,'').replace(/\/e\/.*$/,'')
-const AWAY='Your PC is not reachable right now. Sync resumes on the home Wi-Fi, with NovelReader open on the PC.'
+const AWAY='Your PC is not reachable right now. Sync resumes as soon as it is on and connected to the internet, with NovelReader open on it.'
 const REFUSED='The PC did not recognise this phone. Link it again in Settings, or update NovelReader on the PC (0.42 or newer).'
 // Sealed messages to the PC (lib/pc-link.ts): the library never crosses the Wi-Fi in clear.
 async function pcCall(op:'sync-get'|'sync-put',data?:any){

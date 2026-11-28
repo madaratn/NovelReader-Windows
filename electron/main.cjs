@@ -271,6 +271,9 @@ ipcMain.handle('share:enable',plainErr(async()=>{folderSync.setHub(true);return 
 ipcMain.handle('share:disable',plainErr(()=>{folderSync.setHub(false);return engineShare.disable()}))
 ipcMain.handle('share:renew',plainErr(()=>engineShare.renew()))
 ipcMain.handle('share:send',plainErr((_e,item)=>engineShare.send(item)))
+// From anywhere: a sealed message from the phone that reached the window through the internet (src/features/link-remote.ts).
+ipcMain.handle('share:remote',plainErr((_e,text)=>engineShare.remote(text)))
+ipcMain.handle('share:setRemote',plainErr((_e,on)=>engineShare.setRemote(!!on)))
 app.whenReady().then(()=>{if(!SMOKE_TEST)engineShare.restore().catch(()=>{})})
 app.on('will-quit',()=>engineShare.stop())
 ipcMain.handle('lnreader:import',plainErr(e=>lnImporter.importBackup(BrowserWindow.fromWebContents(e.sender))))
