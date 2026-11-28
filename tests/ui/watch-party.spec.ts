@@ -20,6 +20,7 @@ async function pc(context: BrowserContext, library: any[]) {
     const w = window as any
     w.__partyFake = !w.__REAL // PARTY_REAL=1: through the real connection server
     w.__partyCamWait = 1600 // camera checks: short wait in tests
+    w.__partyHealWait = 1000 // a dropped call is made again sooner in tests
     const eps = Array.from({ length: 4 }, (_, i) => ({ name: `S1 E${i + 1} - Chapter ${i + 1}`, url: '/ep/' + (i + 1), episode_number: i + 1 }))
     const base = w.novelReader
     w.novelReader = {
@@ -317,6 +318,8 @@ test('watch party camera: a picture that stays black is called again with anothe
 // Ali's PC gets through to Sara, while what Sara starts reaches Ali).
 const noPathOut = (p: Page) => p.evaluate(() => { (window as any).__partyNoPathOut = true })
 const report = (p: Page) => p.evaluate(async () => { const party = (window as any).__nrParty; await party.measureCalls(); return party.report() as string })
+// A voice call of this PC is through.
+const up = (p: Page) => p.evaluate(async () => { for (const e of ((window as any).__nrParty.calls as Map<string, any>).values()) if ((await e.call.stats())?.state === 'connected') return true; return false })
 
 test('watch party camera: a call that cannot get through is asked for the other way round', async ({ context }) => {
   const { a, b } = await together(context)
@@ -372,11 +375,64 @@ test('watch party voice: a call that cannot get through is called back the other
   // Sara joins later: her app calls Ali, and that call never connects.
   await noPathOut(b)
   await b.getByRole('button', { name: /Join the voice channel/ }).click()
-  const up = (p: Page) => p.evaluate(async () => { for (const e of ((window as any).__nrParty.calls as Map<string, any>).values()) if ((await e.call.stats())?.state === 'connected') return true; return false })
   await expect.poll(() => up(a), { timeout: 15_000 }).toBe(true)
   await expect.poll(() => up(b), { timeout: 15_000 }).toBe(true)
   expect(await b.evaluate(() => (window as any).__partyVoiceCalls?.length)).toBe(1) // Sara's call
   expect(await a.evaluate(() => (window as any).__partyVoiceCalls?.length)).toBe(1) // Ali's call back
   expect(await report(a)).toContain('voice of Sara: no path their way')
   expect(await report(a)).toMatch(/- voice with Sara · called by me · connected/)
+})
+
+test('watch party voice: a call that drops comes back by itself', async ({ context }) => {
+  const { a, b } = await together(context)
+  await a.getByRole('button', { name: /Join the voice channel/ }).click()
+  await expect(b.locator('.wp-member', { hasText: 'Ali' })).toHaveAttribute('title', 'In the voice channel')
+  await b.getByRole('button', { name: /Join the voice channel/ }).click()
+  await expect.poll(() => up(a), { timeout: 15_000 }).toBe(true)
+  await expect.poll(() => up(b), { timeout: 15_000 }).toBe(true)
+  // The network drops the call (both sides see it): nobody has to leave and join again.
+  expect(await a.evaluate(() => (window as any).__partyDrop('voice'))).toBe(1)
+  expect(await a.evaluate(() => (window as any).__nrParty.calls.size)).toBe(0)
+  await expect.poll(() => up(a), { timeout: 15_000 }).toBe(true)
+  await expect.poll(() => up(b), { timeout: 15_000 }).toBe(true)
+  expect(await a.evaluate(() => (window as any).__nrParty.calls.size)).toBe(1)
+  const said = (await report(a)) + (await report(b))
+  expect(said).toContain('the call dropped')
+  expect(said).toContain('no call, calling again')
+})
+
+test('watch party voice: two people who join at the same moment are connected (one call)', async ({ context }) => {
+  const { a, b } = await together(context)
+  await Promise.all([a.getByRole('button', { name: /Join the voice channel/ }).click(), b.getByRole('button', { name: /Join the voice channel/ }).click()])
+  await expect.poll(() => up(a), { timeout: 15_000 }).toBe(true)
+  await expect.poll(() => up(b), { timeout: 15_000 }).toBe(true)
+  await a.waitForTimeout(3000) // nothing more happens
+  expect(await a.evaluate(() => (window as any).__nrParty.calls.size)).toBe(1)
+  expect(await b.evaluate(() => (window as any).__nrParty.calls.size)).toBe(1)
+  expect(await up(a)).toBe(true)
+})
+
+test('watch party camera: a call that drops comes back by itself (the letter waits meanwhile)', async ({ context }) => {
+  const { a, b } = await together(context)
+  await a.getByRole('button', { name: 'Turn my camera on' }).click()
+  const bubble = b.locator('.cam-bubble')
+  await expect(bubble).toHaveCount(1)
+  await expect(bubble.locator('.cam-wait')).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
+  // The network drops it (both sides see it): Ali's app calls again.
+  expect(await a.evaluate(() => (window as any).__partyDrop('cam'))).toBe(1)
+  await expect(bubble.locator('.cam-wait b')).toHaveText('A')
+  await expect(bubble.locator('.cam-wait')).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
+  expect(await a.evaluate(() => (window as any).__partyCamCalls)).toEqual(['', ''])
+  // Only Sara's side sees it this time: her app asks for the camera.
+  expect(await b.evaluate(() => (window as any).__partyDrop('cam', false))).toBe(1)
+  await expect(bubble.locator('.cam-wait b')).toHaveText('A')
+  await expect(bubble.locator('.cam-wait')).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
+  expect(await b.evaluate(() => (window as any).__partyCamCalls)).toEqual(['pull:'])
+  expect(await report(b)).toContain('camera of Ali: no call, asking for it the other way round')
+  // Turned off: the bubble goes (it does not wait for a camera that is off).
+  await a.getByRole('button', { name: 'Turn my camera off' }).click()
+  await expect(b.locator('.cam-bubble')).toHaveCount(0)
 })
