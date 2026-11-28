@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { test, expect } from '@playwright/test'
+import { sealedPc } from './pc-mock'
 
 // iPhone (same interface, platform "ios"): no video engine in the app; anime, series
 // and movies go through NovelReader on the PC once its link is typed in Settings.
@@ -17,14 +18,15 @@ test.beforeEach(async ({ page }) => {
 test('iPhone: videos through the PC (link typed in Settings, engine calls and streams go to the PC)', async ({ page }) => {
   const calls: string[] = []
   let engineUp = false
-  await page.route('http://192.168.1.5:4580/**', r => {
+  const pcSide = sealedPc('abcdefghjk', op => op === 'hello' ? { app: 'NovelReader', device: 'PC', sync: true } : null)
+  await page.route('http://192.168.1.5:4580/**', async r => {
     const u = new URL(r.request().url())
     calls.push(u.pathname + u.search)
+    if (await pcSide.handle(r)) return
     const json = (b: any, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(b) })
-    if (!u.pathname.startsWith('/e/abcdefghjk/')) return r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' })
-    const p = u.pathname.replace('/e/abcdefghjk', '')
-    if (p === '/nr/hello') return json({ app: 'NovelReader', device: 'PC', sync: true })
-    if (p === '/nr/sync') return json(null)
+    // The iPhone's videos: the token derived from the code, never the code itself
+    if (!u.pathname.startsWith(pcSide.stream + '/')) return r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' })
+    const p = u.pathname.replace(pcSide.stream, '')
     if (!engineUp) return json({ error: 'The video engine of the PC is not running.' }, 502)
     if (p === '/api/v1/health') return json({ status: 'ok' })
     if (p === '/api/v1/sources') return json({ manga: [], anime: [{ id: '42', name: 'Mapple', lang: 'en', pkg: 'x.mapple' }] })
@@ -48,7 +50,7 @@ test('iPhone: videos through the PC (link typed in Settings, engine calls and st
   await input.fill('hello'); await block.getByRole('button', { name: 'Link', exact: true }).click()
   await expect(block.getByRole('alert')).toContainText('not the link shown on the PC')
   await input.fill('192.168.1.5:4580/zzzzzzzzzz'); await block.getByRole('button', { name: 'Link', exact: true }).click()
-  await expect(block.getByRole('alert')).toContainText('refused the code')
+  await expect(block.getByRole('alert')).toContainText('refused the link')
   await input.fill(' 192.168.1.5:4580/ABCDEFGHJK '); await block.getByRole('button', { name: 'Link', exact: true }).click()
   await expect(block.getByRole('alert')).toContainText('video engine is not running yet')
   engineUp = true
@@ -60,11 +62,12 @@ test('iPhone: videos through the PC (link typed in Settings, engine calls and st
   // The engine is now the PC's.
   const src = await page.evaluate(() => (window as any).novelReader.miwayomiFetch('/api/v1/sources'))
   expect(src.anime[0].name).toBe('Mapple')
-  expect(calls).toContain('/e/abcdefghjk/api/v1/sources')
-  expect(await page.evaluate(() => (window as any).novelReader.miwayomiStatus())).toMatchObject({ online: true, baseUrl: PC })
+  expect(calls).toContain(pcSide.stream + '/api/v1/sources')
+  expect(calls.some(c => c.includes('abcdefghjk'))).toBe(false) // the code never travelled
+  expect(await page.evaluate(() => (window as any).novelReader.miwayomiStatus())).toMatchObject({ online: true, baseUrl: 'http://192.168.1.5:4580' + pcSide.stream })
   await block.getByRole('button', { name: 'Test the link' }).click()
   await expect(block.getByRole('status')).toContainText('Your PC answers.')
   await block.getByRole('button', { name: 'Unlink' }).click()
   await expect(block.getByLabel('Link shown on the PC')).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('pcEngine'))).toBeNull()
+  expect(await page.evaluate(() => [localStorage.getItem('pcEngine'), localStorage.getItem('pcStream')])).toEqual([null, null])
 })

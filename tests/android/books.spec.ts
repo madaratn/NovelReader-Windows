@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { test, expect } from '@playwright/test'
 import qrcode from 'qrcode-generator'
+import { sealedPc } from './pc-mock'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
 
@@ -23,6 +24,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://novels.test/popular', r => r.fulfill({ contentType: 'text/html', body: '<a class="n" href="/novel/shadow">Shadow Slave</a><a class="n" href="/novel/lotm">Lord of the Mysteries</a>' }))
   await page.route('https://novels.test/novel/shadow', r => r.fulfill({ contentType: 'text/html', body: '<h1>Shadow Slave</h1><p class="s">A boy and his shadow.</p><a class="c" href="/c/1">Chapter 1</a><a class="c" href="/c/2">Chapter 2</a>' }))
   await page.addInitScript((notes) => {
+    if (window !== window.top) return // (not in the book sources' sandboxed frame: it has no storage)
     (window as any).Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true }
     if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); localStorage.setItem('onboarded', '1'); localStorage.setItem('whatsNewSeen', notes); localStorage.setItem('homeAtStart', '0'); localStorage.setItem('lang', 'en'); localStorage.setItem('enabledPlugins', JSON.stringify(['testsrc'])); sessionStorage.setItem('__seeded', '1') }
   }, (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || '')
@@ -108,9 +110,12 @@ test('Android: search with no video source points to Sources', async ({ page }) 
 test('Android: update found on GitHub, downloaded, Install opens the installer', async ({ page }) => {
   await page.route('https://api.github.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([
     { tag_name: 'source-status', assets: [{ name: 'source-status.json' }] },
-    { tag_name: 'v99.0.0', assets: [{ name: 'NovelReader-Setup-99.0.0.exe', browser_download_url: 'https://x/y.exe', size: 1 }, { name: 'NovelReader-99.0.0.apk', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234 }] },
+    { tag_name: 'v99.0.0', assets: [{ name: 'NovelReader-Setup-99.0.0.exe', browser_download_url: 'https://x/y.exe', size: 1 }, { name: 'NovelReader-99.0.0.apk', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234 }, { name: 'SHA256SUMS-android.txt', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', size: 89 }] },
     { tag_name: 'v0.1.0', assets: [{ name: 'NovelReader-0.1.0.apk', browser_download_url: 'https://x/old.apk', size: 1 }] },
   ]) }))
+  // The checksums published with the release: the download is checked against them.
+  const SHA = 'ab'.repeat(32)
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', r => r.fulfill({ contentType: 'text/plain', body: SHA + '  NovelReader-99.0.0.apk\n' }))
   await page.addInitScript(() => {
     const w = window as any
     w.__updater = { downloads: [] as any[], installs: 0 }
@@ -134,7 +139,7 @@ test('Android: update found on GitHub, downloaded, Install opens the installer',
   await expect(page.locator('.update-banner')).toBeInViewport()
   await expect(page.locator('main')).toContainText('Version 99.0.0 is downloaded: tap Install, Android asks you to confirm.')
   await expect(page.locator('main')).not.toContainText('idle for 15 minutes')
-  expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234 }])
+  expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234, sha256: SHA }])
   await page.locator('.update-banner').getByRole('button', { name: 'Install' }).click()
   await expect.poll(() => page.evaluate(() => (window as any).__updater.installs)).toBe(1)
 })
@@ -148,11 +153,12 @@ test('Android: beta channel is opt-in, persistent and can be turned off safely',
   await page.route('https://api.github.com/**',r=>{
     requests++
     return r.fulfill({contentType:'application/json',body:JSON.stringify([
-      {tag_name:'v100.0.0',prerelease:true,assets:[{name:'NovelReader-100.0.0.apk',browser_download_url:beta,size:1500}]},
-      {tag_name:'v99.0.0',prerelease:false,assets:[{name:'NovelReader-99.0.0.apk',browser_download_url:stable,size:1200}]},
+      {tag_name:'v100.0.0',prerelease:true,assets:[{name:'NovelReader-100.0.0.apk',browser_download_url:beta,size:1500},{name:'SHA256SUMS-android.txt',browser_download_url:beta.replace(/[^/]+$/,'SHA256SUMS-android.txt'),size:89}]},
+      {tag_name:'v99.0.0',prerelease:false,assets:[{name:'NovelReader-99.0.0.apk',browser_download_url:stable,size:1200},{name:'SHA256SUMS-android.txt',browser_download_url:stable.replace(/[^/]+$/,'SHA256SUMS-android.txt'),size:89}]},
       {tag_name:'v101.0.0',prerelease:true,assets:[{name:'NovelReader-101.0.0.apk',browser_download_url:'https://evil.test/fake.apk',size:1}]},
     ])})
   })
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/*/SHA256SUMS-android.txt',r=>{const v=/download\/v([\d.]+)\//.exec(r.request().url())![1];return r.fulfill({contentType:'text/plain',body:'cd'.repeat(32)+'  NovelReader-'+v+'.apk\n'})})
   await page.addInitScript(()=>{
     const w=window as any
     w.__updater={downloads:[] as any[],installs:0}
@@ -490,15 +496,17 @@ test('Android: direct sync with the PC on the home Wi-Fi (link typed once), quie
   let file: any = { app: 'NovelReader', version: 1, at: Date.now() - 60000, deviceId: 'pc1', deviceName: 'PC-SALON', data: { seriesLibrary: JSON.stringify([{ id: 'series1', name: 'Lanterns', sourceId: '42', url: '/series/1', episodes: 2, addedAt: Date.now() - 90000 }]) } }
   let home = true
   const posts: any[] = []
-  await page.route('http://192.168.1.5:4580/**', r => {
+  const urls: string[] = []
+  const pcSide = sealedPc('abcdefghjk', (op, data) => {
+    if (op === 'hello') return { app: 'NovelReader', device: 'PC-SALON', sync: true }
+    if (op === 'sync-get') return file
+    if (op === 'sync-put') { file = data; posts.push(file); return { at: Date.now() } }
+    throw Error('Unknown request.')
+  })
+  await page.route('http://192.168.1.5:4580/**', async r => {
     if (!home) return r.abort('connectionrefused')
-    const u = new URL(r.request().url()), json = (b: any, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) })
-    if (!u.pathname.startsWith('/e/abcdefghjk/')) return r.fulfill({ status: 404, body: '' })
-    const p = u.pathname.replace('/e/abcdefghjk', '')
-    if (p === '/nr/hello') return json({ app: 'NovelReader', device: 'PC-SALON', sync: true })
-    if (p === '/nr/sync' && r.request().method() === 'GET') return json(file)
-    if (p === '/nr/sync') { file = JSON.parse(r.request().postData() || '{}'); posts.push(file); return json({ at: Date.now() }) }
-    return r.fulfill({ status: 404, body: '' })
+    urls.push(r.request().url())
+    if (!await pcSide.handle(r)) await r.fulfill({ status: 404, body: '' })
   })
   await page.goto('/')
   await page.evaluate(() => { localStorage.setItem('animeLibrary', JSON.stringify([{ id: 'a1', name: 'Phone Anime', sourceId: '7', url: '/a/1', episodes: 1, addedAt: Date.now() }])) })
@@ -528,6 +536,9 @@ test('Android: direct sync with the PC on the home Wi-Fi (link typed once), quie
   await expect.poll(() => posts.length).toBeGreaterThan(0)
   expect(JSON.parse(posts.at(-1).data.animeLibrary).map((x: any) => x.name)).toEqual(['Phone Anime'])
   expect(posts.at(-1).deviceId).not.toBe('pc1'); expect(posts.at(-1).app).toBe('NovelReader')
+  // Sealed messages only: the code never travelled, nothing went in clear
+  expect(urls.every(u => u === 'http://192.168.1.5:4580/p/' + pcSide.keys.id)).toBe(true)
+  expect(pcSide.seen.map(m => m.op)).toContain('hello')
   await expect(block).toContainText('Last synced')
   await expect(page.locator('.sync-file')).toHaveCount(0)
   // Away from home: a calm sentence, the library is untouched, nothing written.
@@ -613,12 +624,12 @@ test('Android, app closed: the hidden page finds the novels with new chapters, o
 test('Android: "Continue on my phone" sent from the PC is offered here and opens the book at its chapter', async ({ page }) => {
   let items: any[] = []
   const t0 = Date.now()
-  await page.route('http://192.168.1.5:4580/**', r => {
-    const u = new URL(r.request().url()), p = u.pathname.replace('/e/abcdefghjk', ''), json = (b: any) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(b) })
-    if (p === '/nr/inbox') return json({ now: t0, items: items.filter(x => x.at > Number(u.searchParams.get('after') || 0)) })
-    if (p === '/nr/sync') return json(null)
-    return json({})
+  const pcSide = sealedPc('abcdefghjk', (op, data) => {
+    if (op === 'inbox') return { now: t0, items: items.filter(x => x.at > Number(data?.after || 0)) }
+    if (op === 'sync-get') return null
+    return {}
   })
+  await page.route('http://192.168.1.5:4580/**', async r => { if (!await pcSide.handle(r)) await r.fulfill({ status: 404, body: '' }) })
   await page.addInitScript(() => {
     if (localStorage.getItem('pcEngine')) return
     localStorage.setItem('pcEngine', 'http://192.168.1.5:4580/e/abcdefghjk')

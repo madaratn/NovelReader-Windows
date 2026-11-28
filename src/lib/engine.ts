@@ -20,7 +20,10 @@ export async function engineFetch(path:string,method?:string,body?:any):Promise<
 const LOCAL='http://127.0.0.1:4567'
 export const pcEngine=()=>{try{return localStorage.getItem('pcEngine')||''}catch{return''}}
 export const onIos=()=>typeof document!=='undefined'&&document.documentElement.classList.contains('ios')
-export const engineBase=()=>onIos()?(pcEngine()||LOCAL):LOCAL
+// (An iPhone reaches the PC's engine with a token derived from the code, never the code itself:
+// pcStream, set when linking, lib/pc-link.ts.)
+export const pcStream=()=>{try{return localStorage.getItem('pcStream')||''}catch{return''}}
+export const engineBase=()=>onIos()?(pcStream()||LOCAL):LOCAL
 // "192.168.1.5:4580/abcdefghjk" as shown on the PC (spaces, http:// and capitals forgiven).
 export function parsePcLink(text:string){
  const m=/^(?:https?:\/\/)?((?:\d{1,3}\.){3}\d{1,3}|[a-z0-9.-]+):(\d{2,5})\/(?:e\/)?([a-z0-9]{10})\/?$/i.exec(String(text||'').trim().replace(/\s+/g,''))

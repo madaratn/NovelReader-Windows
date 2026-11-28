@@ -2,14 +2,19 @@
 // (127.0.0.1:4567) and cannot run on an iPhone, so a small relay on the home network
 // forwards the phone's requests to it:  http://<pc>:<port>/e/<code>/<path>
 //   -> http://127.0.0.1:4567/<path>.
-// Off until the person turns it on in Settings; every request needs the code shown
-// there (kept between starts, so the phone stays linked). HLS playlists are
-// rewritten so that the segments come back through the relay too.
+// Off until the person turns it on in Settings. The code shown there (kept between starts, so
+// the phone stays linked) never travels on the network (0.42): the phone's messages (library
+// sync, "Continue on my phone") go to POST /p/<id>, sealed with a key both sides derive from
+// the code (pc-link-crypto.cjs): read by no one else on the Wi-Fi, refused when changed, made
+// without the code, or replayed. An iPhone's video streams use /e/<token>/ (a token derived
+// from the code too; reading only). HLS playlists are rewritten so that the segments come back
+// through the relay too. A phone app older than 0.42 is told to update.
 const http=require('http')
 const os=require('os')
 const fs=require('fs')
 const path=require('path')
 const crypto=require('crypto')
+const {linkKeys,linkKeysAsync,seal,unseal}=require('./pc-link-crypto.cjs')
 
 const DEFAULT_PORT=4580
 const MAX_SYNC=50*1024*1024
@@ -23,25 +28,52 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
  const writeCfg=c=>{fs.mkdirSync(path.dirname(configFile),{recursive:true});fs.writeFileSync(configFile,JSON.stringify(c))}
  let server=null,listening=0,lastSeen=0,lastFrom='',inbox=[]
  const code=()=>{const c=readCfg();if(!/^[a-z0-9]{10}$/.test(c.code||'')){c.code=newCode();writeCfg(c)}return c.code}
+ // What the code gives (derived once per code: slow on purpose).
+ let keys=null,keysOf=''
+ const linkNow=()=>{const c=code();if(keysOf!==c){keys=linkKeys(c);keysOf=c}return keys}
+ const same=(a,b)=>a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b))
+ const seen=new Map() // nonces of the last 20 minutes: a recorded message cannot be sent again
+ const UPDATE='Mets à jour NovelReader sur ce téléphone (0.42 ou plus récent) pour garder le lien avec ce PC. / Update NovelReader on this phone (0.42 or newer) to keep it linked to this PC.'
+ function sealed(req,res,k){
+  const chunks=[];let size=0
+  req.on('data',d=>{size+=d.length;if(size>MAX_SYNC*1.4+4096){req.destroy();return}chunks.push(d)})
+  req.on('end',async()=>{
+   let msg;try{msg=unseal(k,Buffer.concat(chunks).toString('utf8'),'nr1:req')}catch{res.writeHead(404);res.end();return}
+   const nonce=typeof msg?.nonce==='string'&&/^[0-9a-f]{16,64}$/.test(msg.nonce)?msg.nonce:''
+   const reply=body=>{const out=seal(k,body,'nr1:res:'+nonce);res.writeHead(200,{'Content-Type':'text/plain','Content-Length':Buffer.byteLength(out)});res.end(out)}
+   const now=Date.now()
+   if(!nonce||msg.v!==1)return reply({ok:false,error:'Invalid message.'})
+   // (Clocks more than ten minutes apart: the phone is told the PC's time and asks again.)
+   if(!(Math.abs(now-Number(msg.ts))<=10*60e3))return reply({ok:false,error:'clock',now})
+   for(const[n,t]of seen)if(now-t>20*60e3)seen.delete(n)
+   if(seen.has(nonce))return reply({ok:false,error:'Already received.'})
+   seen.set(nonce,now);if(seen.size>5000)seen.delete(seen.keys().next().value)
+   lastSeen=now;lastFrom=String(req.socket.remoteAddress||'').replace(/^::ffff:/,'')
+   try{
+    if(msg.op==='hello')return reply({ok:true,data:{app:'NovelReader',device:name,sync:!!sync}})
+    // What the PC sent to the phone ("Continue on my phone"): the phone asks every few seconds while it is open.
+    if(msg.op==='inbox'){const after=Number(msg.data&&msg.data.after)||0;return reply({ok:true,data:{now,items:inbox.filter(x=>x.at>after)}})}
+    if(msg.op==='sync-get'&&sync)return reply({ok:true,data:(await sync.read())||null})
+    if(msg.op==='sync-put'&&sync)return reply({ok:true,data:await sync.write(msg.data)})
+    reply({ok:false,error:'Unknown request.'})
+   }catch(e){reply({ok:false,error:String(e&&e.message||e)})}
+  })
+ }
 
  function handle(req,res){
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*');res.setHeader('Access-Control-Allow-Methods','GET,POST,HEAD,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Length,Content-Range')
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return}
+  const k=linkNow()
+  // Same answer for a wrong code, a wrong address and a message that does not open: nothing to learn from outside.
+  const p=/^\/p\/([0-9a-f]{16})$/.exec(req.url||'')
+  if(p){if(req.method!=='POST'||!same(p[1],k.id)){res.writeHead(404);res.end();return}return sealed(req,res,k)}
   const m=/^\/e\/([a-z0-9]+)(\/.*)$/.exec(req.url||'')
-  // Same answer for a wrong code and a wrong address: nothing to learn from outside.
-  if(!m||m[1].length!==code().length||!crypto.timingSafeEqual(Buffer.from(m[1]),Buffer.from(code()))||!(m[2].startsWith('/api/v1/')||m[2].startsWith('/nr/'))){res.writeHead(404);res.end();return}
+  if(!m||!(m[2].startsWith('/api/v1/')||m[2].startsWith('/nr/'))){res.writeHead(404);res.end();return}
+  // A phone app older than 0.42 (the code itself in the address): told to update, nothing else.
+  if(same(m[1],code())){const out=JSON.stringify({error:UPDATE});res.writeHead(426,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(out)});res.end(out);return}
+  // An iPhone's videos: the engine, for reading only.
+  if(!same(m[1],k.stream)||m[2].startsWith('/nr/')||!['GET','HEAD'].includes(req.method)){res.writeHead(404);res.end();return}
   lastSeen=Date.now();lastFrom=String(req.socket.remoteAddress||'').replace(/^::ffff:/,'')
-  // The app's own answers: who this is, and the library sync file (direct sync with a phone).
-  if(m[2].startsWith('/nr/')){
-   const json=(status,body)=>{const out=JSON.stringify(body);res.writeHead(status,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(out)});res.end(out)}
-   if(m[2]==='/nr/hello'&&req.method==='GET')return json(200,{app:'NovelReader',device:name,sync:!!sync})
-   // What the PC sent to the phone ("Continue on my phone"): the phone asks every few seconds while it is open.
-   if(m[2].startsWith('/nr/inbox')&&req.method==='GET'){const after=Number(new URL(req.url,'http://x').searchParams.get('after'))||0;return json(200,{now:Date.now(),items:inbox.filter(x=>x.at>after)})}
-   if(m[2]==='/nr/sync'&&sync&&req.method==='GET'){sync.read().then(x=>json(200,x||null),e=>json(500,{error:String(e&&e.message||e)}));return}
-   if(m[2]==='/nr/sync'&&sync&&req.method==='POST'){const chunks=[];let size=0
-    req.on('data',d=>{size+=d.length;if(size>MAX_SYNC){req.destroy();return}chunks.push(d)})
-    req.on('end',()=>{let x;try{x=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return json(400,{error:'Invalid sync data.'})}sync.write(x).then(r=>json(200,r),e=>json(400,{error:String(e&&e.message||e)}))});return}
-   res.writeHead(404);res.end();return}
   const headers={};for(const k of['range','content-type','content-length','accept'])if(req.headers[k])headers[k]=req.headers[k]
   const up=http.request({host:engineHost,port:enginePort,path:m[2],method:req.method,headers},r=>{
    const type=String(r.headers['content-type']||'')
@@ -58,6 +90,8 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
  function listen(p){return new Promise((resolve,reject)=>{const s=http.createServer(handle);s.once('error',reject);s.listen(p,'0.0.0.0',()=>{server=s;listening=s.address().port;resolve(listening)})})}
  async function start(){
   if(server)return listening
+  // (The key is derived before the first phone asks, off the app's thread.)
+  try{const c=code();if(keysOf!==c){const k=await linkKeysAsync(c);if(code()===c){keys=k;keysOf=c}}}catch{}
   // The usual port, so the address typed on the phone stays the same; another one if it is taken.
   try{return await listen(port)}catch(e){if(e.code!=='EADDRINUSE')throw e;return listen(0)}
  }
