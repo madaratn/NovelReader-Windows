@@ -26,7 +26,7 @@ const SERVERS = [
   ['freeturn, UDP 3478', { urls: 'turn:freeturn.net:3478', username: 'free', credential: 'free' }],
   ['freeturn, TCP 3478', { urls: 'turn:freeturn.net:3478?transport=tcp', username: 'free', credential: 'free' }],
   ['freeturn, TLS 5349', { urls: 'turns:freeturn.tel:5349', username: 'free', credential: 'free' }],
-  ...(process.env.LOCAL_TURN ? [['Local coturn, UDP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3478', username: 'test', credential: 'test' }], ['Local coturn, TCP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3478?transport=tcp', username: 'test', credential: 'test' }]] : []),
+  ...(process.env.LOCAL_TURN ? [['Local coturn, UDP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3479', username: 'test', credential: 'test' }], ['Local coturn, TCP', { urls: 'turn:' + process.env.LOCAL_TURN + ':3479?transport=tcp', username: 'test', credential: 'test' }]] : []),
   ['Google STUN', { urls: 'stun:stun.l.google.com:19302' }],
   ['Cloudflare STUN', { urls: 'stun:stun.cloudflare.com:3478' }],
 ]
