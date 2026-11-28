@@ -8,6 +8,7 @@ import{Help,Cover,Icon,useShowMore}from'../ui/common'
 import{mediaCover,readMediaPos}from'../lib/media'
 import{timeAgo}from'../lib/util'
 import type{QuickKind}from'./quick-search'
+import{pcAsk}from'../lib/pc-link'
 
 export type HomeItem={kind:QuickKind,item:any,name:string,sub:string,at:number,progress:number,cover:string,resume?:{url:string,next:boolean}}
 const KIND:Record<QuickKind,string>={books:'Books',anime:'Anime',series:'Series',movies:'Movies'}
@@ -93,9 +94,8 @@ export function usePcInbox(onItem:(x:Incoming)=>void){
  useEffect(()=>{if(!document.documentElement.classList.contains('android'))return
   let busy=false
   const look=async()=>{const pc=localStorage.getItem('pcEngine');if(!pc||busy||document.visibilityState!=='visible')return;busy=true
-   try{const after=Number(localStorage.getItem('pcInboxAt'))||0,ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000)
-    const r=await fetch(pc+'/nr/inbox?after='+after,{signal:ctl.signal}).finally(()=>clearTimeout(tm));if(!r.ok)return
-    const box=await r.json(),items:Incoming[]=Array.isArray(box?.items)?box.items:[]
+   try{const after=Number(localStorage.getItem('pcInboxAt'))||0
+    const box=await pcAsk(pc,'inbox',{after},4000),items:Incoming[]=Array.isArray(box?.items)?box.items:[]
     // First look after linking: only remember the PC's clock (nothing old is offered).
     localStorage.setItem('pcInboxAt',String(items.length?Math.max(...items.map(x=>x.at)):after||Number(box?.now)||0))
     if(after&&items.length)onItem(items[items.length-1])}catch{}finally{busy=false}}

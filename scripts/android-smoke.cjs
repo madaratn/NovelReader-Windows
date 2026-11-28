@@ -70,7 +70,7 @@ async function connect() {
         const text = ch ? await window.novelReader.parseChapter(p, ch.path) : ''
         const plain = String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
         log.push(`${p.id}: ${res.length} results, "${novel.name}", ${novel.chapters?.length || 0} chapters, chapter text ${plain.length} chars`)
-        if (plain.length > 200) return { ok: true, log, sample: plain.slice(0, 160), book: { source: p, path: res[0].path, name: novel.name, count: novel.chapters.length } }
+        if (plain.length > 200) return { ok: true, log, sample: plain.slice(0, 160), book: { source: p, path: res[0].path, name: novel.name, count: novel.chapters.length }, where: window.__nrBookSandbox, frameBridge: window.__nrBookFrameBridge }
       } catch (e) { log.push(p.id + ': ' + String(e?.message || e).slice(0, 160)) }
     }
     return { ok: false, log }
@@ -78,6 +78,9 @@ async function connect() {
   for (const l of r.log) console.log('  ' + l)
   if (r.sample) console.log('chapter sample:', r.sample)
   if (!r.ok) { console.error('No live source could be read on Android'); process.exit(1) }
+  // The sources ran in their own worker (sandboxed frame), not in the app page.
+  console.log('book sources ran in:', r.where, '(native bridge seen by their frame: ' + r.frameBridge + ')')
+  if (r.where !== 'worker') { console.error('Book sources did not run in their sandbox on Android'); process.exit(1) }
   console.log('Books OK')
   // New chapters with the app closed: the hidden page (ChapterCheck.java) is run for
   // real, on a library whose saved copy of that novel misses its last chapter.
@@ -464,8 +467,15 @@ async function connect() {
       try {
         const rels = await (await fetch('https://api.github.com/repos/madaratn/NovelReader-Windows/releases?per_page=10', { headers: { Accept: 'application/vnd.github+json', ...auth } })).json()
         if (!Array.isArray(rels)) { console.log('releases:', String(rels?.message || 'not a list').slice(0, 140)); continue }
-        const apk = rels.flatMap(r => r.assets || []).find(a => /^NovelReader-[\d.]+\.apk$/.test(a.name))
-        if (apk) return { name: apk.name, url: apk.browser_download_url, size: apk.size }
+        const rel = rels.find(r => (r.assets || []).some(a => /^NovelReader-[\d.]+\.apk$/.test(a.name)))
+        const apk = rel && rel.assets.find(a => /^NovelReader-[\d.]+\.apk$/.test(a.name))
+        if (apk) {
+          // The checksum published with it (the app refuses an APK without a matching one).
+          const sums = rel.assets.find(a => a.name === 'SHA256SUMS-android.txt')
+          const text = sums ? await (await fetch(sums.browser_download_url)).text() : ''
+          const sha256 = ((text.split(/\r?\n/).map(l => /^([0-9a-f]{64})\s+\*?(\S+)/i.exec(l.trim())).find(m => m && m[2] === apk.name)) || [])[1] || ''
+          return { name: apk.name, url: apk.browser_download_url, size: apk.size, sha256 }
+        }
       } catch (e) { console.log('releases:', e.message) }
     }
     return null
@@ -477,10 +487,13 @@ async function connect() {
     if (!up) return { error: 'Updater plugin missing' }
     const pct = []
     up.addListener('progress', p => pct.push(p.percent))
+    // A file that does not match its published checksum is refused (nothing kept to install).
+    const wrong = await up.download({ url: apk.url, size: apk.size, sha256: '0'.repeat(64) }).then(() => 'accepted', e => String(e && e.message || e))
+    const after = await up.canInstall()
     const t = Date.now()
-    const d = await up.download({ url: apk.url, size: apk.size })
+    const d = await up.download({ url: apk.url, size: apk.size, sha256: apk.sha256 })
     const i = await up.install()
-    return { apk: apk.name, size: d.size, seconds: Math.round((Date.now() - t) / 1000), lastPercent: pct[pct.length - 1], install: i }
+    return { apk: apk.name, size: d.size, seconds: Math.round((Date.now() - t) / 1000), lastPercent: pct[pct.length - 1], install: i, wrongChecksum: wrong, keptAfterWrong: after.downloaded }
   }, apk)
   console.log('update:', JSON.stringify(upd))
   await sleep(4000)
@@ -491,6 +504,7 @@ async function connect() {
   finished = true
   ws.close()
   if (!installerOpened) { console.error('The update did not open Android\'s installer'); process.exit(1) }
+  if (!/checksum/.test(String(upd.wrongChecksum || ''))) { console.error('An update that does not match its checksum was not refused: ' + upd.wrongChecksum); process.exit(1) }
   if (!party.link || !party.link.panel || party.link.code !== 'ABC234') { console.error('An invitation link did not open the watch party in the app'); process.exit(1) }
   // (No microphone on some emulators is not the app's doing; a refusal is: the permission is missing or not passed on.)
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }

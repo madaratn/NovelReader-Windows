@@ -35,6 +35,12 @@ public class MainActivity extends BridgeActivity {
     private static long pageGoneAt;
     private static int pageGoneCount;
 
+    /** An Android emulator (the automatic checks), not a real phone. */
+    static boolean isEmulator() {
+        String hw = String.valueOf(Build.HARDWARE).toLowerCase(), fp = String.valueOf(Build.FINGERPRINT).toLowerCase(), product = String.valueOf(Build.PRODUCT).toLowerCase();
+        return hw.contains("ranchu") || hw.contains("goldfish") || fp.startsWith("generic") || fp.contains("emulator") || product.startsWith("sdk") || product.contains("emulator");
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(UpdaterPlugin.class);
@@ -50,6 +56,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LinkPlugin.class);
         current = this;
         super.onCreate(savedInstanceState);
+        // The page can be inspected from a computer (Chrome's remote debugging) only on an
+        // emulator, for the automatic checks: never on a real phone.
+        android.webkit.WebView.setWebContentsDebuggingEnabled(isEmulator());
         // Video engine (android/engine): http://127.0.0.1:4567, like on the PC.
         // Back (phone button, gesture, TV remote): the interface decides — close what is
         // open, go back one screen, or leave the app (PlayerPlugin.leave).

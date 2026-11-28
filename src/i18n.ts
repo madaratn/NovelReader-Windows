@@ -1392,6 +1392,13 @@ const FR: Record<string, string> = {
   'Put the subtitles in time by themselves: the sound of the film is compared with the lines': 'Caler les sous-titres tout seul : le son du film est comparé aux lignes',
   'Auto': 'Auto',
   'Put subtitles found online in time by themselves': 'Caler tout seul les sous-titres trouvés en ligne',
+  'The PC refused the link. Check the link shown on the PC, and that NovelReader on the PC is up to date (0.42 or newer).': 'Le PC a refusé le lien. Vérifie le lien affiché sur le PC, et que NovelReader est à jour sur le PC (0.42 ou plus récent).',
+  'The PC did not recognise this phone. Link it again in Settings, or update NovelReader on the PC (0.42 or newer).': 'Le PC n’a pas reconnu ce téléphone. Lie-le de nouveau dans les Réglages, ou mets à jour NovelReader sur le PC (0.42 ou plus récent).',
+  'Added by you · not checked by NovelReader': 'Ajouté par toi · non vérifié par NovelReader',
+  'This is not the address of a repository: it starts with https:// and ends with .json.': 'Ce n’est pas l’adresse d’un dépôt : elle commence par https:// et finit par .json.',
+  'A repository NovelReader does not know': 'Un dépôt que NovelReader ne connaît pas',
+  'Its extensions are programs that run on this device, in the video engine, with access to the internet. NovelReader has not checked them: add it only if you trust where it comes from.': 'Ses extensions sont des programmes qui tournent sur cet appareil, dans le moteur vidéo, avec accès à internet. NovelReader ne les a pas vérifiées : ajoute-le seulement si tu as confiance en sa provenance.',
+  'I trust it, add it': 'J’ai confiance, l’ajouter',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

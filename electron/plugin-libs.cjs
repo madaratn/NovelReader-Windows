@@ -27,8 +27,21 @@ function makeStorage() {
 // @libs/aes (LNReader re-exports gcm from @noble/ciphers) and @/types/constants.
 let aes = {}
 try { aes = { gcm: require('@noble/ciphers/aes').gcm } } catch {}
-const constants = { NovelStatus: { ...NovelStatus, STUB: 'STUB' }, defaultCover: '' }
-module.exports = { FilterTypes, NovelStatus, makeStorage, aes, constants }
+// @libs/pluginError (LNReader): errors a source throws with a code, and checks of an answer
+// (NovelFire, Novel Phoenix… cannot even start without it). Same as src/platform/plugin-libs.ts.
+const PluginError = { Captcha: 'Captcha error, please open in webview', Cloudflare: 'Cloudflare is blocking requests. Try again later.', RateLimited: 'Too many requests (429). Please try again later.', NotFound: 'Content not found (404), it may have been removed from this source.', NovelNotFound: 'Novel not found (404), it may have been removed from this source.', ChapterNotFound: 'Chapter not found (404), it may have been removed from this source.', AuthRequired: 'Authentication required. Please log in via WebView.', EmptyContent: 'No readable content was found.', InvalidResponse: 'Invalid response from source.', NetworkError: 'Could not reach site, please try to open in webview.' }
+const ERROR_CODES = Object.values(PluginError), BY_STATUS = { 401: PluginError.AuthRequired, 403: PluginError.Cloudflare, 404: PluginError.NotFound, 429: PluginError.RateLimited, 503: PluginError.Cloudflare }
+const CHALLENGE_TITLES = ['bot verification', 'you are being redirected...', 'un instant...', 'one moment...', 'just a moment...', 'redirecting...', 'attention required! | cloudflare']
+const hostBase = u => { const m = String(u).match(/^https?:\/\/([^/?#]+)/i); const h = (m ? m[1] : '').toLowerCase().replace(/^www\./, ''); if (!h) return ''; const p = h.split('.'); if (p.length > 1) p.pop(); return p.join('.') }
+function createPluginError(code, o = {}) { const e = new Error(o.message || code); e.name = 'PluginError'; e.code = code; if (o.status !== undefined) e.status = o.status; if (o.url) e.url = o.url; return e }
+function httpError(status, message, url) { const code = BY_STATUS[status] ?? PluginError.NetworkError; return createPluginError(code, { status, message: message || (code === PluginError.NetworkError && status ? `Could not reach site (${status}), please try to open in webview.` : code), url }) }
+function checkResponse(r, o = {}) { if (r.ok || (o.search && r.status === 404)) return r; if (r.status === 404 && o.notFoundCode) throw createPluginError(o.notFoundCode, { status: r.status, message: o.message, url: r.url || undefined }); throw httpError(r.status, o.message, r.url || undefined) }
+function isChallengeHtml(html, req, res) { if (req && res) { const a = hostBase(req), b = hostBase(res); if (a && b && a !== b) return true } const m = String(html || '').match(/<title[^>]*>([^<]*)<\/title>/i); const t = m ? m[1].trim().toLowerCase() : ''; if (!t) return false; return CHALLENGE_TITLES.includes(t) || /\bcloudflare\b/i.test(t) }
+function assertNoChallenge(html, req, res, message) { if (isChallengeHtml(html, req, res)) throw createPluginError(PluginError.Captcha, { status: 403, message, url: res || req }) }
+const isPluginError = e => e instanceof Error && typeof e.code === 'string' && ERROR_CODES.includes(e.code)
+const pluginError = { PluginError, createPluginError, httpError, checkResponse, isChallengeHtml, assertNoChallenge, isPluginError }
+const constants = { NovelStatus: { ...NovelStatus, STUB: 'STUB' }, PluginError, defaultCover: '' }
+module.exports = { FilterTypes, NovelStatus, makeStorage, aes, constants, pluginError, PluginError }
 
 // Genre filter of an LNReader source, when it has one: a picker or a list of boxes
 // whose name says genre / tag / category. -> {key, type, options:[{label,value}]}
