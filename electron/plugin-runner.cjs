@@ -87,7 +87,7 @@ async function popular(plugin,{page=1,latest=false,genre=''}={}){const p=await l
 // a limit, a site that stops answering left "Opening…" and the check for new chapters waiting.)
 async function parseNovel(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return allChapters(p,path,await withDeadline(p.parseNovel(path),'Novel timeout',60000))}
 // Sources that list their chapters page by page (LNReader's totalPages + parsePage: Sunovels,
-// Rewayat Club, LightNovelVF, Royal Road…): every page is asked, a few at a time, within a
+// Rewayat Club, LightNovelVF, Ranobes…): every page is asked, a few at a time, within a
 // minute. Without a number of pages, pages are asked one after another until one brings nothing new.
 async function allChapters(p,path,novel){
  if(!novel||typeof p.parsePage!=='function')return novel

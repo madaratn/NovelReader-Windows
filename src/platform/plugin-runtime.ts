@@ -183,7 +183,7 @@ export async function popular(plugin:any,page=1,latest=false,genre:any=''){const
 // (A long novel can take many pages to list its chapters: one minute, not for ever.)
 export async function parseNovel(plugin:any,path:string){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return allChapters(p,path,await timeout(p.parseNovel(path),60000,'Novel timeout'))}
 // Sources that list their chapters page by page (LNReader's totalPages + parsePage: Sunovels,
-// Rewayat Club, LightNovelVF, Royal Road…): every page is asked, a few at a time, within a
+// Rewayat Club, LightNovelVF, Ranobes…): every page is asked, a few at a time, within a
 // minute. Without a number of pages, pages are asked one after another until one brings nothing new.
 export async function allChapters(p:any,path:string,novel:any){
  if(!novel||typeof p.parsePage!=='function')return novel
