@@ -7,7 +7,7 @@ import * as cheerio from 'cheerio'
 import dayjs from 'dayjs'
 import * as htmlparser2 from 'htmlparser2'
 import{FilterTypes,NovelStatus,makeStorage,aes,constants,genreFilter,withGenre}from'./plugin-libs'
-import{challengeKind}from'../lib/site-check'
+import{challengeKind,staticCookies}from'../lib/site-check'
 import{t}from'../i18n'
 
 const UA='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 NovelReader'
@@ -52,6 +52,12 @@ async function fetchApi(url:string,init:any={}){if(!allowedBookUrl(url))throw Er
  if(siteCheck()&&(r.status!==200||Number(r.headers.get('content-length')||0)<12000)){
   let text='';try{text=await r.clone().text()}catch{}
   const kind=challengeKind(r.status,r.headers,text)
+  // A small page that only sets a fixed cookie and reloads: that cookie is sent from now on, no window.
+  const fixed=kind==='script'?staticCookies(text):[]
+  if(fixed.length){const host=new URL(url).host,old=passFor(host)
+   passes[host]={cookie:[old?.cookie,...fixed.map(c=>c.name+'='+c.value)].filter(Boolean).join('; '),ua:old?.ua||UA,at:Date.now()};savePasses()
+   const again=await rawFetch(url,init);let t2='';try{t2=await again.clone().text()}catch{}
+   if(!challengeKind(again.status,again.headers,t2))return again}
   if(kind){const page=String(init.method||'GET').toUpperCase()==='GET'?url:new URL(url).origin+'/'
    if(await solve(page,kind==='strict'))r=await rawFetch(url,init)}}
  return r}
@@ -175,5 +181,24 @@ export async function search(plugin:any,query:string){const p=await loadPlugin(p
 export async function genres(plugin:any){const p=await loadPlugin(plugin.url);return genreFilter(p?.filters)?.options||[]}
 export async function popular(plugin:any,page=1,latest=false,genre:any=''){const p=await loadPlugin(plugin.url);if(!p||typeof p.popularNovels!=='function')throw Error('popularNovels unavailable');let filters:any={};for(const[k,f]of Object.entries(p.filters||{}))if(f&&typeof f==='object')filters[k]={type:(f as any).type,value:(f as any).value};if(genre!==''&&genre!=null)filters=withGenre(filters,genreFilter(p.filters),genre);return(((await timeout(p.popularNovels(Number(page)||1,{showLatestNovels:!!latest&&!genre,filters}),18000,'Timeout')) as any[])||[]).map(card(plugin))}
 // (A long novel can take many pages to list its chapters: one minute, not for ever.)
-export async function parseNovel(plugin:any,path:string){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return timeout(p.parseNovel(path),60000,'Novel timeout')}
+export async function parseNovel(plugin:any,path:string){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return allChapters(p,path,await timeout(p.parseNovel(path),60000,'Novel timeout'))}
+// Sources that list their chapters page by page (LNReader's totalPages + parsePage: Sunovels,
+// Rewayat Club, LightNovelVF, Royal Road…): every page is asked, a few at a time, within a
+// minute. Without a number of pages, pages are asked one after another until one brings nothing new.
+export async function allChapters(p:any,path:string,novel:any){
+ if(!novel||typeof p.parsePage!=='function')return novel
+ const have:any[]=Array.isArray(novel.chapters)?novel.chapters:[],total=Math.floor(Number(novel.totalPages))
+ const known=Number.isFinite(total)&&total>=1
+ if(have.length&&(!known||total<2))return novel
+ const seen=new Set(have.map(c=>c?.path)),chapters=[...have],end=Date.now()+60e3,MAX=300
+ const page=async(i:number):Promise<any[]|null>=>{try{const r:any=await timeout(p.parsePage(path,String(i)),20000,'Page timeout');return Array.isArray(r?.chapters)?r.chapters:[]}catch{return null}}
+ const add=(list:any[]|null|undefined)=>{let n=0;for(const c of list||[])if(c?.path&&!seen.has(c.path)){seen.add(c.path);chapters.push(c);n++}return n}
+ if(known){
+  const todo:number[]=[];for(let i=have.length?2:1;i<=Math.min(total,MAX);i++)todo.push(i)
+  const got=new Map<number,any[]|null>()
+  await Promise.all(Array.from({length:3},async()=>{while(todo.length&&Date.now()<end){const i=todo.shift()!;got.set(i,await page(i))}}))
+  for(let i=1;i<=Math.min(total,MAX);i++)add(got.get(i))
+ }else for(let i=1;i<=MAX&&Date.now()<end;i++){const list=await page(i);if(!list||!add(list))break}
+ return{...novel,chapters}
+}
 export async function parseChapter(plugin:any,path:string){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseChapter!=='function')throw Error('parseChapter unavailable');return timeout(p.parseChapter(path),18000,'Chapter timeout')}

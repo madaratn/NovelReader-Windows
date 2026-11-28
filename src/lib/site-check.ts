@@ -12,3 +12,10 @@ export function challengeKind(status:number,headers:{get(k:string):string|null}|
  if(body.length<12000&&(SCRIPT_TITLE.test(title)||/document\.cookie\s*=/.test(body)&&/location\.(href|reload|replace)/.test(body)))return'script'
  if(status===403&&body.length<200)return'script'
  return''}
+// A small check page that only sets a fixed cookie and reloads (document.cookie = "name=value";
+// ReadFrom…): the cookie can be sent directly, no window needed. Computed values are left alone.
+export function staticCookies(text:string):{name:string,value:string}[]{
+ const out:{name:string,value:string}[]=[],re=/document\.cookie\s*=\s*(["'`])([^"'`\n]+)\1\s*(?=[;,)}\n<]|$)/g
+ let m:RegExpExecArray|null
+ while((m=re.exec(String(text||'')))){const first=m[2].split(';')[0],i=first.indexOf('=');if(i>0&&i<first.length-1&&!/[${}+]/.test(first))out.push({name:first.slice(0,i).trim(),value:first.slice(i+1).trim()})}
+ return out.slice(0,5)}

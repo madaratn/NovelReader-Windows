@@ -110,7 +110,7 @@ function load(url:string,code:string){
  // eslint-disable-next-line no-new-func
  new Function('module','exports','require','fetch',String(code))(module,module.exports,requireFor(url,net),net.fetchApi)
  const p=module.exports.default||module.exports;plugins.set(url,p)
- return{filters:plainData(p?.filters)??null,fns:['searchNovels','popularNovels','parseNovel','parseChapter','resolveUrl'].filter(f=>typeof p?.[f]==='function')}}
+ return{filters:plainData(p?.filters)??null,fns:['searchNovels','popularNovels','parseNovel','parsePage','parseChapter','resolveUrl'].filter(f=>typeof p?.[f]==='function')}}
 // What goes back to the app is plain data (a source may leave functions or odd objects in it).
 function plainData(v:any){if(v===undefined)return undefined;try{return structuredClone(v)}catch{try{return JSON.parse(JSON.stringify(v))}catch{return null}}}
 async function call(url:string,fn:string,args:any[]){
