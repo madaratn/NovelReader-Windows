@@ -1,0 +1,19 @@
+# Temporary checks run from GitHub's network (relays of the watch party, book sites).
+name: Probe
+on:
+  push:
+    branches: ['screens/probe']
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/relay-check.cjs --json relay.json
