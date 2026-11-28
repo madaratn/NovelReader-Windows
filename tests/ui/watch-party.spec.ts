@@ -312,3 +312,71 @@ test('watch party camera: a picture that stays black is called again with anothe
   await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
   await expect(b.locator('.cam-bubble')).toHaveCount(1)
 })
+
+// Some pairs of networks only connect when one of the two starts (here: nothing started from
+// Ali's PC gets through to Sara, while what Sara starts reaches Ali).
+const noPathOut = (p: Page) => p.evaluate(() => { (window as any).__partyNoPathOut = true })
+const report = (p: Page) => p.evaluate(async () => { const party = (window as any).__nrParty; await party.measureCalls(); return party.report() as string })
+
+test('watch party camera: a call that cannot get through is asked for the other way round', async ({ context }) => {
+  const { a, b } = await together(context)
+  await noPathOut(a)
+  await a.getByRole('button', { name: 'Turn my camera on' }).click()
+  const bubble = b.locator('.cam-bubble')
+  await expect(bubble.locator('.cam-wait b')).toHaveText('A') // Ali's call arrives but never connects
+  // Sara's app asks for the camera itself, the way that works: the picture comes.
+  await expect(bubble.locator('.cam-wait')).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
+  expect(await b.evaluate(() => (window as any).__partyCamCalls)).toEqual(['pull:'])
+  expect(await a.evaluate(() => (window as any).__partyCamCalls)).toEqual(['']) // Ali called once, and does not call again
+  await expect(b.locator('.cam-bubble')).toHaveCount(1)
+  // The reports say which way each camera comes, and what was tried.
+  const seen = await report(b)
+  expect(seen).toMatch(/camera of Ali: no path their way \(\w+\), asking for it the other way round/)
+  expect(seen).toContain('camera of Ali: pictures arrive (asked the other way round')
+  expect(seen).toMatch(/- camera from Ali · asked the other way round · connected · [1-9]\d* pictures/)
+  const sent = await report(a)
+  expect(sent).toContain('my camera: Sara asks for it the other way round')
+  expect(sent).toMatch(/- camera to Sara · asked the other way round · connected/)
+  // Ali turns it off and on again: it comes back the same way.
+  await a.getByRole('button', { name: 'Turn my camera off' }).click()
+  await expect(b.locator('.cam-bubble')).toHaveCount(0)
+  await a.getByRole('button', { name: 'Turn my camera on' }).click()
+  await expect(bubble.locator('.cam-wait')).toHaveCount(0, { timeout: 15_000 })
+  await expect.poll(() => bubble.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
+})
+
+test('watch party camera: no way through at all is said, with what solves it', async ({ context }) => {
+  const { a, b } = await together(context)
+  await noPathOut(a); await noPathOut(b)
+  await a.getByRole('button', { name: 'Turn my camera on' }).click()
+  const bubble = b.locator('.cam-bubble')
+  await expect(bubble.locator('.cam-failed')).toBeVisible({ timeout: 15_000 })
+  await expect(bubble.locator('.cam-failed b')).toHaveText('A')
+  await expect(bubble.locator('.spinner')).toHaveCount(0)
+  const why = 'The camera of Ali cannot reach you: your connection and theirs do not reach each other. A relay solves it: Options › Connection › Relay (advanced).'
+  await expect(bubble.locator('.cam-failed')).toHaveAttribute('title', why)
+  await expect(b.locator('.wp-chat')).toContainText(why) // said once in the chat, readable on a phone
+  // Opened, the bubble says it in full.
+  await bubble.click()
+  await expect(bubble.locator('.cam-failed small')).toBeVisible()
+  expect(await b.evaluate(() => (window as any).__partyCamCalls)).toEqual(['pull:'])
+  expect(await report(b)).toContain('camera of Ali: no path either way (asked the other way round')
+})
+
+test('watch party voice: a call that cannot get through is called back the other way round', async ({ context }) => {
+  const { a, b } = await together(context)
+  await a.evaluate(() => { (window as any).__partyBackWait = 2500 })
+  await a.getByRole('button', { name: /Join the voice channel/ }).click()
+  await expect(b.locator('.wp-member', { hasText: 'Ali' })).toHaveAttribute('title', 'In the voice channel')
+  // Sara joins later: her app calls Ali, and that call never connects.
+  await noPathOut(b)
+  await b.getByRole('button', { name: /Join the voice channel/ }).click()
+  const up = (p: Page) => p.evaluate(async () => { for (const e of ((window as any).__nrParty.calls as Map<string, any>).values()) if ((await e.call.stats())?.state === 'connected') return true; return false })
+  await expect.poll(() => up(a), { timeout: 15_000 }).toBe(true)
+  await expect.poll(() => up(b), { timeout: 15_000 }).toBe(true)
+  expect(await b.evaluate(() => (window as any).__partyVoiceCalls?.length)).toBe(1) // Sara's call
+  expect(await a.evaluate(() => (window as any).__partyVoiceCalls?.length)).toBe(1) // Ali's call back
+  expect(await report(a)).toContain('voice of Sara: no path their way')
+  expect(await report(a)).toMatch(/- voice with Sara · called by me · connected/)
+})
