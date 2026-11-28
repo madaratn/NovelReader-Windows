@@ -28,7 +28,16 @@ const limit = (p, ms, what) => Promise.race([p, new Promise((_, ko) => setTimeou
     } catch (e) { requests.push({ url: String(url), method: (init && init.method) || 'GET', error: String(e && e.message || e), ms: Date.now() - t }); throw e }
   } })
   const all = await (await fetch(MANIFEST)).json()
-  const wanted = IDS.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  // Pages asked as they are ("https://…", "|"-separated header lines after it, e.g. Cookie: a=b).
+  for (const item of IDS.split(',').map(s => s.trim()).filter(s => /^https?:\/\//.test(s))) {
+    const [url, ...lines] = item.split('|'), headers = {}
+    for (const l of lines) { const i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim()] = l.slice(i + 1).trim() }
+    requests = []
+    try { await limit(web.fetch(url, { headers }), 60000, 'page') } catch (e) { console.log(url, e.message) }
+    fs.writeFileSync(path.join(OUT, 'page-' + url.replace(/^https?:\/\//, '').replace(/[^a-z0-9._-]/gi, '_').slice(0, 120) + '.json'), JSON.stringify({ url, headers, requests }, null, 1))
+    console.log('page', url, requests.map(r => r.status || r.error).join(' '))
+  }
+  const wanted = IDS.split(',').map(s => s.trim().toLowerCase()).filter(s => s && !/^https?:/.test(s))
   const list = all.filter(p => wanted.includes(String(p.id).toLowerCase()))
   console.log('probing', list.length, 'of', wanted.length, 'sources')
   for (const plugin of list) {
