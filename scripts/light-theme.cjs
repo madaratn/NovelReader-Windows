@@ -20,7 +20,7 @@
 //  :fullscreen is the video player in full screen, and .player-skip, .po-…, .pt-… (the screen of a
 //  stream watched in a watch party) what is drawn over the picture: dark whatever the theme, their
 //  tokens are set to the dark values in style.css.)
-const EXCLUDE = /\.readerpage|\.readercontent|rtheme|::highlight|\.sw-|\.readerbar|tts-current|@keyframes|\.libcover|\.stats-fill|:where\(|:fullscreen|\.player-skip|\.player-next|\.player-skipped|\.seek-flash|\.mini-bar|\.po-|\.pt-|\.party-theater|\.cast-panel|\.cast-vol/
+const EXCLUDE = /\.readerpage|\.readercontent|rtheme|::highlight|\.sw-|\.readerbar|tts-current|@keyframes|\.libcover|\.stats-fill|:where\(|:fullscreen|\.player-skip|\.player-next|\.player-skipped|\.seek-flash|\.mini-bar|\.po-|\.pt-|\.party-theater|\.cast-panel|\.cast-vol|\.sub-sync-note/
 
 function parseColor(c) {
   c = c.trim().toLowerCase()

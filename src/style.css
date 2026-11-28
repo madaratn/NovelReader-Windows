@@ -668,7 +668,14 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .player-trackbar select{flex:1 1 auto;min-width:0;max-width:min(100%,420px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-height:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm)}
 .sub-panel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 14px;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
 .sub-panel>span{color:var(--text-3);font-size:var(--fs-sm)}
-.sub-offset{display:flex;align-items:center;gap:8px}.sub-offset b{min-width:56px;text-align:center}
+.sub-offset{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sub-offset b{min-width:56px;text-align:center}
+.sub-timing{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.sub-sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--text-2)}
+.sub-sync.done{color:var(--text-ok)}.sub-sync.fail{color:var(--text-warn)}
+.sub-sync button{padding:4px 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+/* The automatic timing found by itself: said over the film for a few seconds, with a way back. */
+.sub-sync-note{position:absolute;left:12px;top:12px;z-index:5;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 12px;border-radius:var(--radius-sm);background:rgba(10,12,18,.86);color:#fff;font-size:var(--fs-sm)}
+.sub-sync-note button{padding:4px 10px;border:1px solid rgba(255,255,255,.4);border-radius:var(--radius-sm);background:transparent;color:#fff;font:inherit;font-size:var(--fs-sm);cursor:pointer}
 .sub-offset button{padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
 .player-stage.cue-s video::cue{font-size:80%}.player-stage.cue-m video::cue{font-size:100%}.player-stage.cue-l video::cue{font-size:130%}.player-stage.cue-xl video::cue{font-size:165%}
 .player-stage.cue-yellow video::cue{color:#ffd84d}.player-stage.cue-white video::cue{color:#fff}
@@ -967,7 +974,7 @@ html.tv-mode .resultcard:focus-within,html.tv-mode .libcard:focus-within,html.tv
 .scan-line{display:block;font-size:var(--fs-xs)}.scan-line.ok{color:var(--text-ok)}.scan-line.partial{color:var(--text-warn)}.scan-line.dead{color:var(--text-danger)}
 .wp-panel .wp-invite{flex:none;min-height:40px}
 .sub-translate{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.sub-auto{display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-2)}
+.sub-auto,.sub-auto-sync{display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-2)}
 .sub-err{color:var(--text-danger)}
 
 .wp-wait{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:160;display:flex;flex-direction:column;align-items:center;gap:4px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border:1px solid var(--line-info);border-radius:var(--radius-md);background:rgba(17,20,29,.94);color:var(--text);font-size:var(--fs-md);box-shadow:0 8px 24px rgba(0,0,0,.4);text-align:center;pointer-events:none}

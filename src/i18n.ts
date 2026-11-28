@@ -1378,6 +1378,20 @@ const FR: Record<string, string> = {
   'Check the relay: an address that starts with turn: or turns:, a user and a password.': 'Vérifie le relais : une adresse qui commence par turn: ou turns:, un utilisateur et un mot de passe.',
   'Save the relay': 'Enregistrer le relais',
   'Slow connection: the picture may stutter': 'Connexion lente : l’image peut saccader',
+  'Not enough subtitle lines to compare.': 'Pas assez de lignes de sous-titres pour comparer.',
+  'Reading the sound of the film…': 'Lecture du son du film…',
+  'Listening to the film… {n} / {total} s': 'Écoute du film… {n} / {total} s',
+  'The sound of this video cannot be read here: set the timing by hand.': 'Le son de cette vidéo ne peut pas être lu ici : règle le décalage à la main.',
+  'No speech heard here: try again during a dialogue.': 'Personne ne parle ici : réessaie pendant un dialogue.',
+  'Not enough subtitle lines here to compare: try again a bit further in the film.': 'Pas assez de lignes de sous-titres ici pour comparer : réessaie un peu plus loin dans le film.',
+  'The right timing could not be found for sure: set it by hand.': 'Le bon décalage n’a pas pu être trouvé avec certitude : règle-le à la main.',
+  'Subtitles moved by {n} s.': 'Sous-titres décalés de {n} s.',
+  'Speed adjusted to the film.': 'Vitesse ajustée au film.',
+  'The subtitles were already in time.': 'Les sous-titres étaient déjà calés.',
+  'Auto: put the subtitles in time by themselves': 'Auto : caler les sous-titres tout seul',
+  'Put the subtitles in time by themselves: the sound of the film is compared with the lines': 'Caler les sous-titres tout seul : le son du film est comparé aux lignes',
+  'Auto': 'Auto',
+  'Put subtitles found online in time by themselves': 'Caler tout seul les sous-titres trouvés en ligne',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

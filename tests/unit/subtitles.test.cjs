@@ -48,3 +48,16 @@ test('subtitles AI: ffmpeg cuts the sound, whisper writes timed lines in video t
  assert.equal(runs[1][0],'whisper-cli.exe');assert.ok(runs[1][1].includes(path.join(wdir,'ggml-base.bin')));assert.equal(runs[1][1][runs[1][1].indexOf('-l')+1],'auto')
  assert.deepEqual(fs.readdirSync(os.tmpdir()).filter(f=>f.startsWith('nr-whisper-')),[]) // temporary files removed
 })
+
+test('subtitle timing: ffmpeg reads the sound of a stretch of a local stream (mono, 8 kHz, 16 bits)',async()=>{
+ const runs=[]
+ const spawnImpl=(cmd,args)=>{runs.push(args);const c=new EventEmitter();c.stdout=new EventEmitter();c.stderr=new EventEmitter();c.kill=()=>{}
+  setTimeout(()=>{const short=args.includes('http://127.0.0.1:4567/short');c.stdout.emit('data',Buffer.alloc(short?100:20000));if(short)c.stderr.emit('data','Invalid data found when processing input\n');c.emit('close',0)},5);return c}
+ const s=createSubtitles({app:{getPath:()=>os.tmpdir()},spawnImpl,ensureFfmpeg:async()=>'ffmpeg'})
+ await assert.rejects(s.sound({src:'https://evil/x.mkv'}),/Only local streams/)
+ const buf=await s.sound({src:'http://127.0.0.1:4567/api/v1/proxy?url=x',start:95.5,dur:5000})
+ assert.equal(buf.length,20000)
+ assert.deepEqual(runs[0].slice(3,9),['-ss','95.5','-t','600','-i','http://127.0.0.1:4567/api/v1/proxy?url=x']) // at most ten minutes
+ assert.deepEqual(runs[0].slice(9),['-vn','-ac','1','-ar','8000','-f','s16le','pipe:1'])
+ await assert.rejects(s.sound({src:'http://127.0.0.1:4567/short'}),/No sound: Invalid data/)
+})
