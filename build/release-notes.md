@@ -1,3 +1,10 @@
+## NovelReader 0.45.0
+
+- **Synchroniser de partout.** Hors de la maison, le téléphone rejoint maintenant ton PC par Internet : ta bibliothèque, tes positions et « Continuer sur mon téléphone » se synchronisent aussi au travail ou chez un ami, tant que le PC est allumé avec NovelReader ouvert. Les messages restent scellés avec le code du lien et passent directement entre les deux appareils. Sur le PC, l'option « Joignable de partout » (Réglages › Bibliothèque et synchronisation › Lien avec le téléphone) permet de couper ça. Les vidéos du PC restent sur le wifi de la maison.
+- **Un relais automatique pour Regarder ensemble et la synchro.** Quand deux connexions ne se joignent pas (4G, box strictes, wifi d'école ou d'entreprise), les appels pourront passer par un relais intégré, sans compte à créer ni rien à régler. Il s'allume tout seul dès qu'il est en service, sans nouvelle mise à jour. Un relais tapé dans les options reste prioritaire.
+
+---
+
 ## NovelReader 0.44.0
 
 - **Changer de source sans perdre ta place.** Quand une source de romans casse, ou qu'une autre est meilleure, le bouton « Changer de source » de la page du roman cherche le même titre ailleurs. Pour chaque source, tu vois ses chapitres et l'endroit où tu reprendras. Le roman y passe avec ta place (le chapitre qui porte le même numéro, même si la liste est rangée autrement), tes signets, tes notes et tes chapitres téléchargés. « Annuler » remet tout comme avant.

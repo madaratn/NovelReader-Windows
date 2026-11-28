@@ -1429,6 +1429,12 @@ const FR: Record<string, string> = {
   '{source} has not answered for {n} day: its chapters may not open any more.': '{source} ne répond plus depuis {n} jour : ses chapitres risquent de ne plus s’ouvrir.',
   '{source} has not answered for {n} days: its chapters may not open any more.': '{source} ne répond plus depuis {n} jours : ses chapitres risquent de ne plus s’ouvrir.',
   'Find it on another source': 'Le trouver sur une autre source',
+  'Automatic relay on: when two connections cannot reach each other, the calls go through it. Nothing to set.': 'Relais automatique actif : quand deux connexions ne se joignent pas, les appels passent par lui. Rien à régler.',
+  'a phone, through the internet': 'un téléphone, par Internet',
+  'Reachable from anywhere: away from home, the phone reaches this PC through the internet, while NovelReader is open on it.': 'Joignable de partout : hors de la maison, le téléphone rejoint ce PC par Internet, tant que NovelReader y est ouvert.',
+  'The PC could not be reached. Check that it is on and connected to the internet, with NovelReader open on it.': 'Le PC est injoignable. Vérifie qu’il est allumé et connecté à Internet, avec NovelReader ouvert.',
+  'Reached through the internet: you are not on the Wi-Fi of the PC.': 'Joint par Internet : tu n’es pas sur le wifi du PC.',
+  'Your PC is not reachable right now. Sync resumes as soon as it is on and connected to the internet, with NovelReader open on it.': 'Ton PC est injoignable pour le moment. La synchronisation reprend dès qu’il est allumé et connecté à Internet, avec NovelReader ouvert.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

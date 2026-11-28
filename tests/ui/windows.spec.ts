@@ -153,12 +153,14 @@ test('settings: videos on the iPhone through this PC (turn on, link to type, new
   await setup(page, {})
   await page.addInitScript(() => {
     const w = window as any, base = w.novelReader
-    const st = { enabled: false, port: 0, code: 'abcdefghjk', addresses: [] as string[], link: '', lastSeen: 0, lastFrom: '' }
+    const st = { enabled: false, port: 0, code: 'abcdefghjk', addresses: [] as string[], link: '', lastSeen: 0, lastFrom: '', remote: true, peer: '' }
     const on = () => Object.assign(st, { enabled: true, port: 4580, addresses: ['192.168.1.5:4580'], link: '192.168.1.5:4580/' + st.code })
     w.novelReader = { ...base,
       shareStatus: async () => ({ ...st }),
       shareEnable: async () => ({ ...on() }),
       shareRenew: async () => { st.code = 'mnpqrstuvw'; return { ...on() } },
+      shareSetRemote: async (v: boolean) => { st.remote = v; w.__remoteSet = (w.__remoteSet || []).concat(v); return { ...st } },
+      shareRemote: async () => ({ status: 404, body: '' }),
       shareDisable: async () => ({ ...Object.assign(st, { enabled: false, port: 0, addresses: [], link: '' }) }) }
   })
   await page.goto('/')
@@ -178,6 +180,13 @@ test('settings: videos on the iPhone through this PC (turn on, link to type, new
   })
   const jsQR = (await import('jsqr')).default as any
   expect((jsQR.default || jsQR)(Uint8ClampedArray.from(px), 360, 360)?.data).toBe('192.168.1.5:4580/abcdefghjk')
+  // Reachable from anywhere (through the internet), on unless turned off.
+  const anywhere = block.getByRole('checkbox', { name: /Reachable from anywhere/ })
+  await expect(anywhere).toBeChecked()
+  await anywhere.uncheck()
+  await expect(anywhere).not.toBeChecked()
+  await anywhere.check()
+  expect(await page.evaluate(() => (window as any).__remoteSet)).toEqual([false, true])
   await block.getByRole('button', { name: 'New code' }).click()
   await expect(block.locator('.pc-share-link')).toHaveText('192.168.1.5:4580/mnpqrstuvw')
   await block.getByRole('button', { name: 'Turn off' }).click()

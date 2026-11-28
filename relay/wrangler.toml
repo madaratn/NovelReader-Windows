@@ -1,0 +1,14 @@
+# NovelReader's automatic relay (relay/worker.js), deployed by .github/workflows/deploy-relay.yml.
+name = "novelreader-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Each address may ask for an access 20 times a minute.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4711"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

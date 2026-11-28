@@ -34,31 +34,48 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
  const same=(a,b)=>a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b))
  const seen=new Map() // nonces of the last 20 minutes: a recorded message cannot be sent again
  const UPDATE='Mets à jour NovelReader sur ce téléphone (0.42 ou plus récent) pour garder le lien avec ce PC. / Update NovelReader on this phone (0.42 or newer) to keep it linked to this PC.'
+ // A sealed message (the body of POST /p/<id>, or the same text arriving through the
+ // internet, see remote()): {status:404} when it does not open with this link's key.
+ async function answer(text,k,from){
+  let msg;try{msg=unseal(k,text,'nr1:req')}catch{return{status:404,body:''}}
+  const nonce=typeof msg?.nonce==='string'&&/^[0-9a-f]{16,64}$/.test(msg.nonce)?msg.nonce:''
+  const reply=body=>({status:200,body:seal(k,body,'nr1:res:'+nonce)})
+  const now=Date.now()
+  if(!nonce||msg.v!==1)return reply({ok:false,error:'Invalid message.'})
+  // (Clocks more than ten minutes apart: the phone is told the PC's time and asks again.)
+  if(!(Math.abs(now-Number(msg.ts))<=10*60e3))return reply({ok:false,error:'clock',now})
+  for(const[n,t]of seen)if(now-t>20*60e3)seen.delete(n)
+  // (The phone may send the same message both ways at once, home Wi-Fi and internet: it is done once.)
+  if(seen.has(nonce))return reply({ok:false,error:'Already received.'})
+  seen.set(nonce,now);if(seen.size>5000)seen.delete(seen.keys().next().value)
+  lastSeen=now;lastFrom=from
+  try{
+   if(msg.op==='hello')return reply({ok:true,data:{app:'NovelReader',device:name,sync:!!sync}})
+   // What the PC sent to the phone ("Continue on my phone"): the phone asks every few seconds while it is open.
+   if(msg.op==='inbox'){const after=Number(msg.data&&msg.data.after)||0;return reply({ok:true,data:{now,items:inbox.filter(x=>x.at>after)}})}
+   if(msg.op==='sync-get'&&sync)return reply({ok:true,data:(await sync.read())||null})
+   if(msg.op==='sync-put'&&sync)return reply({ok:true,data:await sync.write(msg.data)})
+   return reply({ok:false,error:'Unknown request.'})
+  }catch(e){return reply({ok:false,error:String(e&&e.message||e)})}
+ }
  function sealed(req,res,k){
   const chunks=[];let size=0
   req.on('data',d=>{size+=d.length;if(size>MAX_SYNC*1.4+4096){req.destroy();return}chunks.push(d)})
   req.on('end',async()=>{
-   let msg;try{msg=unseal(k,Buffer.concat(chunks).toString('utf8'),'nr1:req')}catch{res.writeHead(404);res.end();return}
-   const nonce=typeof msg?.nonce==='string'&&/^[0-9a-f]{16,64}$/.test(msg.nonce)?msg.nonce:''
-   const reply=body=>{const out=seal(k,body,'nr1:res:'+nonce);res.writeHead(200,{'Content-Type':'text/plain','Content-Length':Buffer.byteLength(out)});res.end(out)}
-   const now=Date.now()
-   if(!nonce||msg.v!==1)return reply({ok:false,error:'Invalid message.'})
-   // (Clocks more than ten minutes apart: the phone is told the PC's time and asks again.)
-   if(!(Math.abs(now-Number(msg.ts))<=10*60e3))return reply({ok:false,error:'clock',now})
-   for(const[n,t]of seen)if(now-t>20*60e3)seen.delete(n)
-   if(seen.has(nonce))return reply({ok:false,error:'Already received.'})
-   seen.set(nonce,now);if(seen.size>5000)seen.delete(seen.keys().next().value)
-   lastSeen=now;lastFrom=String(req.socket.remoteAddress||'').replace(/^::ffff:/,'')
-   try{
-    if(msg.op==='hello')return reply({ok:true,data:{app:'NovelReader',device:name,sync:!!sync}})
-    // What the PC sent to the phone ("Continue on my phone"): the phone asks every few seconds while it is open.
-    if(msg.op==='inbox'){const after=Number(msg.data&&msg.data.after)||0;return reply({ok:true,data:{now,items:inbox.filter(x=>x.at>after)}})}
-    if(msg.op==='sync-get'&&sync)return reply({ok:true,data:(await sync.read())||null})
-    if(msg.op==='sync-put'&&sync)return reply({ok:true,data:await sync.write(msg.data)})
-    reply({ok:false,error:'Unknown request.'})
-   }catch(e){reply({ok:false,error:String(e&&e.message||e)})}
+   const out=await answer(Buffer.concat(chunks).toString('utf8'),k,String(req.socket.remoteAddress||'').replace(/^::ffff:/,''))
+   if(out.status!==200){res.writeHead(out.status);res.end();return}
+   res.writeHead(200,{'Content-Type':'text/plain','Content-Length':Buffer.byteLength(out.body)});res.end(out.body)
   })
  }
+ // From anywhere: the phone reaches this PC through the internet (a data channel to the app's
+ // window, src/features/link-remote.ts), with the same sealed messages, while the link is on.
+ async function remote(text){
+  if(!server||!remoteOn())return{status:404,body:''}
+  if(typeof text!=='string'||text.length>MAX_SYNC*1.4+4096)return{status:404,body:''}
+  return answer(text,linkNow(),'internet')
+ }
+ const remoteOn=()=>readCfg().remote!==false
+ function setRemote(on){const c=readCfg();c.remote=!!on;writeCfg(c);return status()}
 
  function handle(req,res){
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*');res.setHeader('Access-Control-Allow-Methods','GET,POST,HEAD,OPTIONS');res.setHeader('Access-Control-Expose-Headers','Content-Length,Content-Range')
@@ -98,7 +115,7 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
  function stop(){try{server&&server.close()}catch{}server=null;listening=0}
  function status(){
   const on=!!server,c=code(),ips=addresses()
-  return{enabled:on,port:listening,code:c,addresses:on?ips.map(ip=>ip+':'+listening):[],link:on&&ips[0]?ips[0]+':'+listening+'/'+c:'',lastSeen,lastFrom}
+  return{enabled:on,port:listening,code:c,addresses:on?ips.map(ip=>ip+':'+listening):[],link:on&&ips[0]?ips[0]+':'+listening+'/'+c:'',lastSeen,lastFrom,remote:remoteOn(),peer:on&&remoteOn()?'novelreader-link-'+linkNow().id:''}
  }
  async function enable(){const c=readCfg();c.enabled=true;writeCfg(c);await start();return status()}
  function disable(){const c=readCfg();c.enabled=false;writeCfg(c);stop();return status()}
@@ -117,7 +134,7 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
   inbox=[...inbox.filter(y=>now-y.at<10*60*1000),x].slice(-5)
   return{ok:true,at:now,phoneSeen:lastSeen}
  }
- return{status,enable,disable,renew,restore,stop,send}
+ return{status,enable,disable,renew,restore,stop,send,remote,setRemote}
 }
 // "192.168.1.5:4580/abcdefghjk" (as shown on the PC; spaces, http:// and capitals forgiven) -> base address.
 function parseLink(text){

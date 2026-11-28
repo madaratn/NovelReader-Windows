@@ -106,3 +106,26 @@ test('watching a stream that comes in fits: the screen says the connection is sl
   await expect(b.locator('.pt-slow')).toHaveText(' · Slow connection: the picture may stutter', { timeout: 10_000 })
   await b.evaluate(() => { (window as any).__partyViewSlow = false })
 })
+
+test('the automatic relay: known when the panel opens, used with nothing to set, in the report without its password', async ({ context }) => {
+  // Published by the "Deploy relay" workflow (relay/): its address, then a day's access.
+  let asked = 0
+  await context.route('https://raw.githubusercontent.com/madaratn/NovelReader-Windows/relay-config/relay.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: 'https://novelreader-relay.friends.workers.dev', at: '2026-11-29T00:00:00Z' }) }))
+  await context.route('https://novelreader-relay.friends.workers.dev/ice', r => { asked++; return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ttl: 86400, expires: Date.now() + 86400e3, iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'cf-user-123', credential: 'cf-secret-456' }] }) }) })
+  const { pages: [a] } = await party(context, [{ name: 'Sara' }])
+  await a.locator('.wp-gear').click()
+  await expect(a.locator('.wp-relay-auto')).toContainText('Automatic relay on: when two connections cannot reach each other, the calls go through it. Nothing to set.')
+  await a.getByRole('button', { name: 'Copy a party report' }).click()
+  const report: string = await a.evaluate(() => (window as any).__lastReport)
+  expect(report).toMatch(/relay: none set here · automatic \(turn:turn\.cloudflare\.com:3478\?transport=udp, turns:turn\.cloudflare\.com:443\?transport=tcp, until \d\d:\d\d:\d\d\)/)
+  expect(report).not.toContain('cf-secret-456')
+  expect(report).not.toContain('cf-user-123')
+  // Kept for the day: the next openings do not ask again (each PC asked once).
+  const before = asked
+  expect(before).toBeLessThanOrEqual(2)
+  await a.locator('.wp-gear').click(); await a.locator('.wp-gear').click()
+  await a.reload(); await a.locator('.wp-open').click()
+  await expect(a.locator('.wp-panel')).toBeVisible()
+  await a.waitForTimeout(500)
+  expect(asked).toBe(before)
+})
