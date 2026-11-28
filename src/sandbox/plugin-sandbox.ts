@@ -11,6 +11,7 @@ import * as cheerio from 'cheerio'
 import dayjs from 'dayjs'
 import * as htmlparser2 from 'htmlparser2'
 import{FilterTypes,NovelStatus,makeStorage,aes,constants,pluginError}from'../platform/plugin-libs'
+import{fixSource}from'./book-fixes'
 
 const g:any=globalThis
 // Where this script runs:
@@ -105,12 +106,14 @@ function requireFor(plugin:string,net:ReturnType<typeof libsFor>){
 // ---- Sources ----
 const plugins=new Map<string,any>()
 function load(url:string,code:string){
+ // (A source repaired here runs in place of the official one, for that version only: book-fixes.ts.)
+ code=fixSource(url,code)
  const module:any={exports:{}},net=libsFor(url)
  // (A source that calls fetch directly gets ours too, never the page's.)
  // eslint-disable-next-line no-new-func
  new Function('module','exports','require','fetch',String(code))(module,module.exports,requireFor(url,net),net.fetchApi)
  const p=module.exports.default||module.exports;plugins.set(url,p)
- return{filters:plainData(p?.filters)??null,fns:['searchNovels','popularNovels','parseNovel','parseChapter','resolveUrl'].filter(f=>typeof p?.[f]==='function')}}
+ return{filters:plainData(p?.filters)??null,fns:['searchNovels','popularNovels','parseNovel','parsePage','parseChapter','resolveUrl'].filter(f=>typeof p?.[f]==='function')}}
 // What goes back to the app is plain data (a source may leave functions or odd objects in it).
 function plainData(v:any){if(v===undefined)return undefined;try{return structuredClone(v)}catch{try{return JSON.parse(JSON.stringify(v))}catch{return null}}}
 async function call(url:string,fn:string,args:any[]){

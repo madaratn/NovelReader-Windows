@@ -1,3 +1,15 @@
+## NovelReader 0.43.0
+
+- **Kol Novel (ملوك الروايات) remarche.** Le site a changé toutes ses pages et la source ne trouvait plus rien. Elle est réécrite pour le nouveau site : listes, recherche, romans, chapitres.
+- **Tous les chapitres des sources qui les rangent par pages.** Une vingtaine de sources donnent leurs chapitres page par page : Sunovels, Rewayat Club, LightNovelVF, Ranobes, LNMTL, NovelFire… L'application ne lisait que la première page, ou aucune : Sunovels et Rewayat Club n'affichaient aucun chapitre. Maintenant toutes les pages sont lues (2 330 chapitres pour un roman de Sunovels, 4 102 pour un roman de Rewayat Club).
+- **Rewayat Club** affiche de nouveau le titre et la couverture des romans.
+- **Petites pages anti-robot** : certains sites (ReadFrom…) montrent d'abord une page « vérification en cours » qui pose juste un cookie puis recharge. L'application pose ce cookie elle-même, sans ouvrir de fenêtre.
+- **Sur PC**, une source qui venait de passer une vérification de site (Cloudflare) échouait juste après (« Body is unusable ») : elle continue normalement.
+- Une réparation ne s'applique qu'à la version de la source pour laquelle elle a été faite : quand le dépôt officiel de LNReader corrige la source de son côté, sa version reprend la main toute seule.
+- Certaines sources ne reviendront pas : LightNovelWorld a fermé (fusionné avec chikari.moe), Chrysanthemum Garden aussi, et les adresses de MTLNovel, WebNovelWorld, WuxiaV, HotNovelPub et NovelTranslate ne mènent plus qu'à des pages de parking. Elles restent mises de côté.
+
+---
+
 ## NovelReader 0.42.0
 
 - **Les sources de romans n'ont plus accès à rien.** Une source, c'est un petit programme téléchargé depuis le dépôt de LNReader. Jusqu'ici, il tournait au cœur de l'application : une source piégée aurait pu lire ta bibliothèque, ou tes fichiers sur PC. Maintenant, chaque source tourne dans un bac à sable : une fenêtre cachée à part sur PC, un fil séparé sur téléphone. Elle n'a pas accès à tes fichiers, à ta bibliothèque, au moteur vidéo ni au réseau de la maison. Elle peut joindre des sites web, et seulement en passant par l'application. Une source qui tourne en boucle est arrêtée au lieu de figer l'application.
