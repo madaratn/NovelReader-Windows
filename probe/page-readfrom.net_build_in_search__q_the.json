@@ -3,5 +3,12 @@
  "headers": {
   "Cookie": "bot_verified=passed_154"
  },
- "requests": []
+ "requests": [
+  {
+   "url": "https://readfrom.net/build_in_search/?q=the",
+   "method": "GET",
+   "error": "net::ERR_HTTP2_PROTOCOL_ERROR",
+   "ms": 115
+  }
+ ]
 }

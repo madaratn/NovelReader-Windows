@@ -3,5 +3,12 @@
  "headers": {
   "Cookie": "bot_verified=passed_154"
  },
- "requests": []
+ "requests": [
+  {
+   "url": "https://readfrom.net/allbooks/page/1",
+   "method": "GET",
+   "error": "net::ERR_HTTP2_PROTOCOL_ERROR",
+   "ms": 358
+  }
+ ]
 }
