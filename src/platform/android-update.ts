@@ -10,17 +10,25 @@ const BETA_KEY='androidBetaUpdates'
 export function androidBetaEnabled(){
  try{return localStorage.getItem(BETA_KEY)==='1'}catch{return false}
 }
+const FROM_RELEASES=/^https:\/\/github\.com\/madaratn\/NovelReader-Windows\/releases\/download\//
 export function selectAndroidRelease(list:any,installed:string,includeBeta:boolean){
- let best:{v:string,url:string,size:number}|null=null
+ let best:{v:string,url:string,size:number,name:string,sums:string}|null=null
  for(const rel of Array.isArray(list)?list:[]){
   if(!rel||rel.draft||(!includeBeta&&rel.prerelease))continue
-  const apk=(Array.isArray(rel.assets)?rel.assets:[]).find((a:any)=>/^NovelReader-[\d.]+\.apk$/.test(a?.name))
-  if(!apk||typeof apk.browser_download_url!=='string'||!/^https:\/\/github\.com\/madaratn\/NovelReader-Windows\/releases\/download\//.test(apk.browser_download_url))continue
+  const assets=Array.isArray(rel.assets)?rel.assets:[]
+  const apk=assets.find((a:any)=>/^NovelReader-[\d.]+\.apk$/.test(a?.name))
+  if(!apk||typeof apk.browser_download_url!=='string'||!FROM_RELEASES.test(apk.browser_download_url))continue
+  // (The checksums published with the APK: the download is checked against them before installing.)
+  const sums=assets.find((a:any)=>a?.name==='SHA256SUMS-android.txt'&&typeof a.browser_download_url==='string'&&FROM_RELEASES.test(a.browser_download_url))
   const v=apk.name.replace(/^NovelReader-|\.apk$/g,'')
-  if(newer(v,installed)&&(!best||newer(v,best.v)))best={v,url:apk.browser_download_url,size:Number(apk.size)||0}
+  if(newer(v,installed)&&(!best||newer(v,best.v)))best={v,url:apk.browser_download_url,size:Number(apk.size)||0,name:apk.name,sums:sums?.browser_download_url||''}
  }
  return best
 }
+/** The SHA-256 of an APK in a published SHA256SUMS file ("<hash>  <name>"), or ''. */
+export function apkChecksum(sums:string,name:string){
+ for(const line of String(sums||'').split(/\r?\n/)){const m=/^([0-9a-f]{64})\s+\*?(\S+)\s*$/i.exec(line.trim());if(m&&m[2]===name)return m[1].toLowerCase()}
+ return''}
 
 const plugin=()=>(window as any).Capacitor?.Plugins?.Updater
 const parts=(v:string)=>String(v).replace(/^v/,'').split(/[.-]/).slice(0,3).map(x=>parseInt(x)||0)
@@ -48,9 +56,14 @@ export function createAndroidUpdater(version:string){
     if(thisEpoch!==channelEpoch)return status
     const best=selectAndroidRelease(list,version,androidBetaEnabled())
     if(!best){set({state:'up-to-date',checkedAt:Date.now(),next:undefined,percent:undefined});return status}
+    // Installed only if it matches the checksum published with it (and, checked by the native
+    // side, if it is signed with the same key as this app).
+    const sums=best.sums?await fetch(best.sums).then(r=>r.ok?r.text():'').catch(()=>''):''
+    const sha256=apkChecksum(sums,best.name)
+    if(!sha256)throw Error('This update has no published checksum: it is not installed.')
     set({state:'downloading',next:best.v,percent:0})
     if(!listening){listening=true;up.addListener?.('progress',(p:any)=>{if(status.state==='downloading')set({percent:Number(p?.percent)||0})})}
-    await up.download({url:best.url,size:best.size})
+    await up.download({url:best.url,size:best.size,sha256})
     if(thisEpoch!==channelEpoch)return status
     set({state:'ready',percent:100,checkedAt:Date.now()})
    }catch(e:any){if(thisEpoch===channelEpoch)set({state:'error',error:String(e?.message||e),checkedAt:Date.now()})}

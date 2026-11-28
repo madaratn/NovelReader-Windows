@@ -20,12 +20,19 @@ import androidx.core.content.ContextCompat;
 public class DownloadService extends Service {
     static final String CHANNEL = "downloads";
 
-    static void set(Context c, boolean active) {
+    // Android ends the whole app when a service started this way is stopped before it has put
+    // itself in the foreground: a stop that comes that early (a download that ends at once) waits
+    // until it has.
+    private static volatile boolean starting = false, stopAsked = false;
+
+    static synchronized void set(Context c, boolean active) {
         Intent i = new Intent(c, DownloadService.class);
         try {
-            if (active) ContextCompat.startForegroundService(c, i);
+            if (active) { stopAsked = false; starting = true; ContextCompat.startForegroundService(c, i); }
+            else if (starting) stopAsked = true;
             else c.stopService(i);
         } catch (Exception e) {
+            starting = false;
             // Started while the app is not in front: the download still runs as long as the app lives.
             android.util.Log.w("NovelReader", "download service: " + e);
         }
@@ -43,7 +50,11 @@ public class DownloadService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(41, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             else startForeground(41, n);
-        } catch (Exception e) { android.util.Log.w("NovelReader", "download service: " + e); stopSelf(); }
+        } catch (Exception e) { android.util.Log.w("NovelReader", "download service: " + e); synchronized (DownloadService.class) { starting = false; stopAsked = false; } stopSelf(); return START_NOT_STICKY; }
+        synchronized (DownloadService.class) {
+            starting = false;
+            if (stopAsked) { stopAsked = false; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+        }
         return START_NOT_STICKY;
     }
 

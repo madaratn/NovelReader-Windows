@@ -45,15 +45,40 @@ function makeRequire(pluginUrl,fetchApi){const fetchText=makeFetchText(fetchApi)
  if(name==='@libs/filterInputs')return{FilterTypes:libs.FilterTypes,Filters:{}};if(name==='@libs/isAbsoluteUrl')return{isUrlAbsolute:u=>/^https?:\/\//i.test(u)};
  if(name==='@libs/storage')return storageFor(pluginUrl);
  if(name==='@libs/aes')return libs.aes;
+ if(name==='@libs/pluginError')return libs.pluginError;
  if(name==='@/types/constants')return libs.constants;
  if(name==='@/types/plugin')return{Plugin:{}};throw Error('Unsupported plugin dependency: '+name)
 }}
 // Time limit of a call; a site check in progress (Cloudflare window, maybe waiting
 // for a click) pauses it, up to two more minutes.
 // (Its timer is cleared once the call has answered: nothing is left waiting behind it.)
-function withDeadline(work,what,ms){let timer;const limit=new Promise((_,rej)=>{const end=Date.now()+ms,extra=end+120e3;const tick=()=>{const busy=web&&web.solving&&web.solving()>0;if(Date.now()<end||busy&&Date.now()<extra){timer=setTimeout(tick,500);return}rej(Error(what))};timer=setTimeout(tick,ms)});return Promise.race([work,limit]).finally(()=>clearTimeout(timer))}
-const loaded=new Map()
-async function loadPlugin(url){const cached=loaded.get(url);if(cached&&Date.now()-cached.at<30*60e3)return cached.mod;const code=await fetchTrustedBookPlugin(url);const fetchApi=makeFetch(url);const module={exports:{}};const sandbox={module,exports:module.exports,require:makeRequire(url,fetchApi),console,URL,URLSearchParams,TextEncoder,TextDecoder,Headers,FormData,setTimeout,clearTimeout,setInterval,clearInterval,atob,btoa,Buffer,AbortController,Response,Request,Blob,crypto:globalThis.crypto,fetch:fetchApi};vm.createContext(sandbox);new vm.Script(code,{filename:'lnreader-plugin.js',timeout:2000}).runInContext(sandbox,{timeout:2000});const mod=module.exports.default||module.exports;loaded.set(url,{at:Date.now(),mod});return mod}
+function withDeadline(work,what,ms){let timer;const limit=new Promise((_,rej)=>{const end=Date.now()+ms,extra=end+120e3;const tick=()=>{const busy=web&&web.solving&&web.solving()>0;if(Date.now()<end||busy&&Date.now()<extra){timer=setTimeout(tick,500);return}rej(Error(what));if(sandbox&&sandbox.poke)sandbox.poke()};timer=setTimeout(tick,ms)});return Promise.race([work,limit]).finally(()=>clearTimeout(timer))}
+// In the app (Electron), sources run in a hidden sandboxed window (plugin-sandbox.cjs): no
+// Node, no access to the app, no network of their own; their requests come back here
+// (fetchFor: same rules, cookies and traces as below). Plain Node (the source check's
+// first pass, unit tests) keeps this process's vm.
+let sandbox=null
+const fetchers=new Map()
+function fetchFor(pluginUrl){let f=fetchers.get(pluginUrl);if(!f){f=makeFetch(pluginUrl);fetchers.set(pluginUrl,f)}return f}
+function sandboxed(){
+ if(sandbox!==null)return sandbox||null
+ sandbox=false
+ if(!process.versions.electron||process.env.NR_BOOK_VM==='1')return null
+ const {app,BrowserWindow,session,ipcMain}=require('electron')
+ const {createPluginSandbox}=require('./plugin-sandbox.cjs')
+ sandbox=createPluginSandbox({app,BrowserWindow,session,ipcMain,log:m=>console.log('[books] '+m),
+  // (Only for a source this page was given: its own cookies, its own trace.)
+  onFetch:(plugin,url,init)=>{if(!loaded.has(plugin))return Promise.reject(Error('Unknown book source'));return fetchFor(plugin)(url,init)}})
+ return sandbox
+}
+// How long one call of a source may take in its page before the page is checked (a site
+// check window can add two minutes to the usual limits).
+const PAGE_MS={searchNovels:150e3,popularNovels:150e3,parseNovel:190e3,parseChapter:150e3,resolveUrl:30e3}
+const loaded=new Map(),codes=new Map()
+async function sourceCode(url){const c=codes.get(url);if(c&&Date.now()-c.at<30*60e3)return c.code;const code=await fetchTrustedBookPlugin(url);codes.set(url,{at:Date.now(),code});return code}
+async function loadPlugin(url){const sb=sandboxed();const cached=loaded.get(url);if(cached&&Date.now()-cached.at<30*60e3&&(!sb||cached.gen===sb.generation&&sb.isLoaded(url)))return cached.mod
+ if(sb){const code=await sourceCode(url);loaded.set(url,{at:0,mod:null,gen:-1});const meta=await sb.load(url,code);const mod={filters:meta&&meta.filters||undefined};for(const fn of(meta&&meta.fns)||[])mod[fn]=(...args)=>sb.call(url,fn,args,PAGE_MS[fn]||60e3);loaded.set(url,{at:Date.now(),mod,gen:sb.generation});return mod}
+ const code=await sourceCode(url);const fetchApi=makeFetch(url);const module={exports:{}};const sandbox={module,exports:module.exports,require:makeRequire(url,fetchApi),console,URL,URLSearchParams,TextEncoder,TextDecoder,Headers,FormData,setTimeout,clearTimeout,setInterval,clearInterval,atob,btoa,Buffer,AbortController,Response,Request,Blob,crypto:globalThis.crypto,fetch:fetchApi};vm.createContext(sandbox);new vm.Script(code,{filename:'lnreader-plugin.js',timeout:2000}).runInContext(sandbox,{timeout:2000});const mod=module.exports.default||module.exports;loaded.set(url,{at:Date.now(),mod});return mod}
 async function search(plugin,query){const p=await loadPlugin(plugin.url);if(!p||typeof p.searchNovels!=='function')throw Error('searchNovels unavailable');const results=await withDeadline(p.searchNovels(query,1),'Search timeout',12000);return (results||[]).map(x=>({name:x.name,path:x.path,cover:x.cover,sourceId:plugin.id,sourceName:plugin.name,lang:plugin.lang}))}
 // Popular / latest list of a source (LNReader plugins: popularNovels(page,{showLatestNovels,filters})).
 async function genres(plugin){const p=await loadPlugin(plugin.url);const g=libs.genreFilter(p&&p.filters);return g?g.options:[]}
@@ -62,4 +87,6 @@ async function popular(plugin,{page=1,latest=false,genre=''}={}){const p=await l
 // a limit, a site that stops answering left "Opening…" and the check for new chapters waiting.)
 async function parseNovel(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseNovel!=='function')throw Error('parseNovel unavailable');return withDeadline(p.parseNovel(path),'Novel timeout',60000)}
 async function parseChapter(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseChapter!=='function')throw Error('parseChapter unavailable');return withDeadline(p.parseChapter(path),'Chapter timeout',15000)}
-module.exports={search,popular,genres,parseNovel,parseChapter,configure,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}
+// The app's window is gone (not only hidden): the sources' hidden window goes too.
+function closeSandbox(){if(sandbox)sandbox.close()}
+module.exports={search,popular,genres,parseNovel,parseChapter,configure,closeSandbox,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}

@@ -2,6 +2,7 @@
 // in for the PC side (electron/preload.cjs). Books (sources, reading, offline
 // chapters, translation) and videos (the engine in android/engine).
 import * as plugins from './plugin-runtime'
+import{streamBase}from'../lib/pc-link'
 import{androidProfiles}from'./android-profiles'
 import{offline}from'./offline-idb'
 import{createAndroidUpdater}from'./android-update'
@@ -134,7 +135,9 @@ export function installAndroidBridge(version:string,ios=false){
  if(!ios)installAndroidTts((window as any).Capacitor?.Plugins?.Tts)
  // A television: remote-control navigation (platform/tv.ts).
  if(!ios)(window as any).Capacitor?.Plugins?.Player?.device?.().then((d:any)=>{if(d?.tv)import('./tv').then(m=>m.enableTv())}).catch(()=>{})
- if(ios){document.documentElement.classList.add('ios');engineOf=()=>{try{return localStorage.getItem('pcEngine')||''}catch{return''}}}
+ if(ios){document.documentElement.classList.add('ios');engineOf=()=>{try{return localStorage.getItem('pcStream')||''}catch{return''}}
+  // Linked before 0.42: the stream token is derived once from the link kept here.
+  try{const link=localStorage.getItem('pcEngine')||'';if(link&&!localStorage.getItem('pcStream'))streamBase(link).then(s=>{if(s){localStorage.setItem('pcStream',s);window.dispatchEvent(new Event('nr-engine-changed'))}}).catch(()=>{})}catch{}}
  const impl:Record<string,any>={
   platform:'android',
   searchPlugin:(p:any,q:string)=>plugins.search(p,q),

@@ -59,13 +59,18 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
   const redirects = new Map()
   ses.webRequest.onBeforeRedirect(d => { redirects.set(d.url, d.redirectURL); setTimeout(() => redirects.delete(d.url), 60000) })
   const finalUrl = u => { let x = u; for (let i = 0; i < 10 && redirects.has(x); i++) x = redirects.get(x); return x }
-  // The answer is read once and handed over as an ordinary Response, with its address.
+  // The answer is read once and kept as plain data; the source gets a new, unread Response
+  // made from it at the end. (Handing over a Response that had been cloned and read while a
+  // site check window was open came back "already read" for every source behind a check.)
   const settle = async (r, url) => {
     const nobody = [101, 204, 205, 304].includes(r.status)
     const body = nobody ? null : Buffer.from(await r.arrayBuffer())
-    const out = new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers })
-    Object.defineProperty(out, 'url', { value: finalUrl(url) })
-    Object.defineProperty(out, 'redirected', { value: finalUrl(url) !== url })
+    return { status: r.status, statusText: r.statusText, headers: r.headers, body, url: finalUrl(url), redirected: finalUrl(url) !== url, text: () => body ? body.toString('utf8') : '' }
+  }
+  const toResponse = a => {
+    const out = new Response(a.body, { status: a.status, statusText: a.statusText, headers: a.headers })
+    Object.defineProperty(out, 'url', { value: a.url })
+    Object.defineProperty(out, 'redirected', { value: a.redirected })
     return out
   }
   const prepare = headers => {
@@ -121,23 +126,19 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
     if (!allowed(url)) throw new Error('Address not allowed for a book source: ' + String(url).slice(0, 80))
     const headers = prepare(init.headers)
     const go = async () => settle(await ses.fetch(url, { ...init, headers, credentials: 'include' }), String(url))
-    let r = await go()
-    if (r.status !== 200 || Number(r.headers.get('content-length') || 0) < 12000) {
-      let text = ''
-      try { text = await r.clone().text() } catch {}
-      const kind = challengeKind(r.status, r.headers, text)
+    let a = await go()
+    if (a.status !== 200 || Number(a.headers.get('content-length') || 0) < 12000) {
+      const kind = challengeKind(a.status, a.headers, a.text())
       if (kind) {
         // A form post cannot be replayed in a window: pass the check on the site's home page.
         const page = (init.method || 'GET').toUpperCase() === 'GET' ? String(url) : new URL(String(url)).origin + '/'
         if (await solve(page, kind === 'strict')) {
-          r = await go()
-          let again = ''
-          try { again = await r.clone().text() } catch {}
-          if (challengeKind(r.status, r.headers, again)) useless.set(new URL(String(url)).origin, Date.now() + 30 * 60e3)
+          a = await go()
+          if (challengeKind(a.status, a.headers, a.text())) useless.set(new URL(String(url)).origin, Date.now() + 30 * 60e3)
         } else useless.set(new URL(String(url)).origin, Date.now() + (kind === 'strict' ? 3 : 30) * 60e3)
       }
     }
-    return r
+    return toResponse(a)
   }
 
   return { fetch: fetchBook, solve, isCheckWindow, allowed, solving: () => solving.size, userAgent: ua, partition: PARTITION }

@@ -6,6 +6,7 @@ import React,{useEffect,useState}from'react'
 import{t}from'../i18n'
 import{timeAgo}from'../lib/util'
 import{parsePcLink,pcEngine,onIos}from'../lib/engine'
+import{pcAsk,PcLinkError,streamBase}from'../lib/pc-link'
 import{Help,NoticeText}from'../ui/common'
 import{QrCode,QrScanner}from'./qr'
 
@@ -33,10 +34,12 @@ export function PcShareSettings(){
 export function PcLinkSettings({sync}:{sync?:any}){
  const ios=onIos(),[base,setBase]=useState(pcEngine()),[text,setText]=useState(''),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{ok:boolean,text:string}|null>(null),[scan,setScan]=useState(false)
  const ask=async(url:string)=>{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);try{return(await fetch(url,{signal:ctl.signal})).status}catch{return 0}finally{clearTimeout(tm)}}
- const check=async(b:string)=>{const hello=await ask(b+'/nr/hello')
-  if(!hello)return t('The PC could not be reached. Check that it is on, that NovelReader is open on it, and that this device is on the same Wi-Fi.')
-  if(hello!==200)return t('The PC refused the code. Check the link shown on the PC.')
-  if(ios&&await ask(b+'/api/v1/health')!==200)return t('The PC answers, but its video engine is not running yet. Open NovelReader on the PC and try again.')
+ // (A sealed "hello": the code itself is never sent, lib/pc-link.ts.)
+ const check=async(b:string)=>{
+  try{await pcAsk(b,'hello',null,8000)}catch(e:any){
+   if(e instanceof PcLinkError&&e.kind==='away')return t('The PC could not be reached. Check that it is on, that NovelReader is open on it, and that this device is on the same Wi-Fi.')
+   return t('The PC refused the link. Check the link shown on the PC, and that NovelReader on the PC is up to date (0.42 or newer).')}
+  if(ios){const s=await streamBase(b);localStorage.setItem('pcStream',s);if(await ask(s+'/api/v1/health')!==200)return t('The PC answers, but its video engine is not running yet. Open NovelReader on the PC and try again.')}
   return''}
  const changed=()=>{window.dispatchEvent(new Event('nr-sources-changed'));window.dispatchEvent(new Event('nr-engine-changed'));sync?.syncNow?.()}
  const link=async(from?:string)=>{const b=parsePcLink(typeof from==='string'?from:text);if(!b){setMsg({ok:false,text:t('This is not the link shown on the PC. It looks like 192.168.1.5:4580/abcdefghjk.')});return}
@@ -44,7 +47,7 @@ export function PcLinkSettings({sync}:{sync?:any}){
   if(problem){setMsg({ok:false,text:problem});return}
   localStorage.setItem('pcEngine',b);setBase(b);setText('');changed();setMsg({ok:true,text:ios?t('Linked. Anime, series and movies now go through your PC, and your library is shared with it.'):t('Linked. Your library is now shared with your PC.')})}
  const test=async()=>{setBusy(true);setMsg(null);const problem=await check(base);setBusy(false);setMsg(problem?{ok:false,text:problem}:{ok:true,text:t('Your PC answers.')})}
- const forget=()=>{localStorage.removeItem('pcEngine');setBase('');setMsg(null);changed()}
+ const forget=()=>{localStorage.removeItem('pcEngine');localStorage.removeItem('pcStream');setBase('');setMsg(null);changed()}
  return <section className="panel settings-block pc-link"><h2>{ios?t('Videos and sync through your PC'):t('Sync with your PC')}</h2>
   <p className="settings-help">{ios?t('Books and Tunisian TV work on the iPhone alone. Anime, series and movies use NovelReader on your PC, and your library is shared with it, on the same Wi-Fi: on the PC, open Settings › Phone link, turn it on, and type the link shown there.')
    :t('Your library, reading positions, notes, videos and where you stopped watching, shared with your PC on the home Wi-Fi. On the PC, open Settings › Phone link, turn it on, and type the link shown there.')}</p>

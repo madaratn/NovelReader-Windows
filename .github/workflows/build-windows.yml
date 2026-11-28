@@ -41,6 +41,11 @@ jobs:
         run: npm run check:i18n
       - name: Unit tests
         run: npm run test:unit
+      # Book sources run in a hidden sandboxed window (electron/plugin-sandbox.cjs): checked
+      # for real in Electron (works, reaches nothing else, a stuck source is stopped).
+      - name: Book sources sandbox (Electron)
+        timeout-minutes: 4
+        run: npx electron tests/electron/plugin-sandbox.test.cjs
       - name: Check that the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

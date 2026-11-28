@@ -1,3 +1,15 @@
+## NovelReader 0.42.0
+
+- **Les sources de romans n'ont plus accès à rien.** Une source, c'est un petit programme téléchargé depuis le dépôt de LNReader. Jusqu'ici, il tournait au cœur de l'application : une source piégée aurait pu lire ta bibliothèque, ou tes fichiers sur PC. Maintenant, chaque source tourne dans un bac à sable : une fenêtre cachée à part sur PC, un fil séparé sur téléphone. Elle n'a pas accès à tes fichiers, à ta bibliothèque, au moteur vidéo ni au réseau de la maison. Elle peut joindre des sites web, et seulement en passant par l'application. Une source qui tourne en boucle est arrêtée au lieu de figer l'application.
+- **Le lien entre le PC et le téléphone est chiffré.** Ta bibliothèque, tes positions et « Continuer sur mon téléphone » passaient en clair sur le wifi, avec le code du lien dans chaque adresse. Maintenant, chaque message est scellé avec une clé tirée du code. Le code ne circule plus, personne d'autre sur le wifi ne peut lire ni modifier ce qui passe, et un message enregistré ne peut pas être renvoyé. **Mets à jour le PC et le téléphone** : un téléphone resté en 0.41 est invité à se mettre à jour.
+- **Les mises à jour Android sont vérifiées.** Avant d'être installée, la nouvelle version est comparée à l'empreinte publiée avec elle, et elle doit être signée avec la même clé que l'application. Sinon, elle est refusée.
+- **Dépôts vidéo inconnus.** Ajouter un dépôt d'extensions que NovelReader ne connaît pas demande maintenant ton accord, en expliquant ce que c'est : des programmes qui tournent sur ton appareil. Ces dépôts restent marqués « Ajouté par toi · non vérifié par NovelReader ».
+- **Sur un vrai téléphone, l'application ne peut plus être inspectée depuis un ordinateur** : l'inspection de la page n'est gardée que sur l'émulateur des tests.
+- **NovelFire et Novel Phoenix remarchent** : ces sources demandaient une bibliothèque de LNReader que l'application n'avait pas, et ne démarraient même pas.
+- **Corrigé** : sur un téléphone lent, un téléchargement vidéo qui se terminait aussitôt lancé pouvait fermer l'application.
+
+---
+
 ## NovelReader 0.41.0
 
 - **Regarder ensemble depuis n'importe quelle connexion.** Certaines connexions (4G, wifi d'école ou d'entreprise, certaines box) empêchent deux appareils de se joindre en direct : la séance restait bloquée sur « Connexion… ». Le relais gratuit qui servait dans ce cas a fermé. Tu peux maintenant mettre ton propre relais (un compte gratuit suffit, par exemple chez ExpressTURN) dans Regarder ensemble › ⚙ Options › Connexion › Relais (avancé). L'hôte le partage tout seul avec ses invités : eux n'ont rien à régler, et le mot de passe n'est affiché nulle part.
