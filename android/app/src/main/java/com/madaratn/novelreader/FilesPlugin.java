@@ -47,12 +47,12 @@ public class FilesPlugin extends Plugin {
         JSObject r = new JSObject();
         if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) { r.put("ok", false); r.put("canceled", true); call.resolve(r); return; }
         Uri u = data.getData();
-        String data = call.getString("data");
+        String b64 = call.getString("data");
         String text = call.getString("text", "");
         new Thread(() -> {
             try (OutputStream out = getContext().getContentResolver().openOutputStream(u, "wt")) {
                 if (out == null) throw new java.io.IOException("no stream");
-                out.write(data != null ? android.util.Base64.decode(data, android.util.Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8));
+                out.write(b64 != null ? android.util.Base64.decode(b64, android.util.Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 r.put("ok", true); r.put("path", nameOf(u));
                 call.resolve(r);
