@@ -140,3 +140,19 @@ test('PC share from anywhere: the same sealed messages through the internet, onc
   assert.equal(share.setRemote(true).peer,'novelreader-link-'+keys.id)
  }finally{share.stop();fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('phone link: the text of one of my own books for the phone, a few chapters at a time; nothing else',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nr-share-')),configFile=path.join(dir,'share.json')
+ const store={'local:0123456789abcdef01234567':{c2:'<p>two</p>',c1:'<p>one</p>',c10:'<p>ten</p>',cover:'x'},'n1':{'/ch/1':'<p>a source novel</p>'}}
+ const books={list:async id=>Object.keys(store[id]||{}),get:async(id,p)=>(store[id]||{})[p]??null}
+ const share=createEngineShare({configFile,port:0,addresses:()=>['192.168.1.5'],books,name:'PC'})
+ try{
+  const st=await share.enable(),keys=linkKeys(st.code),port=st.port
+  const got=await ask(port,keys,'book-get',{id:'local:0123456789abcdef01234567',from:0})
+  assert.deepEqual(got,{ok:true,data:{total:3,from:0,chapters:[{path:'c1',html:'<p>one</p>'},{path:'c2',html:'<p>two</p>'},{path:'c10',html:'<p>ten</p>'}]}})
+  assert.deepEqual((await ask(port,keys,'book-get',{id:'local:0123456789abcdef01234567',from:2})).data.chapters,[{path:'c10',html:'<p>ten</p>'}])
+  // Only the person's own books: not a source novel's downloads, not another file.
+  assert.deepEqual(await ask(port,keys,'book-get',{id:'n1',from:0}),{ok:false,error:'Not a book of yours.'})
+  assert.deepEqual(await ask(port,keys,'book-get',{id:'local:../../etc',from:0}),{ok:false,error:'Not a book of yours.'})
+ }finally{share.disable?.();await share.stop?.()}
+})

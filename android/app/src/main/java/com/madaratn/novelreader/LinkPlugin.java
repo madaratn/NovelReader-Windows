@@ -110,6 +110,21 @@ public class LinkPlugin extends Plugin {
         new Thread(() -> { try { call.resolve(copy(u)); } catch (Exception e) { call.reject("The file could not be read: " + e.getMessage()); } }).start();
     }
 
+    /** Sharing a text (a novel's link) with another app: the phone's share sheet. */
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text == null || text.isEmpty()) { call.reject("Nothing to share"); return; }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        String title = call.getString("title", "");
+        if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
+        Intent chooser = Intent.createChooser(send, call.getString("chooserTitle", "Share"));
+        try { getActivity().startActivity(chooser); call.resolve(); }
+        catch (Exception e) { call.reject("Sharing is not available: " + e.getMessage()); }
+    }
+
     @PluginMethod
     public void take(PluginCall call) {
         JSObject r = new JSObject();

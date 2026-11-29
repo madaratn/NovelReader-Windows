@@ -23,7 +23,7 @@ const newCode=()=>Array.from(crypto.randomBytes(10),b=>ALPHABET[b%ALPHABET.lengt
 function lanAddresses(){const all=[];for(const list of Object.values(os.networkInterfaces()))for(const a of list||[])if(a.family==='IPv4'&&!a.internal)all.push(a.address)
  return all.sort((a,b)=>(/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(b)?1:0)-(/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(a)?1:0))}
 
-function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',port=DEFAULT_PORT,addresses=lanAddresses,log=()=>{},sync=null,name=os.hostname()}){
+function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',port=DEFAULT_PORT,addresses=lanAddresses,log=()=>{},sync=null,books=null,name=os.hostname()}){
  const readCfg=()=>{try{return JSON.parse(fs.readFileSync(configFile,'utf8'))||{}}catch{return {}}}
  const writeCfg=c=>{fs.mkdirSync(path.dirname(configFile),{recursive:true});fs.writeFileSync(configFile,JSON.stringify(c))}
  let server=null,listening=0,lastSeen=0,lastFrom='',inbox=[]
@@ -55,6 +55,15 @@ function createEngineShare({configFile,enginePort=4567,engineHost='127.0.0.1',po
    if(msg.op==='inbox'){const after=Number(msg.data&&msg.data.after)||0;return reply({ok:true,data:{now,items:inbox.filter(x=>x.at>after)}})}
    if(msg.op==='sync-get'&&sync)return reply({ok:true,data:(await sync.read())||null})
    if(msg.op==='sync-put'&&sync)return reply({ok:true,data:await sync.write(msg.data)})
+   // The text of one of the person's own books (EPUB / TXT opened on this PC), for the phone:
+   // only books (local:<hash>), only their chapters (c1..cN), a few at a time.
+   if(msg.op==='book-get'&&books){
+    const d=msg.data||{},id=String(d.id||''),from=Math.max(0,Number(d.from)||0)
+    if(!/^local:[0-9a-f]{8,64}$/.test(id))return reply({ok:false,error:'Not a book of yours.'})
+    const all=(await books.list(id)).filter(p=>/^c\d{1,6}$/.test(p)).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)))
+    const chapters=[];let size=0
+    for(const p of all.slice(from)){if(chapters.length&&(size>4*1024*1024||chapters.length>=200))break;const html=await books.get(id,p);if(typeof html!=='string')continue;chapters.push({path:p,html});size+=html.length}
+    return reply({ok:true,data:{total:all.length,from,chapters}})}
    return reply({ok:false,error:'Unknown request.'})
   }catch(e){return reply({ok:false,error:String(e&&e.message||e)})}
  }

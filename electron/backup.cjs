@@ -10,7 +10,8 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 
-const MAX_BYTES = 50 * 1024 * 1024
+// (A backup may carry the text of the person's own books: larger than the data alone.)
+const MAX_BYTES = 400 * 1024 * 1024
 const KEEP_AUTO = 10
 const AUTO_RE = /^auto-\d{8}-\d{6}\.json$/
 
@@ -22,13 +23,26 @@ function validate(payload) {
   for (const [k, v] of Object.entries(data)) {
     if (typeof k !== 'string' || typeof v !== 'string') throw new Error('The backup is damaged (invalid entry).')
   }
-  return { app: 'NovelReader', version: 1, exportedAt: Number(payload.exportedAt) || 0, data }
+  return { app: 'NovelReader', version: 1, exportedAt: Number(payload.exportedAt) || 0, data, ...cleanBooks(payload.books) }
+}
+
+// The text of the person's own books (local:<hash>, chapters c1..cN): anything else is left out.
+function cleanBooks(books) {
+  const out = {}
+  if (!books || typeof books !== 'object' || Array.isArray(books)) return {}
+  for (const [id, b] of Object.entries(books)) {
+    if (!/^local:[0-9a-f]{8,64}$/.test(id) || !b || typeof b !== 'object' || !b.chapters || typeof b.chapters !== 'object') continue
+    const chapters = {}
+    for (const [p, html] of Object.entries(b.chapters)) if (/^c\d{1,6}$/.test(p) && typeof html === 'string') chapters[p] = html
+    if (Object.keys(chapters).length) out[id] = { name: String(b.name || '').slice(0, 300), chapters }
+  }
+  return Object.keys(out).length ? { books: out } : {}
 }
 
 function summarize(payload) {
   let novels = 0
   try { novels = JSON.parse(payload.data.library || '[]').length } catch {}
-  return { novels, keys: Object.keys(payload.data).length, exportedAt: payload.exportedAt }
+  return { novels, keys: Object.keys(payload.data).length, exportedAt: payload.exportedAt, books: Object.keys(payload.books || {}).length }
 }
 
 function stamp(d = new Date()) {

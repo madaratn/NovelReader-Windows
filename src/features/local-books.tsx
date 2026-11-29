@@ -102,9 +102,30 @@ export function ImportToast({status,onOpen,onDismiss}:{status:ImportStatus,onOpe
 export function DropOverlay(){return <div className="book-drop" aria-hidden="true"><div><Icon name="book"/><b>{t('Drop an EPUB or TXT file')}</b><span>{t('It is added to your library, and stays on this device.')}</span></div></div>}
 
 /** On the page of a book read from a file: where it comes from, or that its text is elsewhere. */
-export function LocalBookBar({novel,hasText,onOpenFile}:{novel:any,hasText:boolean|null,onOpenFile:()=>void}){
+export function LocalBookBar({novel,hasText,onOpenFile,onGotText}:{novel:any,hasText:boolean|null,onOpenFile:()=>void,onGotText?:()=>void}){
  const kind=novel.local?.format==='txt'?t('Text file'):'EPUB'
- if(hasText===false)return <div className="trouble-bar local-missing" role="status"><span>{t('The text of this book is not on this device (it was opened on another one). Open the same file here to read it: your place will follow.')}</span><button className="primary" onClick={onOpenFile}>{t('Open the file')}</button></div>
+ // A phone linked to the PC (Settings › Phone link): the text comes from the PC, sealed as the
+ // library sync is (electron/engine-share.cjs, "book-get"), a few chapters at a time.
+ const pc=(()=>{try{return localStorage.getItem('pcEngine')||''}catch{return''}})()
+ const[getting,setGetting]=useState<null|{done:number,total:number}|{error:string}>(null),alive=useRef(true)
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[novel.id])
+ const fromPc=async()=>{
+  setGetting({done:0,total:0})
+  try{
+   const{pcAsk}=await import('../lib/pc-link')
+   let from=0,total=0
+   do{const d:any=await pcAsk(pc,'book-get',{id:novel.id,from},60000)
+    total=Number(d?.total)||0;const list:any[]=Array.isArray(d?.chapters)?d.chapters:[]
+    if(!list.length)break
+    for(const c of list)if(/^c\d{1,6}$/.test(String(c?.path))&&typeof c?.html==='string')await api().offlineSave(novel.id,c.path,c.html,novel.name)
+    from+=list.length;if(alive.current)setGetting({done:from,total})}while(from<total)
+   if(!total)throw Error(t('Your PC does not have the text of this book either.'))
+   if(alive.current){setGetting(null);onGotText?.()}
+  }catch(e:any){if(!alive.current)return;const kind=e?.kind
+   setGetting({error:kind==='away'?t('Your PC is not reachable right now: it must be on, with NovelReader open.'):kind==='refused'?t('The PC did not recognise this phone. Link it again in Settings.'):String(e?.message||e)})}}
+ if(hasText===false)return <div className="trouble-bar local-missing" role="status"><span>{pc?t('The text of this book is not on this device (it was opened on another one). Get it from your PC, or open the same file here: your place will follow.'):t('The text of this book is not on this device (it was opened on another one). Open the same file here to read it: your place will follow.')}</span>
+  <div className="local-missing-actions">{pc&&<button className="primary" disabled={!!getting&&!('error' in getting)} onClick={fromPc}>{getting&&'done' in getting?(getting.total?t('Getting it from your PC… {done} / {total}',{done:getting.done,total:getting.total}):t('Getting it from your PC…')):t('Get it from my PC')}</button>}<button className={pc?'':'primary'} onClick={onOpenFile}>{t('Open the file')}</button></div>
+  {getting&&'error' in getting&&<p className="local-missing-err" role="alert">{getting.error}</p>}</div>
  return <p className="local-origin"><Icon name="book" inline/>{t('From your file “{file}” ({kind}) · kept on this device',{file:String(novel.local?.file||novel.name),kind})}</p>}
 
 // ---- A novel as an EPUB file --------------------------------------------------------------------

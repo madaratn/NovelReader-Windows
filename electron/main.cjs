@@ -289,7 +289,7 @@ ipcMain.handle('sync:write',plainErr((_e,o)=>folderSync.write(o.data)))
 ipcMain.handle('sync:disable',plainErr(()=>folderSync.disable()))
 // ---- Videos on an iPhone through this PC (electron/engine-share.cjs) ---------
 const {createEngineShare}=require('./engine-share.cjs')
-const engineShare=createEngineShare({configFile:path.join(app.getPath('userData'),'engine-share.json'),log:(...a)=>console.warn('[share]',...a),sync:{read:()=>folderSync.readRaw(),write:x=>folderSync.writeRaw(x)}})
+const engineShare=createEngineShare({configFile:path.join(app.getPath('userData'),'engine-share.json'),log:(...a)=>console.warn('[share]',...a),sync:{read:()=>folderSync.readRaw(),write:x=>folderSync.writeRaw(x)},books:{list:id=>offline.list(id),get:(id,p)=>offline.get(id,p)}})
 // A linked phone syncs with this PC's sync file: the cloud folder when there is one, else a file kept here.
 ipcMain.handle('share:status',plainErr(()=>engineShare.status()))
 ipcMain.handle('share:enable',plainErr(async()=>{folderSync.setHub(true);return engineShare.enable()}))
