@@ -1,3 +1,11 @@
+## NovelReader 0.55.0
+
+- **Des sources plus sûres.** J'ai vérifié tous les dépôts de sources vidéo connus. Yūzōnō reste le meilleur et le plus sûr : environ 250 sources, le plus en français et en arabe, un code public compilé automatiquement, et des mises à jour chaque jour. salmanbappi publie aussi son code et signe ses extensions (surtout des sources en anglais). Les autres dépôts, y compris celui spécialisé en français, sont abandonnés ou archivés : leurs extensions ne sont plus corrigées, alors ils ne sont pas proposés. Dans Sources › Avancé, chaque dépôt dit maintenant ce qu'il contient.
+- **MSR est désactivé.** Ce dépôt n'a que trois sources en hindi, rarement mises à jour. Tu peux le réactiver si tu en as besoin.
+- **Les tests de la semaine ne peuvent plus rien modifier.** Ils font tourner le code des sources sur les serveurs de GitHub, mais n'ont plus le droit d'écrire dans le projet ; les résultats sont publiés à part. Le code d'une source ne peut donc pas toucher aux mises à jour de l'app.
+
+---
+
 ## NovelReader 0.54.0
 
 - **Les réglages de chaque source.** Dans Sources › Mes sources › Sources installées, le bouton « Réglages » ouvre les options de la source elle-même : langue (VF ou VOSTFR), qualité, lecteur préféré, adresse du site… Chaque changement est enregistré tout de suite et sert dès la prochaine recherche ou le prochain épisode, sur PC comme sur téléphone.

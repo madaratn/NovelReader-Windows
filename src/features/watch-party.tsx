@@ -868,7 +868,7 @@ export const knownSourcePkg=(id:string)=>srcCache?.map.get(id)?.pkg||''
 async function installSourceOf(m:PartyMedia){
  const nr:any=window.novelReader,clean=(n:any)=>String(n||'').replace(/^Aniyomi:\s*/i,'').toLowerCase()
  let repos:string[]=[];try{const r=JSON.parse(localStorage.getItem('animeRepos')||'null');if(Array.isArray(r))repos=r.filter((x:any)=>x&&x.enabled&&x.url).map((x:any)=>String(x.url))}catch{}
- if(!repos.length)repos=['https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json','https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json']
+ if(!repos.length)repos=['https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json','https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json']
  for(const repoUrl of repos){
   let list:any[]=[];try{list=listOf(await nr.miwayomiFetch('/api/v1/extensions/repo?url='+encodeURIComponent(repoUrl)),'extensions','plugins','items')}catch{continue}
   const hit=list.find((x:any)=>(m.sourcePkg&&x.pkg===m.sourcePkg)||(Array.isArray(x.sources)&&x.sources.some((s:any)=>String(s.id)===m.sourceId))||(m.sourceName&&clean(x.name)===clean(m.sourceName)))

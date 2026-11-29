@@ -1568,6 +1568,9 @@ const FR: Record<string, string> = {
   'If the site moved, put its new address in the source\'s settings (Sources › Installed sources › Settings), if it has one; otherwise remove this source.': 'Si le site a déménagé, mets sa nouvelle adresse dans les réglages de la source (Sources › Sources installées › Réglages), s’il y en a ; sinon, supprime cette source.',
   'The site\'s pages are no longer where the source looks for them (the site moved or changed).': 'Les pages du site ne sont plus là où la source les cherche (le site a déménagé ou changé).',
   'If the site has a new address, put it in the source\'s settings; otherwise wait for an update of the source, or remove it.': 'Si le site a une nouvelle adresse, mets-la dans les réglages de la source ; sinon, attends une mise à jour de la source, ou supprime-la.',
+  'About 250 sources, the most in French and Arabic. Its code is public and built automatically.': 'Environ 250 sources, le plus en français et en arabe. Son code est public et compilé automatiquement.',
+  'About 100 sources, mostly in English. Its code is public, built automatically and signed.': 'Environ 100 sources, surtout en anglais. Son code est public, compilé automatiquement et signé.',
+  'Three sources in Hindi, rarely updated. Off unless you need them.': 'Trois sources en hindi, rarement mises à jour. Désactivé sauf si tu en as besoin.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
