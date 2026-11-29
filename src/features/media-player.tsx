@@ -19,6 +19,7 @@ export const loadHls=():Promise<any>=>Hls?Promise.resolve(Hls):import('hls.js').
 import{t,plural}from'../i18n'
 import{lsGet,lsSet}from'../lib/util'
 import{Help,NoticeText,Icon,MoreMenu}from'../ui/common'
+import{ReportButton}from'./report'
 import{playerKeys,rememberVolume,restoreVolume,useVideoShortcuts}from'./videos'
 import{translateVtt}from'../lib/subtitles'
 import{TRANSLATE_LANGS,translateTarget}from'./translate'
@@ -52,11 +53,20 @@ export function streamParts(title:string){
  const res=m?Number(m[1]):0
  const kind=(low.match(/\b(h-sub|s-sub|a-dub|sub|dub|vostfr|vf)\b/)?.[1]||'')
  return{server,res,kind}}
+// The preferred quality (Settings › Video): which picture height comes first among the servers.
+// "auto": 720p, then 1080p, then 480p (480p first when the phone asks to save data).
+export type VideoQuality='auto'|'1080'|'720'|'480'
+export const videoQuality=():VideoQuality=>{const q=String(lsGet('videoQuality')||'auto');return(q==='1080'||q==='720'||q==='480')?q:'auto'}
+const QUALITY_ORDER:Record<VideoQuality,number[]>={auto:[720,1080,480],'1080':[1080,720,480],'720':[720,480,1080],'480':[480,360,720]}
+export function qualityScore(title:string):number{
+ const q=videoQuality(),order=q==='auto'&&(navigator as any).connection?.saveData?[480,720,1080]:QUALITY_ORDER[q]
+ const res=streamParts(title).res;const i=order.indexOf(res);return i<0?0:40-i*10}
 export function preferRemembered(list:any[],media:any){
  if(list.length<2)return list
  const own=String(lsGet(serverKey(media))||''),want=own||String(lsGet('novelreader:player:quality')||'');if(!want)return list
- const w=streamParts(want),name=(v:any)=>String(v?.videoTitle||v?.title||v?.quality||'')
- const score=(v:any)=>{const tt=name(v);if(tt===want)return 1000;const p=streamParts(tt);let sc=0
+ // A quality chosen in the settings wins over the one remembered (the server is still remembered).
+ const chosen=videoQuality(),w0=streamParts(want),w=chosen==='auto'?w0:{...w0,res:Number(chosen)},name=(v:any)=>String(v?.videoTitle||v?.title||v?.quality||'')
+ const score=(v:any)=>{const tt=name(v);if(tt===want&&(chosen==='auto'||streamParts(tt).res===w.res||!streamParts(tt).res))return 1000;const p=streamParts(tt);let sc=0
   if(own&&w.server&&p.server===w.server)sc+=400            // same server first (only for this title's own choice)
   if(w.res&&p.res)sc+=p.res===w.res?200:Math.max(0,150-Math.abs(p.res-w.res)/8)   // then the same quality, or the nearest
   if(w.kind&&p.kind===w.kind)sc+=100                         // same sub / dub
@@ -79,7 +89,7 @@ export const BROKEN_SOURCE_RE=/timed out|inconnu|unknown ?host|connection timed 
 export function youtubeVideo(v:any,sourceName:string){const raw=String(v?.videoUrl||v?.url||v?.link||'');const lv=/youtube\.com\/embed\/live_stream\?channel=([\w-]+)/i.exec(raw);if(lv)return{...v,youtube:'live:'+lv[1],streamUrl:'youtube:live:'+lv[1],sourceName,subtitleTracks:[],audioTracks:[],unsupportedScheme:''};const yt=/(?:youtube(?:-nocookie)?\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{11})/i.exec(raw);return yt?{...v,youtube:yt[1],streamUrl:'youtube:'+yt[1],sourceName,subtitleTracks:[],audioTracks:[],unsupportedScheme:''}:null}
 export function normalizeRemoteVideos(videos:any[],sourceId:string,sourceName:string){const out:any[]=[];const preferred=videos.find((v:any)=>v?.preferred)||videos[0];for(const v of videos){const raw=String(v?.videoUrl||v?.url||v?.link||'');const yv=youtubeVideo(v,sourceName);if(yv){out.push(yv);continue}const headers=v?.headers||{};const lower=raw.toLowerCase();let stream='';if(/^https?:\/\//i.test(raw)){const headerText=Object.entries(headers).map(([k,val])=>k+': '+String(val)).join('\n');const qs='sourceId='+encodeURIComponent(sourceId)+'&url='+encodeURIComponent(raw)+'&headers='+encodeURIComponent(headerText);const hls=lower.includes('.m3u8')||/\/playlist(?:\/|\?|$)/i.test(raw)||/vixcloud\.co\/playlist/i.test(raw);stream=engineBase()+'/api/v1/'+(hls?'hls':lower.includes('.mpd')?'dash':'proxy')+'?'+qs}else if(/^magnet:\?/i.test(raw)&&v===preferred){continue}if(!stream)continue;const audioTracks=(Array.isArray(v?.audioTracks)?v.audioTracks:[]).map((t:any)=>{const au=String(t?.url||t?.audioUrl||t?.src||'');if(!/^https?:\/\//i.test(au))return t;const ah=Object.entries(t?.headers||headers||{}).map(([k,val])=>k+': '+String(val)).join('\n');return {...t,streamUrl:engineBase()+'/api/v1/hls?sourceId='+encodeURIComponent(sourceId)+'&url='+encodeURIComponent(au)+'&headers='+encodeURIComponent(ah)}});const subtitleTracks=proxySubtitleTracks(v?.subtitleTracks,sourceId,headers);out.push({...v,audioTracks,subtitleTracks,streamUrl:stream,sourceName,unsupportedScheme:''})}return out}
 
-type PlayerProps={video:any,mediaKey?:string,info?:SubInfo,onPlaying?:()=>void,onNext?:()=>void,onPrev?:()=>void,onUnsupported?:()=>boolean|void,variants?:any[],onVariant?:(v:any)=>void}
+type PlayerProps={video:any,mediaKey?:string,info?:SubInfo,onPlaying?:()=>void,onNext?:()=>void,onPrev?:()=>void,onUnsupported?:(reason?:string)=>boolean|void,variants?:any[],onVariant?:(v:any)=>void}
 // Videos published on YouTube (Tunisian TV source) play in YouTube's own player.
 export function AnimeVideo(props:PlayerProps){return props.video?.youtube?<YouTubeVideo {...props}/>:<RemoteVideo {...props}/>}
 function YouTubeVideo({video,onNext,onPrev,onPlaying}:PlayerProps){
@@ -104,12 +114,18 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const sourceAudios=Array.isArray(video?.audioTracks)?video.audioTracks:Array.isArray(video?.audio)?video.audio:[],sourceSubs=Array.isArray(video?.subtitleTracks)?video.subtitleTracks:Array.isArray(video?.subtitles)?video.subtitles:Array.isArray(video?.tracks)?video.tracks:[]
  const key=mediaKey||String(video?.streamUrl||'')
  const fix=useAudioFix(ref,String(video?.streamUrl||''),String(video?.videoTitle||video?.title||info?.title||''))
+ // A slow connection (the video still arrives, slowly): said, not treated as a broken server.
+ const[slow,setSlow]=useState(false)
+ useEffect(()=>{setSlow(false)},[video?.streamUrl])
  // Subtitles found online or written by AI are added like the source's own.
  const addSub=(id:string,name:string,lang:string,text:string,select=true)=>{const src=URL.createObjectURL(new Blob([text],{type:'text/vtt'}));setExtSubs(list=>{const old=list.find((x:any)=>x.id===id);if(old)URL.revokeObjectURL(old.src);const entry={id,src,name,label:name+' #'+id,lang:String(lang).slice(0,2),text,found:true};const next=old?list.map((x:any)=>x.id===id?entry:x):[...list,entry];if(select&&!old)setTimeout(()=>setSubIndex(next.indexOf(entry)),0);return next})}
  const finder=useSubFinder({ref,streamUrl:String(video?.streamUrl||''),info,haveSubs:hlsSubs.length>0||extSubs.length>0,addSub})
  const cast=useCast(ref,video,typeof document!=='undefined'?(document.querySelector('.media-player-top h2')?.textContent||document.title):'NovelReader')
  // Streams whose length is not known yet (some HLS servers) still keep their position.
  const save=(el:HTMLVideoElement,done=false)=>{if(!key||!el.duration||(!Number.isFinite(el.duration)&&!(el.currentTime>5)))return;const finite=Number.isFinite(el.duration),wasDone=!!readMediaPos(key)?.done,nowDone=done||(finite&&el.currentTime>el.duration-30);if(nowDone&&!wasDone){bumpWatch({e:1});setTimeout(()=>window.dispatchEvent(new CustomEvent('nr-watched',{detail:{key}})),0)}localStorage.setItem(mediaPosKey(key),JSON.stringify({t:done?0:el.currentTime,d:finite?el.duration:0,done:nowDone,at:Date.now()}))}
+ // Another server by itself (main.tsx decides: each once, 3 changes at most, never away from a
+ // server picked by hand); when none is taken, a word on what to do instead of "Trying…" for ever.
+ const tryAnother=(reason:string,trying:string,el?:HTMLVideoElement|null)=>{if(el)save(el);setPlayError(trying);setTimeout(()=>{if(!onUnsupported||onUnsupported(reason)===false)setPlayError(t('This server does not play right now. Pick another one in the list of servers, or try again.'))},250)}
  // Audio tracks embedded in a direct file (e.g. multi-audio MKV/MP4), exposed by the
  // AudioVideoTracks Blink feature enabled in electron/main.cjs.
  const elTrackList=(el:any)=>{const at=el?.audioTracks;return at?[...at].map((t:any,i:number)=>({name:t.label||'',lang:t.language||'',label:t.label||t.language||('Audio '+(i+1))})):[]}
@@ -244,7 +260,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
      const at=Date.now();if(at-mediaAt>20000)mediaFails=0;mediaAt=at;mediaFails++;console.warn('[novelreader] hls-media-error',{details:data?.details,attempt:mediaFails})
      if(mediaFails===1)hls?.recoverMediaError()
      else if(mediaFails===2){hls?.swapAudioCodec();hls?.recoverMediaError()}
-     else{save(el);hls?.destroy();if(onUnsupported){setPlayError(t('This stream cannot be decoded on this device. Trying another stream…'));setTimeout(()=>onUnsupported(),250)}else setPlayError(t('This stream cannot be decoded on this device. Pick another quality or server.'))}
+     else{hls?.destroy();if(onUnsupported)tryAnother('decoding error',t('This stream cannot be decoded on this device. Trying another stream…'),el);else setPlayError(t('This stream cannot be decoded on this device. Pick another quality or server.'))}
     }else{setPlayError(t('The video stream stopped because the HLS player could not recover.'));hls?.destroy()}})}
   else{hlsRef.current=null
    // Watch party: this video can be sent to a friend only when it was loaded with permission
@@ -256,15 +272,29 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   // then move to another server at the same position.
   // No picture: the time runs but no frame is ever shown (a video format this PC
   // cannot decode, e.g. HEVC / x265 or AV1). Another quality is tried by itself.
-  let npSeen=0,npLast=-1;const npWatch=window.setInterval(()=>{if(el.paused||el.seeking||el.readyState<2){npLast=-1;return}if(npLast>=0&&el.currentTime>npLast)npSeen+=el.currentTime-npLast;npLast=el.currentTime;if(npSeen<4)return;window.clearInterval(npWatch)
+  // (Counted only while the video is on screen in a window in front: a hidden video is not drawn,
+  // and would look like one without a picture.)
+  const onScreen=()=>{if(document.visibilityState!=='visible')return false;const r=el.getBoundingClientRect();return r.width>40&&r.height>30&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth}
+  let npSeen=0,npLast=-1;const npWatch=window.setInterval(()=>{if(el.paused||el.seeking||el.readyState<2||!onScreen()){npLast=-1;return}if(npLast>=0&&el.currentTime>npLast)npSeen+=el.currentTime-npLast;npLast=el.currentTime;if(npSeen<4)return;window.clearInterval(npWatch)
    const q=(el as any).getVideoPlaybackQuality?.(),frames=q?Number(q.totalVideoFrames):Number((el as any).webkitDecodedFrameCount)
    if(!((window as any).__forceNoPicture||el.videoWidth===0||frames===0))return
    console.warn('[novelreader] no-picture',{frames,width:el.videoWidth,video:video?.videoTitle})
-   if(onUnsupported){setPlayError(t('This PC cannot show the picture of this quality (video format not supported). Trying another quality…'));save(el);hls?.destroy();setTimeout(()=>onUnsupported(),250)}else setPlayError(t('This PC cannot show the picture of this quality (video format not supported). Pick another quality.'))},500)
-  let lastT=-1,stalled=0;const watch=window.setInterval(()=>{if(el.paused||el.ended||el.seeking){stalled=0;lastT=el.currentTime;return}if(el.readyState>=3&&el.currentTime!==lastT){stalled=0;lastT=el.currentTime;return}if(el.currentTime!==lastT){lastT=el.currentTime;stalled=0;return}stalled++
+   // (Not stopped before another one is taken: if none is, this one goes on, in case the picture is there after all.)
+   if(onUnsupported){save(el);setPlayError(t('This PC cannot show the picture of this quality (video format not supported). Trying another quality…'));setTimeout(()=>{if(onUnsupported('no picture')===false)setPlayError(t('This PC cannot show the picture of this quality (video format not supported). Pick another quality.'))},250)}else setPlayError(t('This PC cannot show the picture of this quality (video format not supported). Pick another quality.'))},500)
+  // Still receiving the video, only slowly (the buffer grows): a slow connection, not a broken
+  // server. A lower quality and some patience (up to a minute) instead of another server.
+  let lastT=-1,stalled=0,lastBuf=-1,dataAt=Date.now(),slowWaits=0
+  const bufEnd=()=>{const b=el.buffered;let end=0;for(let i=0;i<b.length;i++)end=Math.max(end,b.end(i));return end}
+  const lowerQuality=()=>{const lv:any[]=(hls as any)?.levels||[];if(!hls||lv.length<2)return;const cur=hls.currentLevel>=0?hls.currentLevel:lv.length-1;if(cur>0){hls.nextLevel=cur-1;hls.autoLevelCapping=cur-1;console.warn('[novelreader] playback-slow: lower quality',{level:cur-1})}}
+  const watch=window.setInterval(()=>{const be=bufEnd();if(be>lastBuf+0.05){lastBuf=be;dataAt=Date.now()}
+   if(el.paused||el.ended||el.seeking){stalled=0;lastT=el.currentTime;return}if(el.readyState>=3&&el.currentTime!==lastT){stalled=0;slowWaits=0;setSlow(false);lastT=el.currentTime;return}if(el.currentTime!==lastT){lastT=el.currentTime;stalled=0;return}stalled++
    if(stalled===3){console.warn('[novelreader] playback-stall: restarting segment loader',{t:el.currentTime});hls?.startLoad(el.currentTime)}
    else if(stalled===5){const b=el.buffered;for(let i=0;i<b.length;i++){if(b.start(i)>el.currentTime&&b.start(i)-el.currentTime<3){console.warn('[novelreader] playback-stall: skipping buffer hole');el.currentTime=b.start(i)+0.05;return}}el.currentTime=el.currentTime+0.1;hls?.recoverMediaError()}
-   else if(stalled>=10){stalled=0;save(el);if(onUnsupported){console.warn('[novelreader] playback-stall: switching server');setPlayError(t('This server stopped sending the video. Switching to another server at the same position…'));hls?.destroy();setTimeout(()=>onUnsupported(),250)}else{setPlayError(t('The video is stuck. Pick another quality or server.'))}}},2000)
+   else if(stalled>=10){stalled=0
+    if(Date.now()-dataAt<12000&&slowWaits<3){slowWaits++;lowerQuality();setSlow(true);console.warn('[novelreader] playback-slow: still loading, waiting',{wait:slowWaits});return}
+    save(el)
+    if(onUnsupported){console.warn('[novelreader] playback-stall: switching server');setPlayError(t('This server stopped sending the video. Switching to another server at the same position…'));setTimeout(()=>{if(onUnsupported('stall')===false)setPlayError(t('The video is stuck. Pick another quality or server.'))},250)}
+    else{setPlayError(t('The video is stuck. Pick another quality or server.'))}}},2000)
   const kick=()=>{if(el.readyState<3)hls?.startLoad(el.currentTime)};el.addEventListener('play',kick)
   // The app is closed while it plays: the position is kept to the second.
   const bye=()=>save(el);window.addEventListener('pagehide',bye)
@@ -292,7 +322,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  // Give the viewer an explicit escape hatch; never pretend an ad was detected.
  const reportAdvertisement=()=>{
   const hasAlternative=choices.some((v:any)=>v&&String(v.streamUrl)!==String(video?.streamUrl))
-  if(hasAlternative&&onUnsupported&&onUnsupported()!==false)return
+  if(hasAlternative&&onUnsupported&&onUnsupported('advertisement')!==false)return
   setAdNotice(t('This server is showing an advertisement instead of the episode. No other stream is available here. Try a different video source.'))
  }
  useEffect(()=>{setAdNotice('')},[video?.streamUrl])
@@ -312,12 +342,12 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   onTimeUpdate={e=>{setNowT(e.currentTarget.currentTime);{const el=e.currentTarget,now=el.currentTime,dt=now-watchTick.current.t;watchTick.current.t=now;if(!el.paused&&!el.seeking&&dt>0&&dt<2.5){watchTick.current.acc+=dt/(el.playbackRate||1);if(watchTick.current.acc>=15){bumpWatch({s:watchTick.current.acc});watchTick.current.acc=0}}}const ae=audioRef.current;if(ae&&audioHlsRef.current&&Math.abs(ae.currentTime-e.currentTarget.currentTime)>.5)ae.currentTime=e.currentTarget.currentTime;const now=Date.now();if(now-lastSave.current>4000){lastSave.current=now;save(e.currentTarget)}}}
   onPlaying={()=>onPlaying?.()} onPlay={()=>{const ae=audioRef.current;if(ae&&audioHlsRef.current){ae.currentTime=ref.current?.currentTime||0;ae.play().catch(()=>{})}}} onPause={e=>{audioRef.current?.pause();save(e.currentTarget)}}
   onEnded={e=>{save(e.currentTarget,true);if(onNext&&autoNext&&nextIn==null)setNextIn(5)}} onDurationChange={e=>setDur(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
-  onError={async e=>{const c=e.currentTarget.error?.code;if((c===4||c===3)&&await sniffHls())return;if(c===4&&onUnsupported){setPlayError(refused.current?t('The server of this quality refused to send the video ({code}). Trying another stream…',{code:refused.current}):t('This quality is not supported by the built-in player. Trying another stream…'));setTimeout(()=>onUnsupported(),250);return}setPlayError(c===4?t('This stream uses a video or audio format that the built-in player cannot decode.'):t('The video stream could not be played. Try another source or quality.'))}}>{extSubs.map((t:any)=><track key={t.src} kind="subtitles" src={t.src} label={t.label} srcLang={t.lang}/>)}</video>
+  onError={async e=>{const c=e.currentTarget.error?.code;if((c===4||c===3)&&await sniffHls())return;if(c===4&&onUnsupported){tryAnother(refused.current?'refused ('+refused.current+')':'not supported',refused.current?t('The server of this quality refused to send the video ({code}). Trying another stream…',{code:refused.current}):t('This quality is not supported by the built-in player. Trying another stream…'),e.currentTarget);return}setPlayError(c===4?t('This stream uses a video or audio format that the built-in player cannot decode.'):t('The video stream could not be played. Try another source or quality.'))}}>{extSubs.map((t:any)=><track key={t.src} kind="subtitles" src={t.src} label={t.label} srcLang={t.lang}/>)}</video>
   {seg&&nextIn==null&&<button className="player-skip" onClick={()=>{const el=ref.current;if(el)el.currentTime=Number(seg.end)}}>{segLabel+' ⏭'}</button>}
   {skipped&&<div className="player-skipped" role="status"><span>{t('Intro skipped')}</span><button onClick={()=>{const el=ref.current;if(el)el.currentTime=skipped.from;setSkipped(null)}}>{t('Watch it')}</button></div>}
   {nearEnd&&!seg&&<button className="player-skip" onClick={()=>onNext?.()}>{t('Next episode')+' ⏭'}</button>}
   {nextIn!=null&&<div className="player-next" role="status"><span>{t('Next episode in {n} s',{n:nextIn})}</span><button className="primary" onClick={()=>{setNextIn(null);onNext?.()}}>{t('Play now')}</button><button onClick={()=>setNextIn(null)}>{t('Cancel')}</button></div>}</div>
-  {playError&&<div className="anime-toast error"><NoticeText text={playError}/><button aria-label={t('Dismiss')} onClick={()=>setPlayError('')}>×</button></div>}
+  {playError&&<div className="anime-toast error player-error"><NoticeText text={playError}/><ReportButton context={playError}/><button aria-label={t('Dismiss')} onClick={()=>setPlayError('')}>×</button></div>}{slow&&!playError&&<div className="anime-toast player-slow" role="status"><span className="spinner" aria-hidden="true"/><span>{t('Slow connection: the video is still loading, in a lighter quality if there is one…')}</span></div>}
   {adNotice&&<div className="anime-toast error" role="status"><NoticeText text={adNotice}/><button aria-label={t('Dismiss')} onClick={()=>setAdNotice('')}>×</button></div>}
   <div className="player-row"><div className="libraryactions"><button disabled={!onPrev} onClick={()=>onPrev?.()}>{'← '+t('Previous')}</button><button disabled={!onNext} onClick={()=>onNext?.()}>{t('Next')+' →'}</button><button onClick={reportAdvertisement} title={t('If an ad replaces the episode, try the next stream')}><><Icon name="alert" inline/>{t('Ad instead of episode?')}</></button></div><small className="player-hint">{playerKeys()} · {t('N/P next/previous')}</small></div>
  </div>

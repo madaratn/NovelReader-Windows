@@ -30,6 +30,8 @@ const list = (d, ...k) => Array.isArray(d) ? d : (k.map(x => d?.[x]).find(Array.
 async function plays(sid, v) {
   const raw = String(v.videoUrl || v.url || '')
   if (/youtube\.com|youtu\.be/i.test(raw)) return { ok: true }
+  // A torrent plays in the app on the PC (electron/torrent): not checked here, as before.
+  if (/^magnet:\?/i.test(raw)) return { ok: true, note: 'torrent' }
   if (!/^https?:\/\/[^/\s]+\.[^/\s]+/i.test(raw)) return { ok: false, why: 'bad link ' + raw.slice(0, 60) }
   const hls = /\.m3u8|\/playlist/i.test(raw), dash = /\.mpd/i.test(raw)
   const qs = 'sourceId=' + sid + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(v.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
@@ -37,7 +39,8 @@ async function plays(sid, v) {
   try {
     const r = await fetch(BASE + '/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { signal: ctl.signal, headers: hls || dash ? {} : { Range: 'bytes=0-65535' } })
     const body = Buffer.from(await r.arrayBuffer()), head = body.subarray(0, 4000).toString('utf8')
-    const ok = r.ok && (hls ? head.includes('#EXT') : dash ? head.includes('<MPD') : body.length > 1000 && !/^\s*</.test(head))
+    // (A playlist whose address does not end in .m3u8 is still a playlist.)
+    const ok = r.ok && (hls || /^\s*#EXTM3U/.test(head) ? head.includes('#EXT') : dash ? head.includes('<MPD') : body.length > 1000 && !/^\s*</.test(head))
     if (ok) return { ok }
     // A video server that turns the test servers away (forbidden, too many requests) may well
     // serve people at home: the link itself is right, so it counts, with a note.

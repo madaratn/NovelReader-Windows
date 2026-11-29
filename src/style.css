@@ -2091,3 +2091,9 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .share-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .share-copied{flex:1 1 100%;margin:4px 0 0;color:var(--text-ok);font-size:var(--fs-sm)}
 .shared-opening{display:flex;align-items:center;gap:10px}
+/* Settings › Video: the preferred quality (features/settings.tsx) */
+.video-quality{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:4px 0 12px;color:var(--text-2)}
+.video-quality select{min-height:40px;max-width:100%;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit}
+/* The player: a slow connection said plainly, and the report next to an error (features/media-player.tsx) */
+.player-slow{display:flex;align-items:center;gap:10px}
+.player-error{display:flex;align-items:center;flex-wrap:wrap;gap:8px}

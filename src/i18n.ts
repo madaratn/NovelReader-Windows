@@ -1547,6 +1547,11 @@ const FR: Record<string, string> = {
   'Opening “{name}”…': 'Ouverture de « {name} »…',
   'NovelReader does not know the source of this novel ({source}).': 'NovelReader ne connaît pas la source de ce roman ({source}).',
   'The shared novel could not be opened:': 'Le roman partagé n\'a pas pu s\'ouvrir :',
+  'This server does not play right now. Pick another one in the list of servers, or try again.': 'Ce serveur ne marche pas pour l\'instant. Choisis-en un autre dans la liste des serveurs, ou réessaie.',
+  'Slow connection: the video is still loading, in a lighter quality if there is one…': 'Connexion lente : la vidéo charge encore, en qualité plus légère s\'il y en a une…',
+  'Preferred quality': 'Qualité préférée',
+  'Automatic (720p, lighter when the video stalls)': 'Automatique (720p, plus légère si la vidéo bloque)',
+  '480p (saves data)': '480p (économise les données)',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
