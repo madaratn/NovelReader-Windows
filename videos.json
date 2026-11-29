@@ -1,0 +1,121 @@
+{
+ "ok": 4,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":0,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeXin",
+   "version": "14.33",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 5
+  },
+  {
+   "name": "LMAnime",
+   "version": "14.31",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Magic Chef Of Ice And Fire\")",
+    "156 episodes",
+    "6 links",
+    "HLS playlist 200 255653 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "7296222662412524790",
+    "sourceName": "LMAnime",
+    "url": "/the-magic-chef-of-ice-and-fire/",
+    "title": "The Magic Chef Of Ice And Fire",
+    "episodes": 156
+   },
+   "seconds": 5
+  },
+  {
+   "name": "StreamingCommunity",
+   "version": "14.25",
+   "steps": [
+    "installed (4 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Pending Cloudflare challenge at https://streamingunity.fun/en/browse/top10?type=movie\",\"challengeUrl\":\"https://streamingunity.fun/en/browse/top10?type=movie\",\"challengeUs"
+   ],
+   "seconds": 101
+  },
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi request timed out after 117 s (/api/v1/anime/8542735178285060053/popular)"
+   ],
+   "seconds": 117
+  },
+  {
+   "name": "AnimeParadise",
+   "version": "16.4",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"Sousou no Frieren\")",
+    "28 episodes",
+    "1 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "3319373396687010408",
+    "sourceName": "AnimeParadise",
+    "url": "{\"slug\":\"sousou-no-frieren\",\"id\":\"NIUsb960SxtXls4h\"}",
+    "title": "Sousou no Frieren",
+    "episodes": 28
+   },
+   "seconds": 3
+  },
+  {
+   "name": "MoviesMod",
+   "version": "16.5",
+   "steps": [
+    "installed (1 source)",
+    "popular 22 (\"The Hunting Wives (Season 1-2) Dual Audi\")",
+    "16 episodes",
+    "12 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "2828515480418041073",
+    "sourceName": "Movies Mod",
+    "url": "/download-the-hunting-wives-hindi-480p-720p-1080p/",
+    "title": "The Hunting Wives (Season 1-2) Dual Audio {Hindi-English} WeB-DL 480p [190MB] || 720p [330MB] || 1080p [1.2GB]",
+    "episodes": 16
+   },
+   "seconds": 7
+  },
+  {
+   "name": "UHD Movies",
+   "version": "16.22",
+   "steps": [
+    "installed (1 source)",
+    "popular 12 (\"Sense and Sensibility (2026) Dual Audio \")",
+    "1 episodes",
+    "8 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "582068848290425167",
+    "sourceName": "UHD Movies",
+    "url": "/download-sense-and-sensibility-2026-dual-audio-hindi-english-2160p-4k-dv-hdr-4k-sdr-1080p-x264-1080p-hevc-web-dl-esubs/",
+    "title": "Sense and Sensibility (2026) Dual Audio {Hindi-English} 2160p || 4K DV HDR || 4K SDR || 1080p x264 || 1080p HEVC || Web-DL Esubs",
+    "episodes": 1
+   },
+   "seconds": 6
+  }
+ ]
+}
