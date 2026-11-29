@@ -1069,7 +1069,6 @@ const FR: Record<string, string> = {
   'Look for the next season': 'Chercher la saison suivante',
   'Playback': 'Lecture',
   'Play the next episode by itself (a 10 s countdown when the credits start, which you can cancel)': 'Lancer l\'épisode suivant tout seul (compte à rebours de 10 s au début du générique de fin, annulable)',
-  'Skip intros by themselves (when the source marks them; “Watch it” brings it back)': 'Passer les génériques de début tout seul (quand la source les indique ; « Le regarder » le remet)',
   'Intro skipped': 'Générique passé',
   'Watch it': 'Le regarder',
   'Next episode': 'Épisode suivant',
@@ -1555,6 +1554,11 @@ const FR: Record<string, string> = {
   '{n} more server on its way…': 'Encore {n} serveur en chemin…',
   '{n} more servers on their way…': 'Encore {n} serveurs en chemin…',
   'The weekly check runs from servers that many sites turn away. Test your sources below: those that work on your connection come back for {n} days.': 'Le test de la semaine passe par des serveurs que beaucoup de sites refusent. Teste tes sources ci-dessous : celles qui marchent sur ta connexion reviennent pour {n} jours.',
+  'Skip recap': 'Passer le résumé',
+  'Times from AniSkip': 'Moments donnés par AniSkip',
+  'Skip intros by themselves (when they are marked; “Watch it” brings it back)': 'Passer les génériques de début tout seul (quand ils sont indiqués ; « Le regarder » le remet)',
+  'Anime: intro, credits and recap times from AniSkip when the source has none': 'Animés : moments du générique de début, de fin et du résumé donnés par AniSkip quand la source n’en a pas',
+  'AniSkip is a free database where viewers mark these times. NovelReader sends it the anime (its MyAnimeList number) and the episode, nothing about you.': 'AniSkip est une base gratuite où les spectateurs indiquent ces moments. NovelReader lui envoie l’animé (son numéro MyAnimeList) et l’épisode, rien sur toi.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
