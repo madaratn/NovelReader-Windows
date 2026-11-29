@@ -1,3 +1,13 @@
+## NovelReader 0.51.0
+
+- **Fini les changements de serveur en boucle.** Quand un serveur ne marche pas, le lecteur en essaie un autre tout seul, mais 3 fois au plus et jamais deux fois le même ; ensuite, il te dit quoi faire. Un serveur que tu choisis toi-même n'est plus quitté tout seul, sauf si l'appareil ne peut pas du tout l'afficher. La vérification « pas d'image » ne se fait plus quand la vidéo n'est pas à l'écran.
+- **Une connexion lente n'est plus prise pour une panne.** Si la vidéo arrive encore, même lentement, le lecteur passe à une qualité plus légère et patiente (jusqu'à une minute) au lieu de changer de serveur, et il te le dit.
+- **Qualité préférée.** Dans Réglages › Vidéo, choisis Automatique (720p, plus légère si ça bloque), 1080p, 720p, ou 480p pour économiser les données. Avant, le lecteur commençait en 480p.
+- **Signaler un souci depuis le lecteur.** Sur le PC, sous un message d'erreur de la vidéo, « Copier le rapport » donne le journal du lecteur, avec la raison de chaque changement de serveur. Si un problème revient, colle-le-moi.
+- **Torrentio et Subsplease** sont de nouveau comptées comme des sources qui marchent dans le test hebdomadaire.
+
+---
+
 ## NovelReader 0.50.0
 
 - **Partage un roman avec un ami.** Sur la page d'un roman, « Partager » crée un lien : il est copié sur le PC, et sur le téléphone le menu de partage s'ouvre (WhatsApp, Messages…). Ton ami ouvre le lien : une petite page présente le roman et l'ouvre dans NovelReader, prêt à lire ou à ajouter. Si son appareil n'a pas encore la source du roman, elle s'installe toute seule.

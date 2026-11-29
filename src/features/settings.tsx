@@ -195,7 +195,10 @@ export function applyBackground(){const nr:any=window.novelReader;if(typeof nr?.
 // Settings › Video › Playback: next episode and intro (media-player.tsx).
 function PlaybackSettings(){
  const[next,setNext]=useState(()=>lsGet('autoNext')!=='0'),[skip,setSkip]=useState(()=>lsGet('autoSkip')==='1')
+ const[quality,setQuality]=useState(()=>{const q=String(lsGet('videoQuality')||'auto');return['1080','720','480'].includes(q)?q:'auto'})
  return <section className="panel settings-block"><h2>{t('Playback')}</h2>
+  <label className="settings-row video-quality"><span>{t('Preferred quality')}</span><select value={quality} onChange={e=>{setQuality(e.target.value);lsSet('videoQuality',e.target.value)}}>
+   <option value="auto">{t('Automatic (720p, lighter when the video stalls)')}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">{t('480p (saves data)')}</option></select></label>
   <label className="settings-check"><input type="checkbox" checked={next} onChange={e=>{setNext(e.target.checked);lsSet('autoNext',e.target.checked?'1':'0')}}/> {t('Play the next episode by itself (a 10 s countdown when the credits start, which you can cancel)')}</label>
   <label className="settings-check"><input type="checkbox" checked={skip} onChange={e=>{setSkip(e.target.checked);lsSet('autoSkip',e.target.checked?'1':'0')}}/> {t('Skip intros by themselves (when the source marks them; “Watch it” brings it back)')}</label>
  </section>}
