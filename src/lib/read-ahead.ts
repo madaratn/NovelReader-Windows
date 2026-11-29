@@ -7,6 +7,8 @@ const ahead=new Map<string,Promise<any>>()
 const keyOf=(novelId:string,path:string)=>novelId+'\n'+path
 /** The chapter fetched ahead, if it was (given once: a second opening asks the site again). */
 export function takeAhead(novelId:string,path:string):Promise<any>|null{const k=keyOf(String(novelId),String(path)),p=ahead.get(k)||null;ahead.delete(k);return p}
+/** The chapter fetched ahead, left for the opening (its first pictures can be warmed meanwhile). */
+export function peekAhead(novelId:string,path:string):Promise<any>|null{return ahead.get(keyOf(String(novelId),String(path)))||null}
 /** Fetches the chapter after `index` a moment after the current one is shown. */
 export function readAhead(novel:any,index:number,load:(path:string)=>Promise<any>,delay=1500){
  const next=novel?.chapters?.[index+1],path=next&&(next.path||next.url)

@@ -4,7 +4,8 @@ const DB='novelreader-offline',STORE='chapters'
 let dbp:Promise<IDBDatabase>|null=null
 const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore(STORE,{keyPath:'key'});s.createIndex('novel','novelId')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))
 const tx=async<T,>(mode:IDBTransactionMode,fn:(s:IDBObjectStore)=>IDBRequest|void):Promise<T>=>{const d=await db();return new Promise((res,rej)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE);const req=fn(s);t.oncomplete=()=>res((req as IDBRequest|undefined)?.result as T);t.onerror=()=>rej(t.error)})}
-const MAX=5*1024*1024
+// (A chapter of pictures kept offline carries its pictures.)
+const MAX=64*1024*1024
 export const offline={
  async save(novelId:string,path:string,html:string,name?:string){const text=String(html||'');if(!novelId||!path)throw Error('Invalid chapter');if(!text.trim())throw Error('Empty chapter');if(text.length>MAX)throw Error('Chapter too large');await tx('readwrite',s=>s.put({key:novelId+'\u0000'+path,novelId,path,html:text,name:name||'',at:Date.now()}));return true},
  async get(novelId:string,path:string){const r:any=await tx('readonly',s=>s.get(novelId+'\u0000'+path));return r?r.html:null},

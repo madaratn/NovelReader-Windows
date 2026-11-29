@@ -5,7 +5,8 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 
-const MAX_CHAPTER_BYTES = 5 * 1024 * 1024
+// (A chapter of pictures kept offline carries its pictures.)
+const MAX_CHAPTER_BYTES = 64 * 1024 * 1024
 const sha1 = s => crypto.createHash('sha1').update(String(s)).digest('hex')
 
 function createOfflineStore({ app }) {

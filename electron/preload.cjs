@@ -64,6 +64,8 @@ contextBridge.exposeInMainWorld('novelReader',{
  uiApply:()=>ipcRenderer.invoke('ui:apply'),
  onUiStatus:(cb)=>{const f=(_e,s)=>cb(s);ipcRenderer.on('ui:status',f);return()=>ipcRenderer.removeListener('ui:status',f)},
  updateBusy:(o)=>ipcRenderer.invoke('update:busy',o),
+ comicImage:(url,referer)=>ipcRenderer.invoke('comic:image',String(url||''),String(referer||'')),
+ keepAwake:(on)=>ipcRenderer.invoke('power:awake',!!on),
  offlineSave:(novelId,path,html,name)=>ipcRenderer.invoke('offline:save',{novelId,path,html,name}),
  offlineGet:(novelId,path)=>ipcRenderer.invoke('offline:get',{novelId,path}),
  offlineList:(novelId)=>ipcRenderer.invoke('offline:list',{novelId}),
