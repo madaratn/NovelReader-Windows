@@ -105,6 +105,43 @@ test('Android: search with no video source points to Sources', async ({ page }) 
   await expect(page.locator('main h1')).toContainText('Video sources')
 })
 
+test('Android: a video site behind a Cloudflare check: the app waits while the engine checks it, then gives up as usual', async ({ page }) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+  let checking = true, texts: any = null
+  const held: any[] = []
+  await page.clock.install()
+  await page.route('http://127.0.0.1:4567/**', async r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+    const p = new URL(r.request().url()).pathname
+    if (p === '/api/v1/sitecheck/texts') { texts = r.request().postDataJSON(); return r.fulfill({ contentType: 'application/json', headers: cors, body: '{"ok":true}' }) }
+    if (p === '/api/v1/sitecheck') return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ busy: checking, shown: checking, host: checking ? 'french-anime.com' : '' }) })
+    if (p.endsWith('/popular')) { held.push(r); return }
+    const body = p === '/api/v1/health' ? { status: 'ok' } : p === '/api/v1/sources' ? { manga: [], anime: [] } : []
+    return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) })
+  })
+  await page.goto('/')
+  // The words of the check page go to the engine in the app's language.
+  await page.evaluate(() => (window as any).novelReader.miwayomiStatus())
+  await expect.poll(() => texts).toEqual({ title: 'Site check: {site}', hint: 'This site checks that you are not a robot. Tick the box if one appears; this window closes by itself afterwards.', cancel: 'Cancel' })
+  const ask = () => page.evaluate(() => { (window as any).__r = null; (window as any).novelReader.miwayomiFetch('/api/v1/anime/7/popular?page=1').then((x: any) => { (window as any).__r = { ok: x } }, (e: any) => { (window as any).__r = { err: String(e.message) } }) })
+  const result = () => page.evaluate(() => (window as any).__r)
+  const wait = async (ms: number) => { for (let t = 0; t < ms; t += 2000) { await page.clock.runFor(2000); await page.waitForTimeout(30) } }
+  // The usual limit (20 s) passes while the site is being checked: still waiting.
+  await ask()
+  await expect.poll(() => held.length).toBe(1)
+  await wait(50000)
+  expect(await result()).toBeNull()
+  // Checked: the answer comes, and is the one used.
+  checking = false
+  await held[0].fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ animes: [{ title: 'Black Clover', url: '/bc' }], hasNextPage: false }) })
+  await expect.poll(result).toEqual({ ok: { animes: [{ title: 'Black Clover', url: '/bc' }], hasNextPage: false } })
+  // No check under way: given up at the usual limit.
+  await ask()
+  await expect.poll(() => held.length).toBe(2)
+  await wait(22000)
+  await expect.poll(result).toEqual({ err: 'Miwayomi request timed out after 20 s (/api/v1/anime/7/popular)' })
+})
+
 // In-app updates: a newer APK on GitHub is downloaded in the background, then
 // "Install" opens Android's installer (native Updater plugin, faked here).
 test('Android: update found on GitHub, downloaded, Install opens the installer', async ({ page }) => {
@@ -359,18 +396,20 @@ test('Android tablet: the left menu folds and unfolds', async ({ page }) => {
 
 test('Android: a source that fails on a phone is marked as failing, whatever the PC check says', async ({ page }) => {
   const S = 'https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/'
-  await page.route(S + 'source-status.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ at: '2026-11-10T00:00:00Z', results: [{ name: 'Good', pkg: 'p.good', state: 'ok', detail: '' }, { name: 'PcOnly', pkg: 'p.pconly', state: 'ok', detail: '' }, { name: 'Untested', pkg: 'p.untested', state: 'partial', detail: 'x' }] }) }))
-  await page.route(S + 'source-status-android.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ at: '2026-11-11T00:00:00Z', tested: 2, results: [{ name: 'Good', pkg: 'p.good', state: 'ok', detail: '' }, { name: 'PcOnly', pkg: 'p.pconly', state: 'dead', detail: '12 titles → no stream' }, { name: 'Untested', pkg: 'p.untested', state: 'dead', detail: '30 titles → error: timeout: videos' }] }) }))
+  await page.route(S + 'source-status.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ at: '2026-11-10T00:00:00Z', results: [{ name: 'Good', pkg: 'p.good', state: 'ok', detail: '' }, { name: 'PcOnly', pkg: 'p.pconly', state: 'ok', detail: '' }, { name: 'Untested', pkg: 'p.untested', state: 'partial', detail: 'x' }, { name: 'Guarded', pkg: 'p.guarded', state: 'ok', detail: '' }] }) }))
+  await page.route(S + 'source-status-android.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ at: '2026-11-11T00:00:00Z', tested: 2, results: [{ name: 'Good', pkg: 'p.good', state: 'ok', detail: '' }, { name: 'PcOnly', pkg: 'p.pconly', state: 'dead', detail: '12 titles → no stream' }, { name: 'Untested', pkg: 'p.untested', state: 'dead', detail: '30 titles → error: timeout: videos' }, { name: 'Guarded', pkg: 'p.guarded', state: 'dead', detail: 'error: Miwayomi HTTP 500 — {"error":"Pending Cloudflare challenge at https://g.test/"}' }] }) }))
   await page.goto('/')
   await page.waitForFunction(() => !!(window as any).novelReader?.sourceStatus)
   const st = await page.evaluate(() => (window as any).novelReader.sourceStatus())
-  expect(st.results.map((r: any) => r.state)).toEqual(['ok', 'dead', 'partial'])
+  expect(st.results.map((r: any) => r.state)).toEqual(['ok', 'dead', 'partial', 'blocked'])
   expect(st.results[1].detail).toBe('On Android: 12 titles → no stream')
+  // A Cloudflare check on the phone: the person can pass it in the app, so it is not a failure.
+  expect(st.results[3].detail).toMatch(/^On Android: .*Cloudflare/)
   // No phone sweep published yet: the PC check is used as it is.
   await page.unroute(S + 'source-status-android.json')
   await page.route(S + 'source-status-android.json', r => r.fulfill({ status: 404, body: '' }))
   const pc = await page.evaluate(() => (window as any).novelReader.sourceStatus())
-  expect(pc.results.map((r: any) => r.state)).toEqual(['ok', 'ok', 'partial'])
+  expect(pc.results.map((r: any) => r.state)).toEqual(['ok', 'ok', 'partial', 'ok'])
 })
 
 test('Android: sync with the PC through the file the PC wrote (library, positions), and back', async ({ page }) => {

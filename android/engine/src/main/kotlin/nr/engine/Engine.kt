@@ -40,6 +40,8 @@ object Engine {
 
     @Synchronized
     fun start(app: Application) {
+        // (Before anything else: the screen is followed from now on, for the Cloudflare checks.)
+        nr.engine.cf.Foreground.watch(app)
         if (server != null || state == "starting") return
         state = "starting"
         Thread({

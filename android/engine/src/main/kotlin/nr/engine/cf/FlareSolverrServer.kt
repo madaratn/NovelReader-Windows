@@ -42,7 +42,8 @@ object FlareSolverrServer {
             "request.get", "request.post" -> {
                 val url = req["url"]?.jsonPrimitive?.contentOrNull ?: throw IllegalArgumentException("url missing")
                 val headers = (req["headers"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" } ?: emptyMap()
-                val r = solver.solve(url, if (cmd == "request.post") "POST" else "GET", req["postData"]?.jsonPrimitive?.contentOrNull, headers, 45000)
+                // 45 s on its own; up to 100 s once shown to the person for a tap (WebViewSolver).
+                val r = solver.solve(url, if (cmd == "request.post") "POST" else "GET", req["postData"]?.jsonPrimitive?.contentOrNull, headers, 100_000)
                 // Cloudflare ties its cookie to the browser identity: the engine now uses
                 // the WebView's for this site, so the next requests pass without a new check.
                 runCatching { java.net.URI(url).host?.let { eu.kanade.tachiyomi.network.CfResolvedUa.set(it, r.userAgent) } }

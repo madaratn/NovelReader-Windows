@@ -1,3 +1,12 @@
+## NovelReader 0.49.0
+
+- **Les vérifications Cloudflare des sites vidéo marchent sur le téléphone.** Quand un site vérifie que tu n'es pas un robot (French Anime, par exemple), la vérification se fait maintenant dans l'appli, comme pour les livres. Si elle demande de cocher une case, elle s'affiche en plein écran avec le nom du site : coche la case, et elle se ferme toute seule. L'appli attend la fin de la vérification au lieu d'abandonner au bout de 20 secondes. Si tu l'annules, elle ne revient pas tout de suite.
+- **Le test hebdomadaire des sources est plus juste.** Il vérifie maintenant qu'une vidéo se lit vraiment, pas seulement qu'un lien existe. Les sources arabes et turques sont testées aussi. Une source qui bloque seulement les serveurs de test (vérification Cloudflare, accès refusé) n'est plus mise de côté : elle peut marcher chez toi, et la page Sources le dit.
+- **Sur le téléphone, le test fait comme l'appli** : il demande les saisons, essaie plusieurs titres et plusieurs serveurs. Anime-Sama était marquée à tort « ne se lit pas sur un téléphone » : elle retrouve sa place.
+- **Un démarrage un peu plus léger.** Il y a 100 Ko de moins à charger au lancement : les notes des anciennes versions, la lecture des fichiers EPUB et le QR code se chargent seulement quand il faut.
+
+---
+
 ## NovelReader 0.48.0
 
 - **Chercher dans tout le roman.** Sur la page d'un roman, « Chercher dans le texte » trouve un nom, un lieu ou une phrase dans tous les chapitres téléchargés, ou dans tout ton livre EPUB ou TXT. Les résultats sont groupés par chapitre, avec les mots autour. Touche-en un : le chapitre s'ouvre pile sur ce passage, aussi en mode Pages. Les majuscules et les accents ne comptent pas, donc « elodie » trouve « Élodie ». Et si tu tapes dans le filtre des chapitres un mot qu'aucun titre ne contient, un bouton te propose de le chercher dans le texte.

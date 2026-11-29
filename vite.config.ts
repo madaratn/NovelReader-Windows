@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite'
+import fs from 'fs'
 // @ts-ignore - plain CommonJS helper
 import { buildSandbox } from './scripts/build-sandbox.cjs'
 import react from '@vitejs/plugin-react'
@@ -47,12 +48,19 @@ const sandbox = (mode: string): Plugin => ({
   async generateBundle() { this.emitFile({ type: 'asset', fileName: 'plugin-sandbox.js', source: await buildSandbox(mode) }) },
   configureServer(server) { server.middlewares.use('/plugin-sandbox.js', (_req, res) => { buildSandbox(mode).then(code => { res.setHeader('Content-Type', 'text/javascript'); res.end(code) }, e => { res.statusCode = 500; res.end(String(e)) }) }) }
 })
+// "What's new" shows the newest version only (src/features/whats-new.tsx): the notes of the
+// earlier versions, kept below it in the file, stay out of the app.
+const latestNotes = (): Plugin => ({
+  name: 'novelreader-latest-notes',
+  enforce: 'pre',
+  load(id) { if (/[\\/]build[\\/]release-notes\.md\?raw$/.test(id)) { const md = fs.readFileSync(id.replace(/\?raw$/, ''), 'utf8'); return 'export default ' + JSON.stringify(md.split(/\r?\n---\s*(?:\r?\n|$)/)[0]) } }
+})
 // @ts-ignore - JSON import of the version
 import pkg from './package.json'
 
 export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  plugins: [light(), react(), cspFor(mode), sandbox(mode)],
+  plugins: [latestNotes(), light(), react(), cspFor(mode), sandbox(mode)],
   base: './',
   // Android: also runs on phones whose WebView was not updated for a while.
   build: { outDir: 'dist', ...(mode === 'android' ? { target: ['es2019', 'chrome79'] } : {}) }

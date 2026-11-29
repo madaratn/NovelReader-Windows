@@ -1043,7 +1043,6 @@ const FR: Record<string, string> = {
   'Site check: {site}': 'Vérification du site : {site}',
   'This site checks that you are not a robot. Tick the box if one appears; this window closes by itself afterwards.': 'Ce site vérifie que tu n\'es pas un robot. Coche la case si elle apparaît ; cette fenêtre se ferme toute seule ensuite.',
   'The site checks that visitors are not robots (Cloudflare).': 'Le site vérifie que les visiteurs ne sont pas des robots (Cloudflare).',
-  'Try it on the PC, where the check can be passed.': 'Essaie-la sur le PC, où cette vérification peut être passée.',
   'Turn on the Cloudflare protection (Sources › Advanced), then test again.': 'Active la protection Cloudflare (Sources › Avancé), puis teste à nouveau.',
   'The site no longer exists (its address does not answer).': 'Le site n\'existe plus (son adresse ne répond pas).',
   'Remove this source.': 'Retire cette source.',
@@ -1528,6 +1527,9 @@ const FR: Record<string, string> = {
   'Into': 'Vers',
   'In the dictionary': 'Dans le dictionnaire',
   'Search “{q}” in the text of the chapters': 'Chercher « {q} » dans le texte des chapitres',
+  'blocks the test servers, may work on your connection': 'bloque les serveurs de test, peut marcher chez toi',
+  'asks for a check on a phone: tick the box when it opens': 'demande une vérification sur le téléphone : coche la case quand elle s\'ouvre',
+  'Use it again: the check opens in the app by itself; tick the box if one appears.': 'Réessaie avec elle : la vérification s\'ouvre toute seule dans l\'appli ; coche la case si elle apparaît.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
