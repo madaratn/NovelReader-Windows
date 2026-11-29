@@ -1045,7 +1045,6 @@ const FR: Record<string, string> = {
   'The site checks that visitors are not robots (Cloudflare).': 'Le site vérifie que les visiteurs ne sont pas des robots (Cloudflare).',
   'Turn on the Cloudflare protection (Sources › Advanced), then test again.': 'Active la protection Cloudflare (Sources › Avancé), puis teste à nouveau.',
   'The site no longer exists (its address does not answer).': 'Le site n\'existe plus (son adresse ne répond pas).',
-  'Remove this source.': 'Retire cette source.',
   'This source needs an account or a key from its site.': 'Cette source demande un compte ou une clé de son site.',
   'Fill it in the source\'s settings, or remove the source if you have none.': 'Renseigne-le dans les réglages de la source, ou retire-la si tu n\'en as pas.',
   'The site is blocked in your country.': 'Le site est bloqué dans ton pays.',
@@ -1559,6 +1558,16 @@ const FR: Record<string, string> = {
   'Skip intros by themselves (when they are marked; “Watch it” brings it back)': 'Passer les génériques de début tout seul (quand ils sont indiqués ; « Le regarder » le remet)',
   'Anime: intro, credits and recap times from AniSkip when the source has none': 'Animés : moments du générique de début, de fin et du résumé donnés par AniSkip quand la source n’en a pas',
   'AniSkip is a free database where viewers mark these times. NovelReader sends it the anime (its MyAnimeList number) and the episode, nothing about you.': 'AniSkip est une base gratuite où les spectateurs indiquent ces moments. NovelReader lui envoie l’animé (son numéro MyAnimeList) et l’épisode, rien sur toi.',
+  'Settings of {name}': 'Réglages de {name}',
+  'This source could not show its settings: {error}': 'Cette source n’a pas pu montrer ses réglages : {error}',
+  'The settings of sources need the latest version of the app on this device.': 'Les réglages des sources demandent la dernière version de l’app sur cet appareil.',
+  'Not saved: {error}': 'Pas enregistré : {error}',
+  'Loading the settings…': 'Chargement des réglages…',
+  'This source has no settings.': 'Cette source n’a pas de réglages.',
+  'A change is used for the next search or episode. A new address for the site may need the app to be restarted.': 'Un changement sert dès la prochaine recherche ou le prochain épisode. Une nouvelle adresse du site peut demander de redémarrer l’app.',
+  'If the site moved, put its new address in the source\'s settings (Sources › Installed sources › Settings), if it has one; otherwise remove this source.': 'Si le site a déménagé, mets sa nouvelle adresse dans les réglages de la source (Sources › Sources installées › Réglages), s’il y en a ; sinon, supprime cette source.',
+  'The site\'s pages are no longer where the source looks for them (the site moved or changed).': 'Les pages du site ne sont plus là où la source les cherche (le site a déménagé ou changé).',
+  'If the site has a new address, put it in the source\'s settings; otherwise wait for an update of the source, or remove it.': 'Si le site a une nouvelle adresse, mets-la dans les réglages de la source ; sinon, attends une mise à jour de la source, ou supprime-la.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
