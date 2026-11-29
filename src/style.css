@@ -2010,3 +2010,28 @@ main#main:has(.readerpage.flow-pages),main#main:has(.readerpage.comic-pages){pad
 .pagedfoot .iconbtn:disabled{opacity:.3;cursor:default}
 .pagedfoot-no.note{color:var(--r-fg);white-space:normal;line-height:1.25}
 .readerpage.flow-pages .readerbar.hidden~.pagedfoot .iconbtn:disabled{opacity:0}
+/* Books from the person's own files (features/local-books.tsx) */
+header .lib-import{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+header .lib-import:hover{border-color:var(--accent)}
+.book-import{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));max-width:none;z-index:60}
+.book-import>span:not(.spinner){flex:1;min-width:0;overflow-wrap:anywhere}
+.book-import>div{display:flex;align-items:center;gap:6px;flex:none}
+.book-import .undo-btn{font-weight:700;padding:6px 12px;border:1px solid currentColor;border-radius:var(--radius-sm);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.book-import>div>button[aria-label]{min-width:36px;min-height:36px;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+@media (max-width:600px){.book-import{bottom:calc(86px + env(safe-area-inset-bottom))}}
+.book-drop{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(8,8,16,.55);pointer-events:none}
+.book-drop>div{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 48px));padding:36px 44px;border:2px dashed var(--accent);border-radius:var(--radius-lg);background:var(--bg-surface);color:var(--text);text-align:center}
+.book-drop .icon{width:40px;height:40px;color:var(--accent)}
+.book-drop span{color:var(--text-2);font-size:var(--fs-sm)}
+.local-origin{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--text-2);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.epub-export-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.epub-export{flex:1 1 100%;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-top:4px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font-size:var(--fs-sm)}
+.epub-export.err{border-color:var(--line-danger);background:var(--bg-danger);color:var(--text-danger)}
+.epub-export>span:not(.spinner){flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.epub-export-actions{display:flex;flex-wrap:wrap;gap:8px}
+.epub-export button{min-height:40px;padding:0 14px;border-radius:var(--radius-sm);font:inherit;cursor:pointer}
+.epub-export button:not(.primary){border:1px solid var(--line-strong);background:var(--bg-surface);color:var(--text)}
+.epub-export button[aria-label]{min-width:40px;border:0;background:transparent;color:inherit;font-size:20px}
+/* (Two notices at the bottom at once — a book opened, a title removed —: one above the other.) */
+body:has(.lib-undo) .book-import{bottom:88px}
+@media (max-width:600px){body:has(.lib-undo) .book-import{bottom:calc(152px + env(safe-area-inset-bottom))}}

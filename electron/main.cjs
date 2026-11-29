@@ -48,8 +48,14 @@ let pendingDeepLink=''
 const findDeepLink=argv=>(argv||[]).find(a=>/^novelreader:\/\//i.test(String(a)))||''
 function deliverDeepLink(url){if(!url)return;pendingDeepLink=url;if(mainWindow&&!mainWindow.isDestroyed()){try{mainWindow.webContents.send('deep-link',url)}catch{}}}
 pendingDeepLink=findDeepLink(process.argv)
+// A book opened with the app (Windows: "Open with", or a double-click on an .epub): kept until the
+// window takes it. Only that file can be read this way.
+let pendingBook=''
+const findBook=argv=>(argv||[]).slice(1).map(String).find(a=>!a.startsWith('-')&&/\.(epub|kepub|txt)$/i.test(a)&&(()=>{try{return fs.statSync(a).isFile()}catch{return false}})())||''
+function deliverBook(p){if(!p)return;pendingBook=p;if(mainWindow&&!mainWindow.isDestroyed()){try{mainWindow.webContents.send('book-opened')}catch{}}}
+pendingBook=findBook(process.argv)
 try{if(process.defaultApp&&process.argv.length>=2)app.setAsDefaultProtocolClient('novelreader',process.execPath,[path.resolve(process.argv[1])]);else app.setAsDefaultProtocolClient('novelreader')}catch{}
-app.on('second-instance',(_e,argv)=>{if(mainWindow){mainWindow.__asked=true;if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus()}deliverDeepLink(findDeepLink(argv))})
+app.on('second-instance',(_e,argv)=>{if(mainWindow){mainWindow.__asked=true;if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus()}deliverDeepLink(findDeepLink(argv));deliverBook(findBook(argv))})
 app.on('open-url',(e,url)=>{e.preventDefault();deliverDeepLink(url)})
 if(process.platform==='win32')app.setAppUserModelId(APP_ID) // required for Windows notifications
 const updater=createUpdater({app,ipcMain,getWindow:()=>mainWindow,powerMonitor:require('electron').powerMonitor,version:()=>uiUpdate.version()})
@@ -156,6 +162,7 @@ ipcMain.handle('profile:switch',(_e,id,pin)=>{if(String(id)!==profiles.current()
 ipcMain.handle('books:status',async()=>{const r=await fetch('https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/book-status.json',{redirect:'follow'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
 ipcMain.handle('sources:status',async()=>{const r=await fetch('https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/source-status.json',{redirect:'follow'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
 ipcMain.handle('deeplink:take',()=>{const u=pendingDeepLink;pendingDeepLink='';return u})
+ipcMain.handle('book:take',async()=>{const p=pendingBook;pendingBook='';if(!p)return null;const st=await fs.promises.stat(p);if(st.size>200*1024*1024)throw new Error('This file is too large.');return{name:path.basename(p),data:new Uint8Array(await fs.promises.readFile(p))}})
 // The web invitation page (docs/party, GitHub Pages) when it is online, so links are clickable everywhere.
 let inviteBase=null
 ipcMain.handle('invite:base',async()=>{if(inviteBase!==null)return inviteBase;try{const r=await fetch('https://madaratn.github.io/NovelReader-Windows/party/',{method:'HEAD'});inviteBase=r.ok?'https://madaratn.github.io/NovelReader-Windows/party/#':''}catch{inviteBase=''}return inviteBase})
@@ -245,6 +252,18 @@ ipcMain.handle('torrent:stop',cleanIpc(async id=>{await getTorrents().stop(Strin
 const winOf=e=>BrowserWindow.fromWebContents(e.sender)
 const cleanErr=fn=>async(e,arg)=>{try{return await fn(e,arg)}catch(err){console.warn('[backup]',err);throw new Error(err&&err.message||String(err))}}
 ipcMain.handle('backup:export',cleanErr((e,payload)=>backups.exportBackup(winOf(e),payload)))
+// A file the person saves (a novel exported as EPUB): where to is asked; only such a file can be shown in its folder.
+const savedFiles=new Set()
+ipcMain.handle('file:save',cleanErr(async(e,o)=>{
+ const name=String(o&&o.name||'book.epub').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,150)||'book.epub'
+ const data=o&&o.data;if(!(data instanceof Uint8Array)||!data.length)throw new Error('Nothing to save.')
+ if(data.length>1024*1024*1024)throw new Error('This file is too large.')
+ const epub=/\.epub$/i.test(name)
+ const r=await dialog.showSaveDialog(winOf(e),{defaultPath:path.join(app.getPath('documents'),name),filters:epub?[{name:'EPUB',extensions:['epub']}]:[]})
+ if(r.canceled||!r.filePath)return{ok:false,canceled:true}
+ await fs.promises.writeFile(r.filePath,Buffer.from(data.buffer,data.byteOffset,data.byteLength))
+ savedFiles.add(r.filePath);return{ok:true,path:r.filePath}}))
+ipcMain.handle('file:reveal',(_e,p)=>{const f=String(p||'');if(!savedFiles.has(f))return false;shell.showItemInFolder(f);return true})
 ipcMain.handle('backup:import',cleanErr(e=>backups.importBackup(winOf(e))))
 ipcMain.handle('backup:auto',cleanErr((_e,o)=>backups.autoBackup(o&&o.payload,{force:!!(o&&o.force)})))
 ipcMain.handle('backup:listAuto',cleanErr(()=>backups.listAuto()))

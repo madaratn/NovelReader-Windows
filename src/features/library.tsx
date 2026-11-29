@@ -7,6 +7,7 @@ import{useCardView}from'../lib/card-view'
 import{useAnnotations}from'./annotations'
 import{novelTrouble,troubleDays}from'../lib/book-status'
 import{keepPictures}from'../lib/comic'
+import{isLocalBook,LocalBookBar,EpubExport}from'./local-books'
 
 // ---- Novel library ----------------------------------------------------------
 export type ReadingState={index:number,path?:string,scroll?:number,at?:number}
@@ -18,7 +19,7 @@ export function shelfOf(n:any,r:ReadingState|null,total:number):Shelf{if(SHELVES
 export type LibSort='recent'|'added'|'title'|'unread'
 export type Removed={novel:any,position:number,reading:string|null}
 export type UpdateState={running:boolean,done:number,total:number,found:number,failed:number,at:number}
-export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,onRemove,onRestore,onSearch,onShelf,onMove}:{library:any[],updates:UpdateState,onCheckUpdates:()=>void,onShelf:(n:any,shelf:Shelf)=>void,onMove?:(n:any)=>void,onOpen:(n:any)=>void,onDetails:(n:any)=>void,onRemove:(n:any)=>Removed,onRestore:(r:Removed)=>void,onSearch:()=>void}){
+export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,onRemove,onRestore,onSearch,onShelf,onMove,onImport}:{library:any[],updates:UpdateState,onCheckUpdates:()=>void,onShelf:(n:any,shelf:Shelf)=>void,onMove?:(n:any)=>void,onOpen:(n:any)=>void,onDetails:(n:any)=>void,onRemove:(n:any)=>Removed,onRestore:(r:Removed)=>void,onSearch:()=>void,onImport?:()=>void}){
  const[shelf,setShelf]=useState<'all'|Shelf>(()=>{const v=lsGet('libraryShelf');return v&&SHELVES.some(x=>x.id===v)?v as Shelf:'all'}),[filter,setFilter]=useState(''),[sort,setSort]=useState<LibSort>(()=>(lsGet('librarySort') as LibSort)||'recent'),[undo,setUndo]=useState<Removed|null>(null)
  useEffect(()=>{if(!undo)return;const t=setTimeout(()=>setUndo(null),7000);return()=>clearTimeout(t)},[undo])
  const rows=library.map(n=>{const r=readingOf(n.id),total=Number(n.chapterCount)||n.chapters?.length||0,done=r?r.index+1:0;return{n,r,total,done,left:Math.max(0,total-done),shelf:shelfOf(n,r,total)}})
@@ -31,7 +32,7 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
  const last=rows.filter(x=>x.r?.at).sort((a,b)=>(b.r!.at!)-(a.r!.at!))[0]
  const lastTitle=(x:typeof rows[number])=>{const c=x.n.chapters?.[x.r!.index];return c?.name||c?.title||t('Chapter {n}',{n:x.r!.index+1})}
  return <>
-  <header><div><h1>{t('Your Library')}</h1><p>{plural(library.length,'{n} novel saved locally.','{n} novels saved locally.')}</p></div></header>
+  <header><div><h1>{t('Your Library')}</h1><p>{plural(library.length,'{n} novel saved locally.','{n} novels saved locally.')}</p></div>{onImport&&<button className="lib-import" onClick={onImport} title={t('Open an EPUB or TXT file of your own')}><Icon name="book" inline/>{t('Open a file')}</button>}</header>
   {library.length===0?<EmptyState icon="book" title={t('Your library is empty')} text={t('Search a title, pick a result: it is saved here.')} action={t('Search a title')} onAction={onSearch}/>:<>
    {last&&!q&&<section className="lib-resume" onClick={()=>onOpen(last.n)}>
     <Cover src={last.n.cover} name={last.n.name}/>
@@ -64,7 +65,7 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
 // ---- Novel detail (chapter list) ---------------------------------------------
 // onAdd: the title is not in the library (opened from a search): it can be read as
 // it is, and added with one button.
-export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onContinue,onShowNotes,onAdd,onMove,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,backLabel?:string}){
+export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onContinue,onShowNotes,onAdd,onMove,onOpenFile,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,onOpenFile?:()=>void,backLabel?:string}){
  const notesCount=useAnnotations().filter(a=>a.novelId===novel.id).length
  const chapters:any[]=novel.chapters||[],total=chapters.length||Number(novel.chapterCount)||0
  const r=readingOf(novel.id),current=r?r.index:-1,done=r?r.index+1:0
@@ -73,7 +74,8 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  // Offline downloads
  const[offline,setOffline]=useState<Set<string>>(new Set()),[dl,setDl]=useState<{done:number,total:number,failed:number}|null>(null),[dlCount,setDlCount]=useState(()=>lsGet('offlineBatch')||'10')
  const dlToken=useRef(0)
- useEffect(()=>{window.novelReader.offlineList?.(novel.id).then(l=>setOffline(new Set(l))).catch(()=>{});return()=>{dlToken.current++}},[novel.id])
+ const local=isLocalBook(novel),[offlineLoaded,setOfflineLoaded]=useState(false)
+ useEffect(()=>{setOfflineLoaded(false);window.novelReader.offlineList?.(novel.id).then(l=>{setOffline(new Set(l));setOfflineLoaded(true)}).catch(()=>setOfflineLoaded(true));return()=>{dlToken.current++}},[novel.id,novel.chapterCount,novel.local?.openedAt])
  const download=async()=>{
   const start=Math.max(0,current),targets=chapters.slice(start).filter(c=>!offline.has(c.path||c.url)).slice(0,dlCount==='all'?undefined:Number(dlCount))
   if(!targets.length)return
@@ -115,12 +117,12 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
     {(()=>{const tr=onMove?novelTrouble(novel):null;return tr&&<div className="trouble-bar" role="status"><span>{plural(troubleDays(tr),'{source} has not answered for {n} day: its chapters may not open any more.','{source} has not answered for {n} days: its chapters may not open any more.').replace('{source}',String(novel.source?.name||'?'))}</span><button className="primary" onClick={onMove}>{t('Find it on another source')}</button></div>})()}
     <div className="libbar"><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
     <small>{r?`${t('{done} / {total} read',{done,total})} · ${t('{n} left',{n:Math.max(0,total-done)})}${r.at?' · '+t('last read {when}',{when:timeAgo(r.at)}):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
-    <div className="offlinebar">{dl&&dl.done<dl.total?<><span className="spinner" aria-hidden="true"/><span>{t('Downloading chapters {done} / {total}…',{done:dl.done,total:dl.total})}</span><button onClick={()=>{dlToken.current++;setDl(null)}}>{t('Stop')}</button></>:<>
+    {local?<LocalBookBar novel={novel} hasText={offlineLoaded?offline.size>0:null} onOpenFile={()=>onOpenFile?.()}/>:<div className="offlinebar">{dl&&dl.done<dl.total?<><span className="spinner" aria-hidden="true"/><span>{t('Downloading chapters {done} / {total}…',{done:dl.done,total:dl.total})}</span><button onClick={()=>{dlToken.current++;setDl(null)}}>{t('Stop')}</button></>:<>
       <span className="offline-label">⤓ {plural(offline.size,'{n} chapter available offline','{n} chapters available offline')}{dl&&dl.failed>0?' · '+plural(dl.failed,'{n} failed','{n} failed'):''}</span>
       <select value={dlCount} aria-label={t('How many chapters to download')} onChange={e=>{setDlCount(e.target.value);lsSet('offlineBatch',e.target.value)}}><option value="10">{t('Next {n} chapters',{n:10})}</option><option value="50">{t('Next {n} chapters',{n:50})}</option><option value="all">{t('All remaining chapters')}</option></select>
       <button onClick={download} disabled={!chapters.length}>{t('Download')}</button>
-      {offline.size>0&&<button className="ghostbtn" onClick={removeDownloads}>{t('Delete downloads')}</button>}</>}</div>
-     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{r&&<button onClick={()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}</div>
+      {offline.size>0&&<button className="ghostbtn" onClick={removeDownloads}>{t('Delete downloads')}</button>}</>}</div>}
+     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{r&&<button onClick={()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}<EpubExport novel={novel} offline={offline} onSaved={paths=>setOffline(prev=>{const n=new Set(prev);for(const x of paths)n.add(x);return n})}/></div>
    </div>
   </section>
   <section className="chapterarea">
@@ -129,7 +131,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
     <label className="hideread"><input type="checkbox" checked={hideRead} onChange={e=>{setHideRead(e.target.checked);lsSet('chapterHideRead',e.target.checked?'1':'0')}}/> {t('Hide read')}</label></div>
    <small className="chaptercount">{rows.length===total?plural(total,'{n} chapter','{n} chapters'):t('{done} of {total} chapters',{done:rows.length,total})}</small>
    {rows.length===0?<p className="chapterempty">{t('No chapter matches.')}</p>:<div className="chapterlist" ref={listRef}>{win.before}{rows.slice(win.from,win.to).map(({c,i,label})=>{const state=i<current?'read':i===current?'current':'';return <button className={'chapterrow '+state} disabled={loading} onClick={()=>open(c,i)} key={(c.path||c.url||'chapter')+i} aria-current={state==='current'?'true':undefined}>
-    <span className="chaptername">{state==='read'&&<span className="chaptercheck" aria-label={t('Already read')}>✓</span>}{label}</span>{offline.has(c.path||c.url)&&<span className="offline-mark" title={t('Available offline')} aria-label={t('Available offline')}>⤓</span>}
+    <span className="chaptername">{state==='read'&&<span className="chaptercheck" aria-label={t('Already read')}>✓</span>}{label}</span>{!local&&offline.has(c.path||c.url)&&<span className="offline-mark" title={t('Available offline')} aria-label={t('Available offline')}>⤓</span>}
     <small>{loading&&clicked===i?t('Loading…'):state==='current'?t('Reading · Ch. {n}',{n:i+1}):t('Ch. {n}',{n:i+1})}</small></button>})}{win.after}</div>}
   </section>
  </>

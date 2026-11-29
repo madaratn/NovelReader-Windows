@@ -115,7 +115,7 @@ export const chapterHtmlCache={src:null as any,obj:{__html:''}}
 // A chapter comes from a web site: only its text and pictures are kept. Scripts,
 // frames, forms, embedded objects, event handlers (onclick, onerror…) and
 // javascript: links are removed before it is shown.
-const CHAPTER_DROP='script,iframe,frame,object,embed,applet,form,input,button,textarea,select,link,meta,base,style,noscript,template,svg,math,video,audio,source,track,dialog'
+const CHAPTER_DROP='script,iframe,frame,object,embed,applet,form,input,button,textarea,select,link,meta,base,style,noscript,template,svg,annotation-xml,maction,video,audio,source,track,dialog'
 export function sanitizeChapter(html:string):string{
  const src=String(html||'')
  if(typeof DOMParser==='undefined')return src.replace(/<script[\s\S]*?<\/script>/gi,'')
