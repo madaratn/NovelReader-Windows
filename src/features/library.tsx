@@ -7,7 +7,9 @@ import{useCardView}from'../lib/card-view'
 import{useAnnotations}from'./annotations'
 import{novelTrouble,troubleDays}from'../lib/book-status'
 import{keepPictures}from'../lib/comic'
-import{isLocalBook,LocalBookBar,EpubExport}from'./local-books'
+import{isLocalBook,LocalBookBar,useEpubExport}from'./local-books'
+import{useMedia,PHONE_QUERY}from'../ui/shell'
+import{NovelSearch}from'./novel-search'
 
 // ---- Novel library ----------------------------------------------------------
 export type ReadingState={index:number,path?:string,scroll?:number,at?:number}
@@ -65,7 +67,9 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
 // ---- Novel detail (chapter list) ---------------------------------------------
 // onAdd: the title is not in the library (opened from a search): it can be read as
 // it is, and added with one button.
-export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onContinue,onShowNotes,onAdd,onMove,onOpenFile,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,onOpenFile?:()=>void,backLabel?:string}){
+export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onOpenAt,onContinue,onShowNotes,onAdd,onMove,onOpenFile,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onOpenAt?:(c:any,i:number,at:{q:string,n:number})=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,onOpenFile?:()=>void,backLabel?:string}){
+ const[textSearch,setTextSearch]=useState(false),[textQuery,setTextQuery]=useState('')
+ useEffect(()=>{setTextSearch(false);setTextQuery('')},[novel.id])
  const notesCount=useAnnotations().filter(a=>a.novelId===novel.id).length
  const chapters:any[]=novel.chapters||[],total=chapters.length||Number(novel.chapterCount)||0
  const r=readingOf(novel.id),current=r?r.index:-1,done=r?r.index+1:0
@@ -106,6 +110,10 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  useEffect(()=>{requestAnimationFrame(()=>jumpToCurrent(false))},[novel.id])
  useEffect(()=>{if(!loading)setClicked(-1)},[loading])
  const open=(c:any,i:number)=>{setClicked(i);onOpenChapter(c,i)}
+ // On a phone the first action stays in sight and the others go under "⋯": the chapters start higher.
+ const phone=useMedia(PHONE_QUERY)
+ const epub=useEpubExport({novel,offline,onSaved:paths=>setOffline(prev=>{const n=new Set(prev);for(const x of paths)n.add(x);return n})})
+ const showCurrent=()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}
  return <>
   <header><div><button className="backbtn" onClick={onBack}>← {backLabel||t('Library')}</button></div></header>
   <section className="novelhead">
@@ -121,18 +129,28 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
       <span className="offline-label">⤓ {plural(offline.size,'{n} chapter available offline','{n} chapters available offline')}{dl&&dl.failed>0?' · '+plural(dl.failed,'{n} failed','{n} failed'):''}</span>
       <select value={dlCount} aria-label={t('How many chapters to download')} onChange={e=>{setDlCount(e.target.value);lsSet('offlineBatch',e.target.value)}}><option value="10">{t('Next {n} chapters',{n:10})}</option><option value="50">{t('Next {n} chapters',{n:50})}</option><option value="all">{t('All remaining chapters')}</option></select>
       <button onClick={download} disabled={!chapters.length}>{t('Download')}</button>
-      {offline.size>0&&<button className="ghostbtn" onClick={removeDownloads}>{t('Delete downloads')}</button>}</>}</div>}
-     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{r&&<button onClick={()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}<EpubExport novel={novel} offline={offline} onSaved={paths=>setOffline(prev=>{const n=new Set(prev);for(const x of paths)n.add(x);return n})}/></div>
+      {offline.size>0&&!phone&&<button className="ghostbtn" onClick={removeDownloads}>{t('Delete downloads')}</button>}</>}</div>}
+     <div className="libraryactions">{r?<button className="primary" disabled={loading} onClick={()=>{setClicked(-2);onContinue()}}>{loading&&clicked===-2?t('Loading…'):t('Continue · Ch. {n}',{n:current+1})}</button>:<button className="primary" disabled={loading||!chapters.length} onClick={()=>open(chapters[0],0)}>{t('Start reading')}</button>}{phone?<MoreMenu className="novel-more">
+       {r&&<button onClick={showCurrent}><Icon name="list" inline/>{t('Show current chapter')}</button>}
+       {notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}
+       {onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}
+       <button disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>
+       {!local&&offline.size>0&&<button className="removebtn" onClick={removeDownloads}><Icon name="trash" inline/>{t('Delete downloads')}</button>}
+      </MoreMenu>:<>
+       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}<button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}</div>
    </div>
   </section>
   <section className="chapterarea">
+   {textSearch?<NovelSearch novel={novel} offline={offline} local={local} initialQuery={textQuery} onClose={()=>{setTextSearch(false);setTextQuery('')}} onOpen={(c,i,at)=>{setClicked(i);(onOpenAt||((c2:any,i2:number)=>onOpenChapter(c2,i2)))(c,i,at)}}/>:<>
    <div className="chaptertools"><div className="searchbar"><input placeholder={t('Filter by title or chapter number…')} value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t('Filter by title or chapter number…')}/></div>
-    <div className="rs-seg chapter-order" role="radiogroup" aria-label={t('Order')}><button role="radio" aria-checked={!newestFirst} className={!newestFirst?'on':''} onClick={()=>{setNewestFirst(false);lsSet('chapterOrder','asc')}}>{t('Oldest first')}</button><button role="radio" aria-checked={newestFirst} className={newestFirst?'on':''} onClick={()=>{setNewestFirst(true);lsSet('chapterOrder','desc')}}>{t('Newest first')}</button></div>
+    <button className="textsearch-btn" onClick={()=>{setTextQuery('');setTextSearch(true)}} disabled={!offline.size} title={offline.size?t('Search a name, a place or a sentence in the chapters on this device'):t('Only downloaded chapters can be searched: download some first.')}><Icon name="search" inline/>{t('Search the text')}</button>
+    <div className="rs-seg chapter-order" role="radiogroup" aria-label={t('Order')}><button role="radio" aria-checked={!newestFirst} className={!newestFirst?'on':''} onClick={()=>{setNewestFirst(false);lsSet('chapterOrder','asc')}} aria-label={phone?t('Oldest first'):undefined} title={phone?t('Oldest first'):undefined}>{phone?'1 → '+Math.max(1,total):t('Oldest first')}</button><button role="radio" aria-checked={newestFirst} className={newestFirst?'on':''} onClick={()=>{setNewestFirst(true);lsSet('chapterOrder','desc')}} aria-label={phone?t('Newest first'):undefined} title={phone?t('Newest first'):undefined}>{phone?Math.max(1,total)+' → 1':t('Newest first')}</button></div>
     <label className="hideread"><input type="checkbox" checked={hideRead} onChange={e=>{setHideRead(e.target.checked);lsSet('chapterHideRead',e.target.checked?'1':'0')}}/> {t('Hide read')}</label></div>
    <small className="chaptercount">{rows.length===total?plural(total,'{n} chapter','{n} chapters'):t('{done} of {total} chapters',{done:rows.length,total})}</small>
-   {rows.length===0?<p className="chapterempty">{t('No chapter matches.')}</p>:<div className="chapterlist" ref={listRef}>{win.before}{rows.slice(win.from,win.to).map(({c,i,label})=>{const state=i<current?'read':i===current?'current':'';return <button className={'chapterrow '+state} disabled={loading} onClick={()=>open(c,i)} key={(c.path||c.url||'chapter')+i} aria-current={state==='current'?'true':undefined}>
+   {rows.length===0?<><p className="chapterempty">{t('No chapter matches.')}</p>{filter.trim().length>=2&&offline.size>0&&<button className="linkbtn chapterempty-text" onClick={()=>{setTextQuery(filter.trim());setTextSearch(true)}}><Icon name="search" inline/>{t('Search “{q}” in the text of the chapters',{q:filter.trim()})}</button>}</>:<div className="chapterlist" ref={listRef}>{win.before}{rows.slice(win.from,win.to).map(({c,i,label})=>{const state=i<current?'read':i===current?'current':'';return <button className={'chapterrow '+state} disabled={loading} onClick={()=>open(c,i)} key={(c.path||c.url||'chapter')+i} aria-current={state==='current'?'true':undefined}>
     <span className="chaptername">{state==='read'&&<span className="chaptercheck" aria-label={t('Already read')}>✓</span>}{label}</span>{!local&&offline.has(c.path||c.url)&&<span className="offline-mark" title={t('Available offline')} aria-label={t('Available offline')}>⤓</span>}
     <small>{loading&&clicked===i?t('Loading…'):state==='current'?t('Reading · Ch. {n}',{n:i+1}):t('Ch. {n}',{n:i+1})}</small></button>})}{win.after}</div>}
+  </>}
   </section>
  </>
 }

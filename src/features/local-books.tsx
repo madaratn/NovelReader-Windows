@@ -115,8 +115,9 @@ export async function saveBookFile(name:string,data:Uint8Array):Promise<{ok:bool
  return{ok:true,path:name}}
 export{toBase64}
 
-/** "Export as EPUB" on a novel's page: missing chapters downloaded first if wanted. */
-export function EpubExport({novel,offline,onSaved}:{novel:any,offline:Set<string>,onSaved:(paths:string[])=>void}){
+/** "Export as EPUB" on a novel's page: missing chapters downloaded first if wanted. The action
+ * (a button on a PC, an entry of the "⋯" menu on a phone) and the panel that follows it. */
+export function useEpubExport({novel,offline,onSaved}:{novel:any,offline:Set<string>,onSaved:(paths:string[])=>void}){
  const[st,setSt]=useState<ExportState>(null),token=useRef(0)
  useEffect(()=>()=>{token.current++},[novel.id])
  const chapters:any[]=novel.chapters||[],pathOf=(c:any)=>String(c.path||c.url||''),local=isLocalBook(novel)
@@ -157,9 +158,8 @@ export function EpubExport({novel,offline,onSaved}:{novel:any,offline:Set<string
  const start=()=>{if(!chapters.length)return;if(!local&&missing.length)setSt({step:'ask',missing:missing.length,have:chapters.length-missing.length});else run(false)}
  const stop=()=>{token.current++;setSt(null)}
  const busy=st&&(st.step==='download'||st.step==='build'||st.step==='save')
- return <>
-  <button className="epub-export-btn" disabled={!!busy||!chapters.length||(local&&offline.size===0)} onClick={start}><Icon name="download" inline/>{t('Export as EPUB')}</button>
-  {st&&<div className={'epub-export'+(st.step==='error'?' err':'')} role={st.step==='error'?'alert':'status'}>
+ const disabled=!!busy||!chapters.length||(local&&offline.size===0)
+ const panel=st&&<div className={'epub-export'+(st.step==='error'?' err':'')} role={st.step==='error'?'alert':'status'}>
    {st.step==='ask'&&<><span>{st.have?plural(st.missing,'{n} chapter is not downloaded yet.','{n} chapters are not downloaded yet.'):t('The chapters are downloaded first, then put in the book.')}</span>
     <div className="epub-export-actions"><button className="primary" onClick={()=>run(true)}>{st.have?t('Download them and export'):plural(st.missing,'Download the chapter and export','Download the {n} chapters and export')}</button>
      {st.have>0&&<button onClick={()=>run(false)}>{plural(st.have,'Export the downloaded chapter','Export the {n} downloaded chapters')}</button>}
@@ -170,5 +170,8 @@ export function EpubExport({novel,offline,onSaved}:{novel:any,offline:Set<string
    {st.step==='done'&&<><span>{t('Saved: {name}',{name:st.name})}{st.left>0?' · '+plural(st.left,'{n} chapter not included (not downloaded).','{n} chapters not included (not downloaded).'):''}</span>
     <div className="epub-export-actions">{api()?.revealFile&&<button onClick={()=>api().revealFile(st.path)}>{t('Show in the folder')}</button>}<button aria-label={t('Dismiss')} onClick={()=>setSt(null)}>×</button></div></>}
    {st.step==='error'&&<><span>{t('The book could not be made:')} {st.message}</span><button aria-label={t('Dismiss')} onClick={()=>setSt(null)}>×</button></>}
-  </div>}
- </>}
+  </div>
+ return{start,disabled,panel}}
+export function EpubExport(props:{novel:any,offline:Set<string>,onSaved:(paths:string[])=>void}){
+ const e=useEpubExport(props)
+ return <><button className="epub-export-btn" disabled={e.disabled} onClick={e.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>{e.panel}</>}

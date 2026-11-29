@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState}from'react'
 import{t,getLang}from'../i18n'
 import{revealPaged}from'./paged'
+import{foldText,foldQuery,findAll}from'../lib/text-search'
 import{markActivity}from'../features/stats'
 import{clamp,lsGet,lsSet}from'../lib/util'
 import{Icon}from'../ui/common'
@@ -9,22 +10,29 @@ import{Icon}from'../ui/common'
 export type ReaderTheme='dark'|'sepia'|'light'|'black'
 // flow: the chapter scrolls, or is cut into pages turned one by one (features/paged.tsx).
 // volumeKeys: on the phone, the volume buttons turn the pages (or scroll a screen).
-export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:'serif'|'sans',flow:'scroll'|'pages',volumeKeys:boolean,autoSpeed:number}
-export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif',flow:'scroll',volumeKeys:false,autoSpeed:4}
+export type ReaderFont='serif'|'sans'|'literata'|'atkinson'
+export type ArabicFont='naskh'|'amiri'|'system'
+export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:ReaderFont,arabicFont:ArabicFont,flow:'scroll'|'pages',volumeKeys:boolean,autoSpeed:number}
+export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif',arabicFont:'naskh',flow:'scroll',volumeKeys:false,autoSpeed:4}
 export const READER_WIDTHS={narrow:'640px',medium:'760px',wide:'920px',full:'none'}
-export const READER_FONTS={serif:"Georgia,'Iowan Old Style','Palatino Linotype',serif",sans:"'Inter Variable',Inter,'Segoe UI',system-ui,sans-serif"}
+export const READER_FONTS:Record<ReaderFont,string>={serif:"Georgia,'Iowan Old Style','Palatino Linotype',serif",sans:"'Inter Variable',Inter,'Segoe UI',system-ui,sans-serif",literata:"'NR Literata',Georgia,serif",atkinson:"'NR Atkinson','Segoe UI',system-ui,sans-serif"}
+// (src/reader-fonts.css: each covers Arabic letters only, so it goes first and the rest falls through.)
+const ARABIC_FONTS:Record<ArabicFont,string>={naskh:"'NR Naskh',",amiri:"'NR Amiri',",system:''}
+/** The reader's font: the Arabic one for Arabic letters, the chosen one for everything else. */
+export const readerFont=(p:ReaderPrefs)=>ARABIC_FONTS[p.arabicFont]+READER_FONTS[p.font]
 export const READER_THEMES:{id:ReaderTheme,label:string}[]=[{id:'dark',label:'Dark'},{id:'sepia',label:'Sepia'},{id:'light',label:'Light'},{id:'black',label:'Black'}]
-export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font==='sans'?'sans':'serif',flow:p.flow==='pages'?'pages':'scroll',volumeKeys:p.volumeKeys===true,autoSpeed:clamp(Math.round(Number(p.autoSpeed)||4),1,10)}}
-export function ReaderSettings({prefs,onChange,onClose,onAutoScroll}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void,onAutoScroll?:()=>void}){
+export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font in READER_FONTS?p.font:'serif',arabicFont:p.arabicFont in ARABIC_FONTS?p.arabicFont:'naskh',flow:p.flow==='pages'?'pages':'scroll',volumeKeys:p.volumeKeys===true,autoSpeed:clamp(Math.round(Number(p.autoSpeed)||4),1,10)}}
+export function ReaderSettings({prefs,onChange,onClose,onAutoScroll,arabic=false}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void,onAutoScroll?:()=>void,arabic?:boolean}){
  const ref=useRef<HTMLDivElement>(null)
  useEffect(()=>{ref.current?.querySelector<HTMLElement>('button')?.focus();const away=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node)&&!(e.target as HTMLElement).closest?.('.readersettings-btn'))onClose()};document.addEventListener('mousedown',away);return()=>document.removeEventListener('mousedown',away)},[])
- const seg=(key:'width'|'font'|'flow',opts:[string,string][])=><div className="rs-seg" role="radiogroup">{opts.map(([v,l])=><button key={v} role="radio" aria-checked={prefs[key]===v} className={prefs[key]===v?'on':''} onClick={()=>onChange({[key]:v} as any)}>{l}</button>)}</div>
+ const seg=(key:'width'|'font'|'flow'|'arabicFont',opts:[string,string,string?][])=><div className="rs-seg" role="radiogroup">{opts.map(([v,l,f])=><button key={v} role="radio" aria-checked={prefs[key]===v} className={prefs[key]===v?'on':''} style={f?{fontFamily:f}:undefined} onClick={()=>onChange({[key]:v} as any)}>{l}</button>)}</div>
  return <div className="readersettings" ref={ref} role="dialog" aria-label={t('Reading settings')}>
   <div className="rs-row"><span>{t('Theme')}</span><div className="rs-themes">{READER_THEMES.map(th=><button key={th.id} className={'rs-swatch sw-'+th.id+(prefs.theme===th.id?' on':'')} aria-pressed={prefs.theme===th.id} onClick={()=>onChange({theme:th.id})}>{t(th.label)}</button>)}</div></div>
   <div className="rs-row"><span>{t('Text size')}</span><div className="rs-step"><button aria-label={t('Smaller text')} onClick={()=>onChange({size:clamp(prefs.size-1,14,32)})}>A−</button><output>{prefs.size}px</output><button aria-label={t('Larger text')} onClick={()=>onChange({size:clamp(prefs.size+1,14,32)})}>A+</button></div></div>
   <div className="rs-row"><span>{t('Line spacing')}</span><div className="rs-step"><button aria-label={t('Tighter lines')} onClick={()=>onChange({leading:clamp(Math.round((prefs.leading-0.1)*10)/10,1.3,2.4)})}>−</button><output>{prefs.leading.toFixed(1)}</output><button aria-label={t('Looser lines')} onClick={()=>onChange({leading:clamp(Math.round((prefs.leading+0.1)*10)/10,1.3,2.4)})}>+</button></div></div>
   <div className="rs-row"><span>{t('Width')}</span>{seg('width',[['narrow',t('Narrow')],['medium',t('Medium')],['wide',t('Wide')],['full',t('Full')]])}</div>
-  <div className="rs-row"><span>{t('Font')}</span>{seg('font',[['serif','Serif'],['sans','Sans']])}</div>
+  <div className="rs-row"><span>{t('Font')}</span>{seg('font',[['serif','Serif',READER_FONTS.serif],['sans','Sans',READER_FONTS.sans],['literata','Literata',READER_FONTS.literata],['atkinson',t('Easy to read'),READER_FONTS.atkinson]])}</div>
+  {arabic&&<div className="rs-row"><span>{t('Arabic font')}</span>{seg('arabicFont',[['naskh','نسخ · Naskh',"'NR Naskh',sans-serif"],['amiri','أميري · Amiri',"'NR Amiri',serif"],['system',t('System')]])}</div>}
   <div className="rs-row"><span>{t('Reading mode')}</span>{seg('flow',[['scroll',t('Scrolling')],['pages',t('Pages')]])}</div>
   {prefs.flow==='scroll'&&onAutoScroll&&<button className="rs-auto" onClick={onAutoScroll}><Icon name="autoscroll"/>{t('Scroll by itself')}</button>}
   {(window as any).Capacitor?.Plugins?.Player&&<label className="rs-row rs-check"><span>{t('The volume buttons turn the pages')}</span><input type="checkbox" checked={prefs.volumeKeys} onChange={e=>onChange({volumeKeys:e.target.checked})}/></label>}
@@ -125,22 +133,37 @@ export function sanitizeChapter(html:string):string{
   if(n.startsWith('on')||n==='srcdoc'||n==='formaction'||n==='style'&&/url\(|expression|@import/.test(v)||(n==='href'||n==='src'||n==='xlink:href'||n==='action'||n==='poster')&&/^(javascript|vbscript|data:text\/html)/.test(v))el.removeAttribute(a.name)}
   if(el.tagName==='A'){el.setAttribute('rel','noopener noreferrer nofollow')}})
  return doc.body.innerHTML}
+/** The words of a chapter as the reader shows them (what is not shown left out): for searching it. */
+export function chapterPlainText(html:string):string{
+ if(typeof DOMParser==='undefined')return String(html||'').replace(/<[^>]*>/g,' ')
+ const doc=new DOMParser().parseFromString('<body>'+String(html||'')+'</body>','text/html')
+ doc.body.querySelectorAll(CHAPTER_DROP).forEach(n=>n.remove())
+ return doc.body.textContent||''}
 export function chapterHtml(content:any){if(content!==chapterHtmlCache.src){chapterHtmlCache.src=content;chapterHtmlCache.obj={__html:sanitizeChapter(String(content||''))}}return chapterHtmlCache.obj}
 
 // ---- Find in chapter (Ctrl+F) — uses the CSS Custom Highlight API, no DOM changes ----
-export function FindBar({rootRef,chapterKey,onClose}:{rootRef:React.RefObject<HTMLElement|null>,chapterKey:string,onClose:()=>void}){
- const[q,setQ]=useState(''),[count,setCount]=useState(0),[cur,setCur]=useState(0),ranges=useRef<Range[]>([]),input=useRef<HTMLInputElement>(null)
+// (Capitals, accents, Arabic vowels and quotes set aside, across formatting: lib/text-search.ts,
+// the same rules as the search in a whole novel, so its "3rd match" is this one's.)
+export function FindBar({rootRef,chapterKey,onClose,initial}:{rootRef:React.RefObject<HTMLElement|null>,chapterKey:string,onClose:()=>void,initial?:{q:string,n:number}}){
+ const[q,setQ]=useState(initial?.q||''),[count,setCount]=useState(0),[cur,setCur]=useState(0),ranges=useRef<Range[]>([]),input=useRef<HTMLInputElement>(null),start=useRef(initial?.n||0),fromInitial=useRef(!!initial)
  const hl=(window as any).CSS?.highlights,Highlight=(window as any).Highlight
  const clear=()=>{try{hl?.delete('nr-find');hl?.delete('nr-find-current')}catch{}}
  const show=(i:number)=>{const r=ranges.current[i];if(!r||!hl||!Highlight)return;hl.set('nr-find-current',new Highlight(r));if(revealPaged(r))return;const b=r.getBoundingClientRect();if(b.top<90||b.bottom>window.innerHeight-90)window.scrollBy({top:b.top-window.innerHeight/2,behavior:'smooth'})}
- useEffect(()=>{input.current?.focus();input.current?.select()},[])
+ useEffect(()=>{if(!initial){input.current?.focus();input.current?.select()}},[])
  useEffect(()=>{
-  clear();ranges.current=[];const root=rootRef.current,needle=q.trim().toLowerCase()
+  clear();ranges.current=[];const root=rootRef.current,needle=foldQuery(q)
   if(!root||needle.length<2){setCount(0);setCur(0);return}
+  // The whole text of the chapter as one string, each piece remembering its text node.
+  const nodes:Text[]=[],starts:number[]=[];let full=''
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node:Node|null
-  while((node=walker.nextNode())){const text=(node.textContent||'').toLowerCase();let at=text.indexOf(needle);while(at>=0&&ranges.current.length<2000){const r=document.createRange();r.setStart(node,at);r.setEnd(node,at+needle.length);ranges.current.push(r);at=text.indexOf(needle,at+needle.length)}}
-  setCount(ranges.current.length);setCur(0)
-  if(ranges.current.length&&hl&&Highlight){hl.set('nr-find',new Highlight(...ranges.current));show(0)}
+  while((node=walker.nextNode())){nodes.push(node as Text);starts.push(full.length);full+=(node as Text).data}
+  const at=(i:number):[Text,number]=>{let lo=0,hi=starts.length-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(starts[mid]<=i)lo=mid;else hi=mid-1}return[nodes[lo],i-starts[lo]]}
+  for(const[a,b]of findAll(foldText(full),needle)){const r=document.createRange(),[n1,o1]=at(a),[n2,o2]=at(b-1);r.setStart(n1,o1);r.setEnd(n2,o2+1);ranges.current.push(r)}
+  const first=Math.min(start.current,Math.max(0,ranges.current.length-1));start.current=0
+  setCount(ranges.current.length);setCur(first)
+  // (Opened on a match found in the whole novel: shown once the chapter has settled at its place.)
+  const later=fromInitial.current;fromInitial.current=false
+  if(ranges.current.length&&hl&&Highlight){hl.set('nr-find',new Highlight(...ranges.current));if(later)requestAnimationFrame(()=>requestAnimationFrame(()=>show(first)));else show(first)}
  },[q,chapterKey])
  useEffect(()=>()=>clear(),[])
  const step=(d:number)=>{if(!count)return;const n=(cur+d+count)%count;setCur(n);show(n)}
