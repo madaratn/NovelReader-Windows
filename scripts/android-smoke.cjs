@@ -116,6 +116,8 @@ async function connect() {
   // ---- Sweep: every source that works on the PC, through the phone's engine ----
   if (process.env.SWEEP === 'true') {
     const t0 = Date.now()
+    // No one is here to tap a Cloudflare check: the engine does not show it (it tries on its own).
+    await evaluate(async () => { await fetch('http://127.0.0.1:4567/api/v1/sitecheck/texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show: false }) }).catch(() => {}) })
     const status = await evaluate(async () => (await (await fetch('https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/source-status.json')).json()).results.filter(x => x.state === 'ok' && !/torrent/i.test(x.name)))
     console.log('=== SWEEP: ' + status.length + ' sources ok on the PC ===')
     const rows = []
