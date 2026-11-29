@@ -2125,3 +2125,5 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .pref-multi{color:var(--text-2)}
 .source-settings-note{margin:8px 0 0;color:var(--text-3);font-size:var(--fs-sm)}
 .source-settings-error{margin:6px 0;color:var(--text-danger)}
+/* What a known repository holds and how it is built (main.tsx KNOWN_REPO_LIST). */
+.repo-note{display:block;font-style:normal;font-size:var(--fs-xs,12px);color:var(--text-3)}

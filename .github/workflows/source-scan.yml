@@ -8,7 +8,7 @@ on:
     inputs:
       repos:
         description: Repository index URLs (space separated)
-        default: https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json
+        default: https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json
       langs:
         description: Languages to test
         default: all,en,fr,es,ar,tr
@@ -38,16 +38,24 @@ on:
   # Every Monday: the app reads the published results (Sources pages, recommended pack).
   schedule:
     - cron: '17 3 * * 1,4'
+# The scan runs the extensions' own code (programs from the repositories below): it gets a
+# token that can only read, never kept on disk. Publishing is a separate job that only reads
+# the scan's JSON (data) and runs no extension.
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -83,7 +91,7 @@ jobs:
           ONLY: ${{ inputs.only || '' }}
           SHARD: ${{ inputs.shard || '1/1' }}
           QUERIES: ${{ inputs.query || '' }}
-        run: node scripts/episode-names.mjs ${{ inputs.repos || 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json' }}
+        run: node scripts/episode-names.mjs ${{ inputs.repos || 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json' }}
       # The whole result in the log (compressed), readable where artifacts are not.
       - name: Episode names (data)
         if: ${{ always() && inputs.names }}
@@ -97,18 +105,10 @@ jobs:
           ONLY: ${{ inputs.only || '' }}
           QUERY: ${{ inputs.query || '' }}
           ENGINE_LOG: engine.log
-        run: node scripts/source-scan.mjs ${{ inputs.repos || 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json' }}
+        run: node scripts/source-scan.mjs ${{ inputs.repos || 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json' }}
       - name: Engine errors
         if: always()
         run: grep -iE -A3 "exception|error|caused by|failed to load|could not" engine.log | grep -v "^--$" | cut -c1-400 | head -300 || true
-      - name: Publish the results for the app
-        if: ${{ !inputs.names && (github.event_name == 'schedule' || inputs.publish) }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node -e "const r=require('./source-scan.json');require('fs').writeFileSync('source-status.json',JSON.stringify({at:r.at,results:r.results.map(x=>({name:x.name,pkg:x.pkg,lang:x.lang,repo:x.repo,version:x.version,state:x.state,detail:x.detail}))}))"
-          gh release view source-status -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create source-status -R "$GITHUB_REPOSITORY" --title "Video source status" --notes "Weekly end-to-end check of the video sources (list, episodes, streams), read by NovelReader. Not an app release." --latest=false --prerelease
-          gh release upload source-status source-status.json -R "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -118,3 +118,23 @@ jobs:
             source-scan.md
             episode-names.json
             engine.log
+
+  # Publishing: the scan's result only (no checkout, no extension), with the right to write.
+  publish:
+    needs: scan
+    if: ${{ !inputs.names && (github.event_name == 'schedule' || inputs.publish) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-scan
+      - name: Publish the results for the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e "const r=JSON.parse(require('fs').readFileSync('source-scan.json','utf8'));const s=v=>String(v??'').slice(0,300);if(!Array.isArray(r.results)||r.results.length<50)throw Error('incomplete scan');require('fs').writeFileSync('source-status.json',JSON.stringify({at:s(r.at),results:r.results.map(x=>({name:s(x.name),pkg:s(x.pkg),lang:s(x.lang),repo:s(x.repo),version:s(x.version),state:['ok','partial','blocked','dead'].includes(x.state)?x.state:'dead',detail:s(x.detail)}))}))"
+          gh release view source-status -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create source-status -R "$GITHUB_REPOSITORY" --title "Video source status" --notes "Weekly end-to-end check of the video sources (list, episodes, streams), read by NovelReader. Not an app release." --latest=false --prerelease
+          gh release upload source-status source-status.json -R "$GITHUB_REPOSITORY" --clobber

@@ -31,3 +31,28 @@ test('a video repository NovelReader does not know: said plainly, added only onc
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('animeRepos') || '[]'))
   expect(saved.at(-1)).toEqual({ name: 'Custom repository', url: 'https://raw.githubusercontent.com/someone/repo/main/index.min.json', enabled: true })
 })
+
+// Checked Nov 2026 (main.tsx KNOWN_REPO_LIST): what each known repository holds is said, and MSR
+// (three sources in Hindi, rarely updated) is off unless the person turns it on.
+test('the known repositories say what they hold; MSR is off by default, once, then as the person sets it', async ({ page }) => {
+  const MSR = 'https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json'
+  const YUZONO = 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json'
+  // A list saved by an older version, with MSR on.
+  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'animeSources', sourcesAdvanced: '1',
+    animeRepos: JSON.stringify([{ name: 'Yūzōnō', url: YUZONO, enabled: true }, { name: 'MSR', url: MSR, enabled: true }]) } })
+  await page.addInitScript(() => { const iv = setInterval(() => { const w = window as any; if (!w.novelReader) return; clearInterval(iv); w.novelReader.miwayomiStatus = async () => ({ online: true }); w.novelReader.miwayomiFetch = async () => [] }, 5) })
+  await page.goto('/')
+  const rows = page.locator('.repo-row')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0).locator('.repo-note')).toHaveText('About 250 sources, the most in French and Arabic. Its code is public and built automatically.')
+  await expect(rows.nth(1).locator('.repo-note')).toHaveText('Three sources in Hindi, rarely updated. Off unless you need them.')
+  await expect(rows.nth(2).locator('.repo-note')).toHaveText('About 100 sources, mostly in English. Its code is public, built automatically and signed.')
+  const msr = rows.nth(1).getByRole('checkbox')
+  await expect(msr).not.toBeChecked()
+  await expect(rows.nth(0).getByRole('checkbox')).toBeChecked()
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('animeRepos') || '[]'))).find((r: any) => /msrofficial/.test(r.url)).enabled).toBe(false)
+  // Turned back on by the person: it stays on.
+  await msr.check()
+  await page.reload()
+  await expect(page.locator('.repo-row').nth(1).getByRole('checkbox')).toBeChecked()
+})
