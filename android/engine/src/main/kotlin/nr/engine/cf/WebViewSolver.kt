@@ -87,6 +87,9 @@ class WebViewSolver(private val app: Application) {
         private set
 
     private class Page(val web: WebView, val box: ViewGroup?, val head: View?, val root: ViewGroup?)
+    // A check the person cancelled (or left unanswered on screen) is not shown again at once for
+    // that site: its requests fail straight away for a while instead.
+    private val restUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
     @Volatile private var page: Page? = null
     @Volatile private var cancelled = false
 
@@ -195,6 +198,7 @@ class WebViewSolver(private val app: Application) {
         // In the log: which site asked for the check, whether it had to be shown, how long it took.
         val t0 = System.currentTimeMillis()
         val site = runCatching { URI(url).host }.getOrNull() ?: url
+        restUntil[site]?.let { until -> if (System.currentTimeMillis() < until) throw IllegalStateException("Cloudflare check of $site cancelled a moment ago: try again in a few minutes") }
         println("[miwayomi] Cloudflare check: $site")
         busyHost = site
         try {
@@ -241,13 +245,16 @@ class WebViewSolver(private val app: Application) {
             }
             Thread.sleep(700)
         }
-        if (cancelled) throw IllegalStateException("Cloudflare check cancelled")
+        if (cancelled) { if (wasShown) restUntil[site] = System.currentTimeMillis() + 3 * 60_000L; throw IllegalStateException("Cloudflare check cancelled") }
         // JSON or text answers (APIs) are shown by the WebView as text: give the text back.
         val type = js("document.contentType||'text/html'")
         val html = if (type.contains("html", true)) js("(function(){return document.documentElement?document.documentElement.outerHTML:''})()")
             else js("(function(){return document.body?document.body.innerText:''})()")
         val finalUrl = js("location.href").ifBlank { url }
-        if (type.contains("html", true) && isChallenge("", html.take(6000))) throw IllegalStateException("Cloudflare check not passed in ${(System.currentTimeMillis() - start) / 1000} s (it may need a tap: open the app and try again)")
+        if (type.contains("html", true) && isChallenge("", html.take(6000))) {
+            if (wasShown) restUntil[site] = System.currentTimeMillis() + 10 * 60_000L
+            throw IllegalStateException("Cloudflare check not passed in ${(System.currentTimeMillis() - start) / 1000} s (it may need a tap: open the app and try again)")
+        }
         CookieManager.getInstance().flush()
         val host = runCatching { URI(url).host }.getOrNull() ?: ""
         val cookies = (CookieManager.getInstance().getCookie(url) ?: "").split(';').mapNotNull { kv ->

@@ -96,7 +96,10 @@ const STATUS='https://github.com/madaratn/NovelReader-Windows/releases/download/
 export function mergePhoneStatus(pc:any,phone:any){
  if(!pc||!Array.isArray(pc.results)||!phone||!Array.isArray(phone.results))return pc
  const by=new Map<string,any>(phone.results.map((x:any)=>[String(x.pkg),x]))
- return{...pc,phoneAt:phone.at,results:pc.results.map((r:any)=>{const a=by.get(String(r.pkg));return a&&a.state!=='ok'&&r.state!=='dead'&&!/timeout|timed out|no answer/i.test(String(a.detail||''))?{...r,state:'dead',detail:'On Android: '+String(a.detail||'not working')}:r})}}
+ // (A Cloudflare check on the phone is not a failure either: the person can pass it in the app,
+ // where it opens by itself. Shown as "blocked", never set aside.)
+ return{...pc,phoneAt:phone.at,results:pc.results.map((r:any)=>{const a=by.get(String(r.pkg));if(!a||a.state==='ok'||r.state==='dead'||/timeout|timed out|no answer/i.test(String(a.detail||'')))return r
+  const detail='On Android: '+String(a.detail||'not working');return/cloudflare|challenge|check not passed/i.test(String(a.detail||''))?{...r,state:'blocked',detail}:{...r,state:'dead',detail}})}}
 async function sourceStatus(){
  const get=async(f:string)=>{try{const r=await fetch(STATUS+f);return r.ok?await r.json():null}catch{return null}}
  const[pc,phone]=await Promise.all([get('source-status.json'),get('source-status-android.json')])
