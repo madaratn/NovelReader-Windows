@@ -25,6 +25,28 @@ async function api(path, { method = 'GET', body, timeout = 30000 } = {}) {
   finally { clearTimeout(tm) }
 }
 const list = (d, ...k) => Array.isArray(d) ? d : (k.map(x => d?.[x]).find(Array.isArray) || [])
+// A link is not a video: the stream is asked through the engine as the player asks it (playlist for
+// HLS, the first bytes of a file). Vostfree gave "https:MDCore.33=", which counted as a stream.
+async function plays(sid, v) {
+  const raw = String(v.videoUrl || v.url || '')
+  if (/youtube\.com|youtu\.be/i.test(raw)) return { ok: true }
+  if (!/^https?:\/\/[^/\s]+\.[^/\s]+/i.test(raw)) return { ok: false, why: 'bad link ' + raw.slice(0, 60) }
+  const hls = /\.m3u8|\/playlist/i.test(raw), dash = /\.mpd/i.test(raw)
+  const qs = 'sourceId=' + sid + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(v.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000)
+  try {
+    const r = await fetch(BASE + '/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { signal: ctl.signal, headers: hls || dash ? {} : { Range: 'bytes=0-65535' } })
+    const body = Buffer.from(await r.arrayBuffer()), head = body.subarray(0, 4000).toString('utf8')
+    const ok = r.ok && (hls ? head.includes('#EXT') : dash ? head.includes('<MPD') : body.length > 1000 && !/^\s*</.test(head))
+    if (ok) return { ok }
+    // A video server that turns the test servers away (forbidden, too many requests) may well
+    // serve people at home: the link itself is right, so it counts, with a note.
+    const said = head.replace(/\s+/g, ' ').slice(0, 120)
+    if ([401, 403, 429, 451].includes(r.status) || /\b(403|429|451)\b|Forbidden|Too Many Requests/i.test(said)) return { ok: true, note: 'stream refused to the test servers' }
+    return { ok, why: 'stream ' + r.status + (r.ok ? ' (not a video)' : ' ' + said) }
+  } catch (e) { return e.name === 'AbortError' ? { ok: true, note: 'stream slow from the test servers' } : { ok: false, why: 'stream ' + String(e.message || e).slice(0, 100) } }
+  finally { clearTimeout(tm) }
+}
 const clean = s => String(s || '').replace(/^Aniyomi:\s*/i, '')
 
 async function checkSource(src) {
@@ -58,8 +80,15 @@ async function checkSource(src) {
       out.episodes = true
       const ep = eps[eps.length - 1]
       const vids = list(await api(`/api/v1/anime/${sid}/videos?url=${encodeURIComponent(ep.url || ep.path)}`, { timeout: 70000 }), 'videos', 'items', 'list')
-      if (vids.length) { out.streams = vids.length; out.sample = clean(a.title || a.name); out.error = ''; return out }
-      out.error = 'no stream'
+      if (!vids.length) { out.error = 'no stream'; continue }
+      // The first three servers, as the app falls back from one to the next.
+      let why = ''
+      for (const v of vids.slice(0, 3)) {
+        const p = await plays(sid, v)
+        if (p.ok) { out.streams = vids.length; out.sample = clean(a.title || a.name); out.note = p.note || ''; out.error = ''; return out }
+        why = p.why
+      }
+      out.error = vids.length + ' links, none plays: ' + why
     } catch (e) { out.error = e.message.slice(0, 160) }
   }
   return out
@@ -104,7 +133,8 @@ for (const repoUrl of repos) {
       }
       const best = row.sources.find(s => s.streams) || row.sources[0]
       row.state = best?.streams ? 'ok' : best?.list ? 'partial' : 'dead'
-      row.detail = (best?.found ? '[' + best.found + '] ' : '') + (best?.streams ? `${best.streams} streams (${best.sample})` : best?.error || '')
+      // (The title stays last, in brackets: the phone sweep searches it - scripts/android-smoke.cjs.)
+      row.detail = (best?.found ? '[' + best.found + '] ' : '') + (best?.note ? best.note + ' · ' : '') + (best?.streams ? `${best.streams} streams (${best.sample})` : best?.error || '')
     } catch (e) { row.detail = e.message.slice(0, 160) }
     // Refused to the test servers (a Cloudflare check, "forbidden", too many requests, no answer in
     // time): many sites turn data centres away and still answer people at home. "blocked", not

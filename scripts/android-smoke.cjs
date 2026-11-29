@@ -202,9 +202,12 @@ async function connect() {
       await step('install', () => nr.miwayomiFetch('/api/v1/extensions/install', 'POST', { repoUrl: s.repo, apk: e.apk }))
       const src = (await nr.miwayomiFetch('/api/v1/sources')).anime.find(x => x.pkg === s.pkg)
       out.push('source: ' + JSON.stringify(src))
-      const res = await step('search', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/search?query=' + encodeURIComponent(query || 'naruto') + '&page=1'))
+      // The list straight from the engine, without the app's time limit (20 s for a search on a phone):
+      // how long it really takes, and what it finally says (a Cloudflare check can take up to 45 s).
+      const direct = async path => { const r = await fetch('http://127.0.0.1:4567' + path, { signal: AbortSignal.timeout(100000) }); const t = await r.text(); if (!r.ok) throw Error('HTTP ' + r.status + ' ' + t.slice(0, 400)); return JSON.parse(t) }
+      const res = await step('search', () => direct('/api/v1/anime/' + src.id + '/search?query=' + encodeURIComponent(query || 'naruto') + '&page=1'))
       let a = res && (res.animes || [])[0]
-      if (!a) { const pop = await step('popular', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/popular?page=1')); a = pop && (pop.animes || [])[0] }
+      if (!a) { const pop = await step('popular', () => direct('/api/v1/anime/' + src.id + '/popular?page=1')); a = pop && (pop.animes || [])[0] }
       if (!a) return out
       const at = x => '?url=' + encodeURIComponent(x.url || x.path) + '&title=' + encodeURIComponent(x.title || x.name || '')
       const er = await step('episodes', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes' + at(a)))

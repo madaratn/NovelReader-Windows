@@ -78,6 +78,20 @@ class WebViewSolver(private val app: Application) {
 
     @Synchronized
     fun solve(url: String, method: String, postData: String?, headers: Map<String, String>, maxMs: Long): Result {
+        // In the log: which site asked for the check and how long it took (the app gives a list
+        // 20 s on a phone; a check that takes longer looks like a source that does not answer).
+        val t0 = System.currentTimeMillis()
+        val site = runCatching { URI(url).host }.getOrNull() ?: url
+        println("[miwayomi] Cloudflare check: $site")
+        try {
+            return solveNow(url, method, postData, headers, maxMs).also { println("[miwayomi] Cloudflare check passed for $site in ${System.currentTimeMillis() - t0} ms") }
+        } catch (e: Exception) {
+            println("[miwayomi] Cloudflare check failed for $site after ${System.currentTimeMillis() - t0} ms: ${e.message}")
+            throw e
+        }
+    }
+
+    private fun solveNow(url: String, method: String, postData: String?, headers: Map<String, String>, maxMs: Long): Result {
         onMain {
             val wv = view()
             val extra = headers.filterKeys { !it.equals("User-Agent", true) && !it.equals("Cookie", true) }
