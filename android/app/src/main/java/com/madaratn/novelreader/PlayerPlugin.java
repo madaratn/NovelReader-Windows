@@ -62,6 +62,20 @@ public class PlayerPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** The reader turns its pages with the volume buttons while it asks for it (see MainActivity.dispatchKeyEvent). */
+    @PluginMethod
+    public void volumeKeys(PluginCall call) {
+        MainActivity.volumePaging = Boolean.TRUE.equals(call.getBoolean("on", false));
+        call.resolve();
+    }
+
+    /** A chapter scrolling by itself: the screen stays on meanwhile (nobody touches it). */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> { ((MainActivity) getActivity()).readerAwake(on); call.resolve(); });
+    }
+
     /** Back with nothing left to go back to: the app goes to the background (as the Home button does). */
     @PluginMethod
     public void leave(PluginCall call) {

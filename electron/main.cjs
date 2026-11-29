@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain,dialog,protocol,shell,screen,session,clipboard,Tray,Menu,Notification,nativeImage}=require('electron')
+const {app,BrowserWindow,ipcMain,dialog,protocol,shell,screen,session,clipboard,Tray,Menu,Notification,nativeImage,powerSaveBlocker}=require('electron')
 const diagnostics=require('./diagnostics.cjs')
 const profiles=require('./profiles.cjs').init(app)
 diagnostics.capture()
@@ -26,6 +26,7 @@ const bg=createBackground({app,Tray,Menu,Notification,nativeImage,iconPath:path.
 let revealMain=null
 const uiUpdate=createUiUpdate({app})
 const {createOfflineStore}=require('./offline.cjs')
+const {comicImage}=require('./comic-image.cjs')
 const {createLNReaderImporter}=require('./lnreader-import.cjs')
 const {createFolderSync}=require('./sync.cjs')
 const folderSync=createFolderSync({app,dialog})
@@ -251,6 +252,11 @@ ipcMain.handle('backup:readAuto',cleanErr((_e,name)=>backups.readAuto(String(nam
 ipcMain.handle('backup:openFolder',cleanErr(()=>backups.openFolder()))
 // ---- Offline chapters + LNReader import ------------------------------------------
 const plainErr=fn=>async(e,arg)=>{try{return await fn(e,arg||{})}catch(err){console.warn('[offline/import]',err);throw new Error(err&&err.message||String(err))}}
+// A picture of a manhwa or manga chapter that the site gives only to its own pages (electron/comic-image.cjs).
+ipcMain.handle('comic:image',plainErr((_e,url,referer)=>comicImage(bookWeb,url,referer)))
+// A chapter scrolling by itself: the screen stays on meanwhile.
+let awakeBlocker=null
+ipcMain.handle('power:awake',(_e,on)=>{try{if(on&&awakeBlocker==null)awakeBlocker=powerSaveBlocker.start('prevent-display-sleep');else if(!on&&awakeBlocker!=null){powerSaveBlocker.stop(awakeBlocker);awakeBlocker=null}}catch{}return awakeBlocker!=null})
 ipcMain.handle('offline:save',plainErr((_e,o)=>offline.save(String(o.novelId||''),String(o.path||''),String(o.html||''),o.name)))
 ipcMain.handle('offline:get',plainErr((_e,o)=>offline.get(String(o.novelId||''),String(o.path||''))))
 ipcMain.handle('offline:list',plainErr((_e,o)=>offline.list(String(o.novelId||''))))

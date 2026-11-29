@@ -1942,3 +1942,71 @@ html.android .rs-foot small{display:none}
 .trouble-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:10px 0;padding:10px 14px;border:1px solid var(--line-warn);border-radius:var(--radius-md);background:var(--bg-warn);color:var(--text-warn);font-size:var(--fs-sm)}
 .trouble-bar span{flex:1 1 240px}
 @media (max-width:640px){.move-detail{padding-left:12px}.move-row{grid-template-columns:40px 1fr auto}}
+/* The picture reader: manhwa, manga, webtoons (features/comic.tsx) */
+.readerpage.comic-mode{padding-left:0;padding-right:0}
+.readerpage.comic-mode .readerbar{padding-left:16px;padding-right:16px}
+.readerpage.comic-pages{padding-bottom:0}
+.comic.strip{max-width:min(var(--comic-w,100%),100%);margin:0 auto 24px;overflow-anchor:auto}
+.comic-pic{position:relative}
+.comic.strip .comic-pic img{display:block;width:100%;height:auto}
+.comic.strip .comic-pic.loading,.comic.strip .comic-pic.retrying{min-height:70vh;background:color-mix(in srgb,var(--r-fg) 5%,transparent)}
+.comic-pic .spinner{position:absolute;left:50%;top:38%;width:22px;height:22px;margin-left:-11px}
+.comic-pic-failed{display:grid;place-items:center;align-content:center;gap:10px;min-height:40vh;padding:24px;color:var(--r-muted);text-align:center;border:1px dashed var(--r-border)}
+.comic.pages{display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+.comic-stage{position:relative;flex:1;min-height:0;overflow:hidden;display:grid;place-items:center;touch-action:none}
+.comic.pages.zoomed .comic-stage{cursor:grab}
+.comic-zoom{width:100%;height:100%;display:grid;place-items:center;transform-origin:center;transition:transform .12s ease-out;will-change:transform}
+.comic.pages .comic-pic{width:100%;height:100%;display:grid;place-items:center}
+.comic.pages .comic-pic img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;-webkit-user-drag:none}
+.comic.pages .comic-pic-failed{min-height:0;width:min(420px,90%)}
+.comic-pagebar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--r-border);background:var(--r-bg)}
+.comic-pagebar input[type=range]{flex:1;accent-color:var(--r-accent)}
+.comic-pagebar .iconbtn{min-width:40px;min-height:40px;font-size:22px;color:var(--r-fg)}
+.comic-pageno{min-width:72px;text-align:center;color:var(--r-muted);font-variant-numeric:tabular-nums}
+.comic-end{display:grid;gap:14px;justify-items:center;text-align:center;padding:24px;color:var(--r-fg)}
+.comic-end b{font-size:1.25rem}
+.comic-end span{color:var(--r-muted)}
+.comic-settings .comic-width{min-width:84px;text-align:center}
+@media (prefers-reduced-motion:reduce){.comic-zoom{transition:none}}
+/* The picture reader: one tool or two in the bar (they stay on its first row), and on phones the
+   pictures from one edge of the screen to the other. */
+.readerpage.comic-mode .readerbar{grid-template-columns:auto minmax(0,1fr) auto!important}
+.readerpage.comic-mode .readertools{grid-column:auto!important;justify-content:flex-end}
+@media (max-width:600px){
+ .readerpage.comic-mode{padding-left:0!important;padding-right:0!important;margin-left:-14px;margin-right:-14px;width:calc(100% + 28px)}
+ .readerpage.comic-mode .readerbar{padding-left:14px;padding-right:14px}
+ .comic.strip{max-width:100%}
+}
+/* A novel page by page (features/paged.tsx) */
+.readerpage.flow-pages{padding-bottom:0}
+.readerpage.flow-pages .readercontent{overflow:hidden;margin:18px auto 0;column-fill:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.readerpage.flow-pages .readercontent h1{margin-top:0}
+.readerpage.flow-pages .readercontent img{max-width:100%;max-height:70vh;break-inside:avoid}
+.readerpage.flow-pages .readercontent p{orphans:2;widows:2}
+.pagedfoot{display:flex;align-items:center;gap:10px;height:46px;max-width:var(--r-width);margin:0 auto;color:var(--r-muted)}
+.pagedfoot input[type=range]{flex:1;min-width:60px;accent-color:var(--r-accent)}
+.pagedfoot-no{min-width:110px;text-align:center;font-variant-numeric:tabular-nums;font-size:var(--fs-sm)}
+.pagedfoot .iconbtn{min-width:40px;min-height:40px;font-size:22px;color:var(--r-fg)}
+/* Scrolling by itself */
+.autoscroll-bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:999px;background:var(--r-btn);border:1px solid var(--r-border);box-shadow:0 8px 28px rgba(0,0,0,.25);color:var(--r-fg)}
+.autoscroll-bar .iconbtn{min-width:38px;min-height:38px;color:var(--r-fg);font-size:18px}
+.autoscroll-speed{min-width:92px;text-align:center;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.readersettings .rs-check{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.readersettings .rs-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--r-accent,#8b7cff);cursor:pointer}
+.rs-auto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit;cursor:pointer}
+.rs-auto:hover{border-color:var(--r-accent,#8b7cff)}
+@media (max-width:600px){.readerpage .autoscroll-toggle{display:none}}
+/* Pages (a novel or pictures): the reader fills the window and nothing scrolls; the bars fade
+   rather than slide (the text keeps its pages), and leave room for the phone's gesture bar. */
+main#main:has(.readerpage.flow-pages),main#main:has(.readerpage.comic-pages){padding-top:12px!important;padding-bottom:0!important;min-height:0}
+.app:has(.readerpage.flow-pages),.app:has(.readerpage.comic-pages){min-height:0}
+.readerpage.comic-pages .readerbar{transition:opacity .2s ease}
+.readerpage.comic-pages .readerbar.hidden{transform:none;opacity:0;pointer-events:none}
+/* (A novel in pages gives the bar's room to the text, keeping the same first line.) */
+.readerpage.flow-pages .readerbar.hidden{display:none}
+.readerpage.flow-pages .readerbar.hidden~.pagedfoot :is(button,input){opacity:0;pointer-events:none}
+.pagedfoot{box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom)}
+.pagedfoot :is(button,input){transition:opacity .2s ease}
+.pagedfoot .iconbtn:disabled{opacity:.3;cursor:default}
+.pagedfoot-no.note{color:var(--r-fg);white-space:normal;line-height:1.25}
+.readerpage.flow-pages .readerbar.hidden~.pagedfoot .iconbtn:disabled{opacity:0}

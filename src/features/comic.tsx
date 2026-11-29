@@ -1,0 +1,177 @@
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState}from'react'
+import{t}from'../i18n'
+import{lsGet,lsSet}from'../lib/util'
+import{refererOf}from'../lib/comic'
+import{READER_THEMES,type ReaderTheme}from'./reader'
+
+// ---- Reading a chapter made of pictures (manhwa, manhua, manga, webtoons) ----------------
+// Two ways, kept per title: one long strip that scrolls (webtoons, manhwa), or one page at a
+// time (manga), left to right or right to left. A picture is first asked for without saying
+// where the reader comes from (most sites allow that); when the site refuses, the app asks it
+// as the site's own page would (main process on the PC, native requests on the phone).
+export type ComicPrefs={mode:'strip'|'pages',rtl:boolean,width:number}
+const WIDTHS=[480,600,720,820,960,1120,1280,0] // 0: the whole width
+const DEF:ComicPrefs={mode:'strip',rtl:false,width:820}
+export function loadComicPrefs(novelId:string):ComicPrefs{
+ let g:any={},own:any={}
+ try{g=JSON.parse(lsGet('comicPrefs')||'{}')||{}}catch{}
+ try{own=JSON.parse(lsGet('comicMode:'+novelId)||'{}')||{}}catch{}
+ const mode=own.mode==='pages'||own.mode==='strip'?own.mode:g.mode==='pages'?'pages':'strip'
+ const width=WIDTHS.includes(Number(g.width))?Number(g.width):DEF.width
+ return{mode,rtl:typeof own.rtl==='boolean'?own.rtl:!!g.rtl,width}}
+export function saveComicPrefs(novelId:string,p:ComicPrefs){
+ lsSet('comicPrefs',JSON.stringify(p))
+ lsSet('comicMode:'+novelId,JSON.stringify({mode:p.mode,rtl:p.rtl}))}
+
+// Pictures the site gave only to its own pages, kept for the session (at most 150).
+const fetched=new Map<string,Promise<string>>()
+function viaApp(url:string,referer:string):Promise<string>{
+ let p=fetched.get(url)
+ if(!p){
+  p=(async()=>{const api:any=(window as any).novelReader;if(!api?.comicImage)throw Error('unavailable')
+   const r=await api.comicImage(url,referer);return URL.createObjectURL(new Blob([r.data],{type:r.type||'image/jpeg'}))})()
+  fetched.set(url,p);p.catch(()=>{if(fetched.get(url)===p)fetched.delete(url)})
+  while(fetched.size>150){const k=fetched.keys().next().value as string;const old=fetched.get(k);fetched.delete(k);old?.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}}
+ return p}
+/** Warms the first pictures of the next chapter. */
+export function warmPictures(urls:string[]){for(const u of urls.slice(0,3)){if(u.startsWith('data:'))continue;const im=new Image();im.referrerPolicy='no-referrer';im.decoding='async';im.src=u}}
+
+type PicState='loading'|'ok'|'retrying'|'failed'
+function Pic({url,referer,eager,index,total,onLoad}:{url:string,referer:string,eager:boolean,index:number,total:number,onLoad?:()=>void}){
+ const[src,setSrc]=useState(url),[state,setState]=useState<PicState>('loading'),[tick,setTick]=useState(0)
+ useEffect(()=>{setSrc(url);setState('loading')},[url,tick])
+ const failed=()=>{
+  if(state==='retrying'||src!==url){setState('failed');return}
+  if(url.startsWith('data:')||url.startsWith('blob:')){setState('failed');return}
+  setState('retrying');viaApp(url,referer).then(u=>setSrc(u)).catch(()=>setState('failed'))}
+ return <div className={'comic-pic '+state} data-i={index}>
+  {state!=='failed'&&<img src={src} alt={t('Page {n} of {total}',{n:index+1,total})} referrerPolicy="no-referrer" decoding="async" loading={eager?'eager':'lazy'} draggable={false}
+   onLoad={()=>{setState('ok');onLoad?.()}} onError={failed}/>}
+  {state==='loading'&&<span className="spinner" aria-hidden="true"/>}
+  {state==='failed'&&<div className="comic-pic-failed" role="status"><span>{t('This picture did not load.')}</span><button onClick={()=>{fetched.delete(url);setTick(x=>x+1)}}>{t('Try again')}</button></div>}
+ </div>}
+
+export function ComicReader({pages,source,novelId,chapterKey,start,prefs,onPrefs,onProgress,hasNext,hasPrev,onNext,onPrev,nextPages,onToggleBars}:{
+ pages:string[],source:any,novelId:string,chapterKey:string,start:{img:number,y:number}|'end'|null,prefs:ComicPrefs,onPrefs:(p:ComicPrefs)=>void,
+ onProgress:(img:number,y:number,ratio:number)=>void,hasNext:boolean,hasPrev:boolean,onNext:()=>void,onPrev:()=>void,nextPages?:()=>Promise<string[]|null>,onToggleBars:(show?:boolean)=>void}){
+ const referer=useMemo(()=>refererOf(source),[source])
+ const n=pages.length
+ const first=start==='end'?n-1:Math.max(0,Math.min(n-1,start?.img||0))
+ const warmed=useRef('')
+ const warmNext=(ratio:number)=>{if(ratio<0.7||!nextPages||warmed.current===chapterKey)return;warmed.current=chapterKey;nextPages().then(p=>p&&warmPictures(p)).catch(()=>{})}
+ return prefs.mode==='pages'
+  ?<Pages key={chapterKey} {...{pages,referer,first,prefs,onPrefs,onProgress,hasNext,hasPrev,onNext,onPrev,onToggleBars,warmNext}}/>
+  :<Strip key={chapterKey} {...{pages,referer,first,firstY:start&&start!=='end'?start.y:start==='end'?1:0,prefs,onPrefs,onProgress,warmNext}}/>}
+
+// One long strip: the pictures one under the other, edge to edge, the page scrolls.
+function Strip({pages,referer,first,firstY,prefs,onPrefs,onProgress,warmNext}:{pages:string[],referer:string,first:number,firstY:number,prefs:ComicPrefs,onPrefs:(p:ComicPrefs)=>void,onProgress:(img:number,y:number,ratio:number)=>void,warmNext:(r:number)=>void}){
+ const box=useRef<HTMLDivElement>(null),restored=useRef(first===0&&!firstY)
+ const n=pages.length
+ // Back where the reader was: once that picture has its size (the ones before it keep the view still as they load).
+ const restore=()=>{if(restored.current)return;const el=box.current?.querySelector<HTMLElement>('[data-i="'+first+'"]');if(!el)return
+  restored.current=true;const r=el.getBoundingClientRect();window.scrollTo({top:Math.max(0,window.scrollY+r.top+r.height*Math.min(0.98,firstY)-70)})}
+ useLayoutEffect(()=>{if(!restored.current){const tm=setTimeout(restore,1500);return()=>clearTimeout(tm)}},[])
+ useEffect(()=>{
+  let raf=0,save:any=null
+  const measure=()=>{raf=0;const kids=box.current?.querySelectorAll<HTMLElement>('.comic-pic');if(!kids?.length)return
+   const top=70;let i=0;for(;i<kids.length-1;i++){if(kids[i].getBoundingClientRect().bottom>top)break}
+   const r=kids[i].getBoundingClientRect(),y=r.height>0?Math.max(0,Math.min(1,(top-r.top)/r.height)):0
+   const end=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4
+   const ratio=end?1:Math.max(0,Math.min(1,(i+y)/n))
+   warmNext(ratio)
+   clearTimeout(save);save=setTimeout(()=>{if(restored.current)onProgress(i,Math.round(y*1000)/1000,ratio)},300)}
+  const onScroll=()=>{if(!raf)raf=requestAnimationFrame(measure)}
+  window.addEventListener('scroll',onScroll,{passive:true})
+  return()=>{window.removeEventListener('scroll',onScroll);cancelAnimationFrame(raf);clearTimeout(save)}},[n])
+ // + and − (or Ctrl + wheel) make the strip wider or narrower.
+ const zoom=(d:number)=>{const i=Math.max(0,WIDTHS.indexOf(prefs.width));const next=WIDTHS[Math.max(0,Math.min(WIDTHS.length-1,i+d))];if(next!==prefs.width)onPrefs({...prefs,width:next})}
+ useEffect(()=>{
+  const onKey=(e:KeyboardEvent)=>{if(e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.closest?.('input,textarea,select'))return
+   if(e.key==='+'||e.key==='='){e.preventDefault();e.stopImmediatePropagation();zoom(1)}else if(e.key==='-'||e.key==='_'){e.preventDefault();e.stopImmediatePropagation();zoom(-1)}}
+  const onWheel=(e:WheelEvent)=>{if(!e.ctrlKey)return;e.preventDefault();zoom(e.deltaY<0?1:-1)}
+  window.addEventListener('keydown',onKey,true);window.addEventListener('wheel',onWheel,{passive:false})
+  return()=>{window.removeEventListener('keydown',onKey,true);window.removeEventListener('wheel',onWheel)}},[prefs])
+ return <div className="comic strip" ref={box} style={{'--comic-w':prefs.width?prefs.width+'px':'100%'} as React.CSSProperties}>
+  {pages.map((u,i)=><Pic key={i+':'+u} url={u} referer={referer} index={i} total={n} eager={Math.abs(i-first)<=2} onLoad={i===first?()=>requestAnimationFrame(restore):undefined}/>)}
+ </div>}
+
+// One page at a time. A tap on the left or right edge (or a swipe) turns the page, a tap in the
+// middle shows or hides the bars; a double tap zooms where it was made, then the page can be
+// moved; two fingers zoom too. After the last page: the end of the chapter.
+function Pages({pages,referer,first,prefs,onPrefs,onProgress,hasNext,hasPrev,onNext,onPrev,onToggleBars,warmNext}:{pages:string[],referer:string,first:number,prefs:ComicPrefs,onPrefs:(p:ComicPrefs)=>void,onProgress:(img:number,y:number,ratio:number)=>void,hasNext:boolean,hasPrev:boolean,onNext:()=>void,onPrev:()=>void,onToggleBars:(show?:boolean)=>void,warmNext:(r:number)=>void}){
+ const n=pages.length
+ const[p,setP]=useState(first),[zoom,setZoom]=useState({s:1,x:0,y:0})
+ const stage=useRef<HTMLDivElement>(null),box=useRef<HTMLDivElement>(null),[height,setHeight]=useState(0)
+ const atEnd=p>=n
+ // The page fills what is left of the window under the bar.
+ useLayoutEffect(()=>{const fit=()=>{const el=box.current;if(!el)return;setHeight(Math.max(240,window.innerHeight-Math.max(0,el.getBoundingClientRect().top)))};fit();window.addEventListener('resize',fit);return()=>window.removeEventListener('resize',fit)},[])
+ useEffect(()=>{setZoom({s:1,x:0,y:0});const ratio=Math.min(1,(Math.min(p,n-1)+1)/n);warmNext(ratio);if(p<n)onProgress(p,0,ratio);else onProgress(n-1,1,1)
+  // The two next pages are on their way.
+  for(const u of pages.slice(p+1,p+3)){if(u.startsWith('data:'))continue;const im=new Image();im.referrerPolicy='no-referrer';im.src=u}},[p])
+ const go=(d:number)=>{
+  if(d>0){if(p<n)setP(p+1);else if(hasNext)onNext()}
+  else{if(p>0)setP(p-1);else if(hasPrev)onPrev()}}
+ // Left and right follow the reading direction.
+ const side=(where:'left'|'right')=>go((where==='right')!==prefs.rtl?1:-1)
+ useEffect(()=>{
+  const onKey=(e:KeyboardEvent)=>{if(e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.closest?.('input,textarea,select,[role="dialog"]'))return
+   const k=e.key;let d=0
+   if(k==='ArrowRight')d=prefs.rtl?-1:1;else if(k==='ArrowLeft')d=prefs.rtl?1:-1
+   else if(k===' '||k==='PageDown'||k==='ArrowDown')d=e.shiftKey&&k===' '?-1:1;else if(k==='PageUp'||k==='ArrowUp')d=-1
+   else if(k==='Home'){e.preventDefault();e.stopImmediatePropagation();setP(0);return}else if(k==='End'){e.preventDefault();e.stopImmediatePropagation();setP(n-1);return}
+   if(!d)return
+   e.preventDefault();e.stopImmediatePropagation();go(d)}
+  window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[p,prefs.rtl,hasNext,hasPrev])
+ // Pointers: taps, swipes, double taps, two-finger zoom, moving a zoomed page.
+ const ptr=useRef<{down:Map<number,{x:number,y:number}>,start:{x:number,y:number,t:number}|null,pinch:{d:number,s:number}|null,pan:{x:number,y:number,zx:number,zy:number}|null,lastTap:number,tapTimer:any,moved:boolean}>({down:new Map(),start:null,pinch:null,pan:null,lastTap:0,tapTimer:null,moved:false})
+ const dist=()=>{const v=[...ptr.current.down.values()];return v.length<2?0:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)}
+ const zoomAt=(cx:number,cy:number,s:number)=>{const r=stage.current!.getBoundingClientRect(),ox=cx-r.left-r.width/2,oy=cy-r.top-r.height/2;setZoom(z=>{const k=s/z.s;return s<=1?{s:1,x:0,y:0}:{s,x:ox-(ox-z.x)*k,y:oy-(oy-z.y)*k}})}
+ const onDown=(e:React.PointerEvent)=>{const P=ptr.current;(e.target as HTMLElement).setPointerCapture?.(e.pointerId);P.down.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(P.down.size===2){P.pinch={d:dist(),s:zoom.s};P.start=null;return}
+  P.start={x:e.clientX,y:e.clientY,t:Date.now()};P.moved=false
+  if(zoom.s>1)P.pan={x:e.clientX,y:e.clientY,zx:zoom.x,zy:zoom.y}}
+ const onMove=(e:React.PointerEvent)=>{const P=ptr.current;if(!P.down.has(e.pointerId))return;P.down.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(P.pinch&&P.down.size>=2){const d=dist();if(P.pinch.d>0){const v=[...P.down.values()];zoomAt((v[0].x+v[1].x)/2,(v[0].y+v[1].y)/2,Math.max(1,Math.min(4,P.pinch.s*d/P.pinch.d)))}return}
+  if(P.start&&Math.hypot(e.clientX-P.start.x,e.clientY-P.start.y)>10)P.moved=true
+  if(P.pan&&zoom.s>1)setZoom(z=>({...z,x:P.pan!.zx+e.clientX-P.pan!.x,y:P.pan!.zy+e.clientY-P.pan!.y}))}
+ const onUp=(e:React.PointerEvent)=>{const P=ptr.current;P.down.delete(e.pointerId);if(P.down.size<2)P.pinch=null
+  const st=P.start;P.start=null;P.pan=null;if(!st||P.down.size)return
+  const dx=e.clientX-st.x,dy=e.clientY-st.y,quick=Date.now()-st.t<600
+  // A swipe (not zoomed): the page that way.
+  if(zoom.s<=1&&quick&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){side(dx<0?'right':'left');return}
+  if(P.moved)return
+  const r=stage.current!.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,now=Date.now()
+  // A double tap: zoom there (or back).
+  if(now-P.lastTap<300){clearTimeout(P.tapTimer);P.lastTap=0;zoomAt(e.clientX,e.clientY,zoom.s>1?1:2.5);return}
+  P.lastTap=now
+  if(zoom.s>1)return
+  if(fx<0.3){side('left');return}
+  if(fx>0.7){side('right');return}
+  clearTimeout(P.tapTimer);P.tapTimer=setTimeout(()=>onToggleBars(),260)}
+ const onWheel=(e:React.WheelEvent)=>{if(e.ctrlKey){zoomAt(e.clientX,e.clientY,Math.max(1,Math.min(4,zoom.s*(e.deltaY<0?1.2:1/1.2))));return}if(zoom.s>1)return;if(Math.abs(e.deltaY)>40)go(e.deltaY>0?1:-1)}
+ return <div className={'comic pages'+(prefs.rtl?' rtl':'')+(zoom.s>1?' zoomed':'')} ref={box} style={height?{height}:undefined}>
+  <div className="comic-stage" ref={stage} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
+   {!atEnd&&<div className="comic-zoom" style={{transform:`translate(${zoom.x}px,${zoom.y}px) scale(${zoom.s})`}}><Pic key={p} url={pages[p]} referer={referer} index={p} total={n} eager/></div>}
+   {atEnd&&<div className="comic-end"><b>{t('End of the chapter')}</b>{hasNext?<button className="primary" onClick={onNext}>{t('Next chapter')} →</button>:<span>{t('This is the last chapter for now.')}</span>}<button className="ghostbtn" onClick={()=>setP(n-1)}>{t('Back to the last page')}</button></div>}
+  </div>
+  <div className="comic-pagebar">
+   <button className="iconbtn" onClick={()=>side('left')} aria-label={prefs.rtl?t('Next page'):t('Previous page')}>‹</button>
+   <input type="range" min={1} max={n} value={Math.min(p+1,n)} dir={prefs.rtl?'rtl':'ltr'} onChange={e=>setP(Number(e.target.value)-1)} aria-label={t('Page')}/>
+   <span className="comic-pageno">{Math.min(p+1,n)} / {n}</span>
+   <button className="iconbtn" onClick={()=>side('right')} aria-label={prefs.rtl?t('Previous page'):t('Next page')}>›</button>
+  </div>
+ </div>}
+
+// The settings of the picture reader (in place of the text ones): the same panel, the same theme.
+export function ComicSettings({prefs,onChange,theme,onTheme,onClose}:{prefs:ComicPrefs,onChange:(p:ComicPrefs)=>void,theme:ReaderTheme,onTheme:(t:ReaderTheme)=>void,onClose:()=>void}){
+ const ref=useRef<HTMLDivElement>(null)
+ useEffect(()=>{ref.current?.querySelector<HTMLElement>('button')?.focus();const away=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node)&&!(e.target as HTMLElement).closest?.('.readersettings-btn'))onClose()};document.addEventListener('mousedown',away);return()=>document.removeEventListener('mousedown',away)},[])
+ const wi=Math.max(0,WIDTHS.indexOf(prefs.width))
+ const radio=(on:boolean,label:string,set:()=>void)=><button role="radio" aria-checked={on} className={on?'on':''} onClick={set}>{label}</button>
+ return <div className="readersettings comic-settings" ref={ref} role="dialog" aria-label={t('Reading settings')}>
+  <div className="rs-row"><span>{t('Theme')}</span><div className="rs-themes">{READER_THEMES.map(th=><button key={th.id} className={'rs-swatch sw-'+th.id+(theme===th.id?' on':'')} aria-pressed={theme===th.id} onClick={()=>onTheme(th.id)}>{t(th.label)}</button>)}</div></div>
+  <div className="rs-row"><span>{t('Reading mode')}</span><div className="rs-seg" role="radiogroup" aria-label={t('Reading mode')}>{radio(prefs.mode==='strip',t('Long strip'),()=>onChange({...prefs,mode:'strip'}))}{radio(prefs.mode==='pages',t('Page by page'),()=>onChange({...prefs,mode:'pages'}))}</div></div>
+  {prefs.mode==='pages'&&<div className="rs-row"><span>{t('Direction')}</span><div className="rs-seg" role="radiogroup" aria-label={t('Direction')}>{radio(!prefs.rtl,t('Left to right'),()=>onChange({...prefs,rtl:false}))}{radio(prefs.rtl,t('Right to left (manga)'),()=>onChange({...prefs,rtl:true}))}</div></div>}
+  {prefs.mode==='strip'&&<div className="rs-row"><span>{t('Width')}</span><div className="rs-step"><button aria-label={t('Narrower')} disabled={wi<=0} onClick={()=>onChange({...prefs,width:WIDTHS[wi-1]})}>−</button><output className="comic-width">{prefs.width?prefs.width+' px':t('Whole width')}</output><button aria-label={t('Wider')} disabled={wi>=WIDTHS.length-1} onClick={()=>onChange({...prefs,width:WIDTHS[wi+1]})}>+</button></div></div>}
+  <div className="rs-foot"><small>{prefs.mode==='pages'?t('Tap the edges or swipe to turn the page, the middle for the bars. Double tap to zoom.'):t('+ − (or Ctrl and the wheel): width · ← → chapters')}</small></div>
+ </div>}
