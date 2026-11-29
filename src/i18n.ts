@@ -1528,6 +1528,7 @@ const FR: Record<string, string> = {
   'Into': 'Vers',
   'In the dictionary': 'Dans le dictionnaire',
   'Search “{q}” in the text of the chapters': 'Chercher « {q} » dans le texte des chapitres',
+  'blocks the test servers, may work on your connection': 'bloque les serveurs de test, peut marcher chez toi',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

@@ -143,19 +143,36 @@ async function connect() {
             const list = (page && page.animes && page.animes.length ? page : await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/popular?page=1')).animes || []
             if (!list.length) { steps.push('no titles'); return end(false) }
             steps.push(list.length + ' titles')
-            const er = await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes?url=' + encodeURIComponent(list[0].url)), eps = er.episodes || er
-            if (!eps.length) { steps.push('no episode'); return end(false) }
-            const ep = eps[eps.length - 1]
-            const vr = await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/videos?url=' + encodeURIComponent(ep.url)), vids = (vr.videos || vr).filter(x => /^https?:/.test(x.videoUrl || ''))
-            if (!vids.length) { steps.push('no stream'); return end(false) }
-            steps.push(vids.length + ' streams')
-            const v = vids[0], raw = v.videoUrl, hls = /\.m3u8|\/playlist/i.test(raw)
-            const qs = 'sourceId=' + src.id + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(v.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
-            const res = await fetch('http://127.0.0.1:4567/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { headers: hls ? {} : { Range: 'bytes=0-65535' } })
-            const body = hls ? await res.text() : await res.arrayBuffer(), size = hls ? body.length : body.byteLength
-            const good = res.ok && (hls ? body.includes('#EXT') : size > 1000)
-            steps.push('stream ' + res.status + (good ? ' ✓' : ' ✗'))
-            return end(good, hls ? 'hls' : /\.mpd/i.test(raw) ? 'dash' : 'file')
+            // As the app asks (src/lib/media.ts): the title goes with the address, a title listed by
+            // seasons is asked for its first season, and the next titles and servers are tried in turn.
+            const pick = (r, ...keys) => Array.isArray(r) ? r : (keys.map(k => r && r[k]).find(Array.isArray) || [])
+            const at = x => '?url=' + encodeURIComponent(x.url || x.path) + '&title=' + encodeURIComponent(x.title || x.name || '')
+            let why = 'no episode'
+            for (const a of list.slice(0, 3)) {
+              let eps = pick(await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes' + at(a)), 'episodes', 'items')
+              if (!eps.length) {
+                const seasons = pick(await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/seasons' + at(a)).catch(() => []), 'seasons', 'animes', 'items')
+                if (seasons.length) { steps.push(seasons.length + ' seasons'); eps = pick(await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes' + at(seasons[0])), 'episodes', 'items') }
+              }
+              if (!eps.length) { why = 'no episode'; continue }
+              const ep = eps[eps.length - 1]
+              const vids = pick(await nr.miwayomiFetch('/api/v1/anime/' + src.id + '/videos?url=' + encodeURIComponent(ep.url)), 'videos', 'items').filter(x => /^https?:/.test(x.videoUrl || ''))
+              if (!vids.length) { why = 'no stream'; continue }
+              steps.push(vids.length + ' streams')
+              for (const v of vids.slice(0, 3)) {
+                const raw = v.videoUrl, hls = /\.m3u8|\/playlist/i.test(raw)
+                const qs = 'sourceId=' + src.id + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(v.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
+                const res = await fetch('http://127.0.0.1:4567/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { headers: hls ? {} : { Range: 'bytes=0-65535' } })
+                const body = hls ? await res.text() : await res.arrayBuffer(), size = hls ? body.length : body.byteLength
+                const good = res.ok && (hls ? body.includes('#EXT') : size > 1000)
+                if (good) { steps.push('stream ' + res.status + ' ✓'); return end(true, hls ? 'hls' : /\.mpd/i.test(raw) ? 'dash' : 'file') }
+                // Why the stream failed (the engine's error text), to fix it rather than guess.
+                const said = (hls ? body : new TextDecoder().decode(body)).replace(/\s+/g, ' ').slice(0, 160)
+                why = 'stream ' + res.status + ' ✗' + (said && !res.ok ? ' (' + said + ')' : '')
+              }
+            }
+            steps.push(why)
+            return end(false)
           } finally { await nr.miwayomiFetch('/api/v1/extensions/uninstall', 'POST', { pkg: s.pkg }).catch(() => {}) }
         } catch (e) { steps.push('error: ' + String(e && e.message || e).slice(0, 220)); return end(false) }
       }, s)])
@@ -186,9 +203,17 @@ async function connect() {
       const src = (await nr.miwayomiFetch('/api/v1/sources')).anime.find(x => x.pkg === s.pkg)
       out.push('source: ' + JSON.stringify(src))
       const res = await step('search', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/search?query=' + encodeURIComponent(query || 'naruto') + '&page=1'))
-      const a = res && (res.animes || [])[0]; if (!a) return out
-      const er = await step('episodes', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes?url=' + encodeURIComponent(a.url)))
-      const eps = er && (er.episodes || er) || []
+      let a = res && (res.animes || [])[0]
+      if (!a) { const pop = await step('popular', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/popular?page=1')); a = pop && (pop.animes || [])[0] }
+      if (!a) return out
+      const at = x => '?url=' + encodeURIComponent(x.url || x.path) + '&title=' + encodeURIComponent(x.title || x.name || '')
+      const er = await step('episodes', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes' + at(a)))
+      let eps = er && (er.episodes || er) || []
+      if (!eps.length) {
+        const ss = await step('seasons', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/seasons' + at(a)))
+        const s1 = ss && (ss.seasons || ss.animes || ss)[0]
+        if (s1) { const e2 = await step('episodes of season 1', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/episodes' + at(s1))); eps = e2 && (e2.episodes || e2) || [] }
+      }
       const ep = eps[eps.length - 1] || eps[0]; if (!ep) return out
       out.push('episode: ' + JSON.stringify(ep).slice(0, 300))
       const vr = await step('videos', () => nr.miwayomiFetch('/api/v1/anime/' + src.id + '/videos?url=' + encodeURIComponent(ep.url)))

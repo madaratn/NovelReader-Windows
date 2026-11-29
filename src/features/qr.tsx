@@ -2,15 +2,21 @@
 import{Help}from'../ui/common'
 // with its camera inside the app (QrScanner) — no link to type.
 import React,{useEffect,useRef,useState}from'react'
-import qrcode from'qrcode-generator'
 import{t}from'../i18n'
 
+// (The QR code maker is loaded the first time a code is shown: it is not needed to start the app.)
+type QrMaker=typeof import('qrcode-generator')
+let maker:QrMaker|null=null
+export const loadQrMaker=async()=>maker||(maker=(await import('qrcode-generator')).default)
 /** The QR code of [text] as black / white cells (true = black). */
-export function qrCells(text:string):boolean[][]{
- const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount()
+export function qrCells(text:string,make:QrMaker=maker!):boolean[][]{
+ const q=make(0,'M');q.addData(text);q.make();const n=q.getModuleCount()
  return Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>q.isDark(r,c)))}
 export function QrCode({text,size=180,label}:{text:string,size?:number,label:string}){
- const cells=qrCells(text),n=cells.length,quiet=4,total=n+quiet*2
+ const[make,setMake]=useState<QrMaker|null>(maker)
+ useEffect(()=>{if(!make)loadQrMaker().then(m=>setMake(()=>m))},[])
+ if(!make)return <span className="qr qr-loading" style={{display:'inline-block',width:size,height:size}} aria-busy="true"/>
+ const cells=qrCells(text,make),n=cells.length,quiet=4,total=n+quiet*2
  let d='';cells.forEach((row,r)=>row.forEach((on,c)=>{if(on)d+='M'+(c+quiet)+' '+(r+quiet)+'h1v1h-1z'}))
  // Always black on white: cameras read it whatever the theme.
  return <svg className="qr" role="img" aria-label={label} width={size} height={size} viewBox={'0 0 '+total+' '+total} shapeRendering="crispEdges"><rect width={total} height={total} fill="#fff"/><path d={d} fill="#000"/></svg>}

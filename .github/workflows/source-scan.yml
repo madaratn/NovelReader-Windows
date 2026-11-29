@@ -11,7 +11,7 @@ on:
         default: https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json
       langs:
         description: Languages to test
-        default: all,en,fr
+        default: all,en,fr,es,ar,tr
       only:
         description: Only these sources (comma separated, empty = all)
         default: ''
@@ -93,7 +93,7 @@ jobs:
       - name: Scan
         if: ${{ !inputs.names }}
         env:
-          LANGS: ${{ inputs.langs || 'all,en,fr,es' }}
+          LANGS: ${{ inputs.langs || 'all,en,fr,es,ar,tr' }}
           ONLY: ${{ inputs.only || '' }}
           QUERY: ${{ inputs.query || '' }}
           ENGINE_LOG: engine.log
