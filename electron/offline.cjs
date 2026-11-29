@@ -61,11 +61,16 @@ function createOfflineStore({ app }) {
     return true
   }
 
+  // Books opened from the person's own files ("local:" ids) live here too, but they are not
+  // downloads: "clear the downloads" keeps them, and they are not counted with them.
+  const isLocalDir = d => { try { return String(JSON.parse(fs.readFileSync(path.join(root(), d, 'index.json'), 'utf8')).novelId || '').startsWith('local:') } catch { return false } }
+
   async function usage() {
     let bytes = 0, chapters = 0, novels = 0
     let dirs = []
     try { dirs = await fs.promises.readdir(root()) } catch { return { bytes, chapters, novels } }
     for (const d of dirs) {
+      if (isLocalDir(d)) continue
       let files = []
       try { files = await fs.promises.readdir(path.join(root(), d)) } catch { continue }
       let n = 0
@@ -79,7 +84,12 @@ function createOfflineStore({ app }) {
     return { bytes, chapters, novels }
   }
 
-  async function clearAll() { await fs.promises.rm(root(), { recursive: true, force: true }); return true }
+  async function clearAll() {
+    let dirs = []
+    try { dirs = await fs.promises.readdir(root()) } catch { return true }
+    for (const d of dirs) if (!isLocalDir(d)) await fs.promises.rm(path.join(root(), d), { recursive: true, force: true })
+    return true
+  }
 
   return { save, get, list, remove, usage, clearAll }
 }

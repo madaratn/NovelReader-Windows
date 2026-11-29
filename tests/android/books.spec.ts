@@ -982,3 +982,35 @@ test('Android: a long novel opens around the chapter being read; "Show current c
   expect(Math.abs((await page.locator('.chapterrow', { hasText: /^✓?Chapter 760/ }).first().boundingBox())!.y - y)).toBeLessThanOrEqual(2)
   await expect(page.locator('.chapterrow').first()).toContainText('Chapter 520')
 })
+
+test('Android: a book opened with the app from another one (a file manager, downloads), read, then exported as EPUB', async ({ page }) => {
+  const txt = Buffer.from('Chapter 1\nOn the phone.\n\nChapter 2\nStill on the phone.\n')
+  await page.route('**/__opened/book.txt', r => r.fulfill({ body: txt, contentType: 'text/plain' }))
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const w = window as any
+    w.__files = { saved: null }
+    w.Capacitor.convertFileSrc = (p: string) => '/__opened/' + p.split('/').pop()
+    w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}),
+      Files: { save: async (o: any) => { const b = atob(o.data || ''); w.__files.saved = { name: o.name, type: o.type, size: b.length, head: b.slice(30, 58) }; return { ok: true, path: o.name } } },
+      Link: { take: async () => ({ url: '' }), takeFile: async () => { if (sessionStorage.getItem('__took')) return {}; sessionStorage.setItem('__took', '1'); return { path: '/data/user/0/com.madaratn.novelreader/cache/opened/book.txt', name: 'book.txt' } }, addListener: async () => ({ remove() {} }) } }
+  })
+  await page.goto('/')
+  // Opened with the app: in the library, its page shown, read from the phone's own storage.
+  await expect(page.locator('.novelhead h1')).toHaveText('book')
+  await expect(page.locator('.local-origin')).toContainText('book.txt')
+  await expect(page.locator('.chapterrow .chaptername')).toHaveText(['Chapter 1', 'Chapter 2'])
+  await page.locator('.chapterrow', { hasText: 'Chapter 2' }).click()
+  await expect(page.locator('.readercontent')).toContainText('Still on the phone.')
+  // Every file can be picked on the phone (books are not always labelled as such): the wrong ones are refused.
+  expect(await page.locator('input.book-file-input').getAttribute('accept')).toBeNull()
+  // Exported: the system asks where, the EPUB is written (binary, through the Files plugin).
+  await page.locator('.backbtn').first().click()
+  await page.locator('.novelhead').waitFor()
+  await page.getByRole('button', { name: 'Export as EPUB' }).click()
+  await expect(page.locator('.epub-export')).toContainText('Saved: book.epub')
+  await expect(page.locator('.epub-export').getByRole('button', { name: 'Show in the folder' })).toHaveCount(0)
+  const saved = await page.evaluate(() => (window as any).__files.saved)
+  expect([saved.name, saved.type, saved.head]).toEqual(['book.epub', 'application/epub+zip', 'mimetypeapplication/epub+zip'])
+  expect(saved.size).toBeGreaterThan(1000)
+})
