@@ -385,7 +385,7 @@ test('Android: share a novel with a friend: the phone\'s share sheet gets the te
   await page.locator('main').getByText('Shadow Slave').first().click()
   await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
   await page.locator('.novel-more').getByRole('button', { name: 'Share' }).click()
-  await expect.poll(() => page.evaluate(() => (window as any).__shared?.text)).toBe('Read “Shadow Slave” with me on NovelReader: https://madaratn.github.io/NovelReader-Windows/novel/#s=testsrc&p=%2Fnovel%2Fshadow&n=Shadow+Slave&a=Auth')
+  await expect.poll(() => page.evaluate(() => (window as any).__shared?.text)).toBe('Read “Shadow Slave” with me on NovelReader: https://madaratn.github.io/NovelReader-Windows/novel/#s=testsrc&sn=Test+Source&p=%2Fnovel%2Fshadow&n=Shadow+Slave&a=Auth')
   expect(await page.evaluate(() => (window as any).__shared.chooserTitle)).toBe('Share')
 })
 

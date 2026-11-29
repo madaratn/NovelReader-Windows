@@ -29,10 +29,13 @@ export function onAppLink(handler: AppLinkHandler): () => void {
 // The web page (docs/novel/index.html) opens the app with novelreader://novel?…; without the app,
 // it says what the novel is and where to get NovelReader.
 export const NOVEL_PAGE = 'https://madaratn.github.io/NovelReader-Windows/novel/#'
-export type SharedNovel = { source: string, path: string, name: string, author?: string, cover?: string }
+// (sourceName is only shown on the web page; the app goes by the source's id.)
+export type SharedNovel = { source: string, sourceName?: string, path: string, name: string, author?: string, cover?: string }
 const clip = (s: any, n: number) => String(s ?? '').slice(0, n)
 export function novelShareLink(n: SharedNovel): string {
-  const q = new URLSearchParams({ s: clip(n.source, 80), p: clip(n.path, 600), n: clip(n.name, 200) })
+  const q = new URLSearchParams({ s: clip(n.source, 80) })
+  if (n.sourceName) q.set('sn', clip(n.sourceName, 80))
+  q.set('p', clip(n.path, 600)); q.set('n', clip(n.name, 200))
   if (n.author) q.set('a', clip(n.author, 120))
   if (n.cover && /^https:\/\//i.test(n.cover)) q.set('c', clip(n.cover, 600))
   return NOVEL_PAGE + q.toString()
@@ -45,5 +48,5 @@ export function parseNovelLink(url: string): SharedNovel | null {
   const source = clip(q.get('s'), 80), path = clip(q.get('p'), 600), name = clip(q.get('n'), 200)
   if (!/^[\w.-]{1,80}$/.test(source) || !path || !name) return null
   const cover = clip(q.get('c'), 600)
-  return { source, path, name, author: clip(q.get('a'), 120) || undefined, cover: /^https:\/\//i.test(cover) ? cover : undefined }
+  return { source, sourceName: clip(q.get('sn'), 80) || undefined, path, name, author: clip(q.get('a'), 120) || undefined, cover: /^https:\/\//i.test(cover) ? cover : undefined }
 }

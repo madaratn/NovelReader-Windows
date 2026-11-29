@@ -118,7 +118,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  // The phone's share sheet when there is one; otherwise the text is copied.
  const canShare=!local&&!!novel.source?.id&&!!novel.path,[shared,setShared]=useState(false)
  useEffect(()=>{setShared(false)},[novel.id])
- const share=async()=>{const link=novelShareLink({source:String(novel.source.id),path:String(novel.path),name:String(novel.name||''),author:novel.author||'',cover:novel.cover||''}),text=t('Read “{name}” with me on NovelReader: {link}',{name:String(novel.name||''),link})
+ const share=async()=>{const link=novelShareLink({source:String(novel.source.id),sourceName:String(novel.source.name||''),path:String(novel.path),name:String(novel.name||''),author:novel.author||'',cover:novel.cover||''}),text=t('Read “{name}” with me on NovelReader: {link}',{name:String(novel.name||''),link})
   const nr:any=window.novelReader;(window as any).__lastShare=text
   if(typeof nr?.shareText==='function'){try{await nr.shareText({text,title:String(novel.name||''),chooserTitle:t('Share')});return}catch{}}
   try{await navigator.clipboard.writeText(text)}catch{}

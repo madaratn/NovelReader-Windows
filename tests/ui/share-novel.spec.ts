@@ -11,7 +11,7 @@ test('share a novel: the text with its link is copied', async ({ page }) => {
   await page.locator('.novelhead').getByRole('button', { name: 'Share' }).click()
   await expect(page.locator('.share-btn')).toHaveText('Link copied')
   const text = await page.evaluate(() => (window as any).__copied)
-  expect(text).toBe('Read “The Lantern Road” with me on NovelReader: https://madaratn.github.io/NovelReader-Windows/novel/#s=src1&p=%2Ffiction%2F42%2Fthe-lantern-road&n=The+Lantern+Road&a=Test+Author')
+  expect(text).toBe('Read “The Lantern Road” with me on NovelReader: https://madaratn.github.io/NovelReader-Windows/novel/#s=src1&sn=Royal+Road&p=%2Ffiction%2F42%2Fthe-lantern-road&n=The+Lantern+Road&a=Test+Author')
 })
 
 test('a shared link opens the novel, ready to read or to add; one from an unknown source says so', async ({ page }) => {

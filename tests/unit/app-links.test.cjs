@@ -9,7 +9,7 @@ const { novelShareLink, parseNovelLink, NOVEL_PAGE } = m.exports
 const app = link => 'novelreader://novel?' + link.slice(NOVEL_PAGE.length)
 
 test('a shared novel: the web page link carries it, the app link gives it back', () => {
-  const n = { source: 'royalroad', path: '/fiction/21220/mother-of-learning', name: 'Mother of Learning & co', author: 'nobody103', cover: 'https://img.test/c.jpg?x=1&y=2' }
+  const n = { source: 'royalroad', sourceName: 'Royal Road', path: '/fiction/21220/mother-of-learning', name: 'Mother of Learning & co', author: 'nobody103', cover: 'https://img.test/c.jpg?x=1&y=2' }
   const link = novelShareLink(n)
   assert.ok(link.startsWith('https://madaratn.github.io/NovelReader-Windows/novel/#s=royalroad&'))
   assert.deepEqual(parseNovelLink(app(link)), n)
