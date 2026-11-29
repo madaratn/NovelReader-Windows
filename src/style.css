@@ -2035,3 +2035,51 @@ header .lib-import:hover{border-color:var(--accent)}
 /* (Two notices at the bottom at once — a book opened, a title removed —: one above the other.) */
 body:has(.lib-undo) .book-import{bottom:88px}
 @media (max-width:600px){body:has(.lib-undo) .book-import{bottom:calc(152px + env(safe-area-inset-bottom))}}
+/* Each paragraph in the direction of its own text: an Arabic (or Hebrew) paragraph reads right to
+   left, aligned right, its full stops and quotation marks on the right side, even when the
+   chapter does not say so; a paragraph in a Latin script stays as it is. */
+.readerpage .readercontent :is(p,li,blockquote,h1,h2,h3,h4,h5,h6,dd,dt,figcaption,td,th,caption){unicode-bidi:plaintext}
+/* Searching the text of a whole novel (features/novel-search.tsx) */
+.textsearch-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+.textsearch-btn:disabled{opacity:.5;cursor:default}
+.novelsearch-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.novelsearch-form .searchbar{flex:1 1 260px}
+.novelsearch-form button{min-height:44px;padding:0 16px;border-radius:var(--radius-md);font:inherit;cursor:pointer}
+.novelsearch-form button:not(.primary){border:1px solid var(--line-strong);background:var(--bg-raised);color:var(--text)}
+.novelsearch-scope{display:block;margin:10px 0 4px;color:var(--text-2)}
+.novelsearch-status{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;color:var(--text)}
+.novelsearch-results{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px}
+.novelsearch-results>li{padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
+.novelsearch-ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+.novelsearch-ch b{min-width:0;overflow-wrap:anywhere}
+.novelsearch-ch small{flex:none;color:var(--text-2)}
+.novelsearch-snip{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1px solid transparent;border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;line-height:1.5;text-align:start;cursor:pointer}
+.novelsearch-snip>span{min-width:0;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.novelsearch-snip:hover{border-color:var(--accent)}
+.novelsearch-snip mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.novelsearch-snip .icon{flex:none;opacity:.6;margin-top:3px}
+/* A selection translated in place (features/annotations.tsx) */
+.seltr-btn{min-height:28px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.seltr-btn[aria-expanded="true"]{border-color:var(--accent);color:var(--text-accent-strong)}
+@media (pointer:coarse){.selbar{gap:8px;padding:8px 10px}.selbar .selcolor{width:34px;height:34px}.selbar .seltext,.selbar .seltr-btn{min-height:40px;padding:0 12px}}
+.selbar.below{transform:translate(-50%,12px)}
+.selbar.with-tr{flex-wrap:wrap;width:max-content;max-width:min(390px,calc(100vw - 24px))}
+.seltr{flex-basis:100%;display:grid;gap:8px;margin-top:4px;padding:8px 4px 2px;border-top:1px solid var(--line)}
+.seltr-out{margin:0;max-height:40vh;overflow:auto;color:var(--text);font-size:var(--fs-md);line-height:1.5;unicode-bidi:plaintext;overflow-wrap:anywhere}
+.seltr-busy{display:inline-flex;align-items:center;gap:8px;color:var(--text-2)}
+.seltr-err{color:var(--text-danger)}
+.seltr-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:var(--fs-sm)}
+.seltr-tools label{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.seltr-tools select{min-height:36px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit}
+.seltr-tools a{display:inline-flex;align-items:center;min-height:36px;color:var(--text-accent-strong)}
+/* Phone: the novel's first action in sight, the others under "⋯" (features/library.tsx) */
+.novel-more .more-pop>button{min-height:44px}
+.novel-more .more-pop>button:disabled{opacity:.5;cursor:default}
+.novelhead-meta>.libraryactions>.novel-more .more-btn{width:48px;height:auto;min-height:44px}
+@media (max-width:600px){
+ .chaptertools{gap:10px}
+ .chaptertools .searchbar{flex-basis:100%;margin-bottom:0}
+ .chaptertools .textsearch-btn{flex:1 1 100%;justify-content:center}
+ .chapter-order button{padding:0 14px;font-variant-numeric:tabular-nums}
+}
+.chapterempty-text{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;min-height:40px}

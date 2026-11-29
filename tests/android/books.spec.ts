@@ -314,6 +314,29 @@ test('Android: reader text size changes the chapter text, not only the title', a
   expect(after[0]).toBeCloseTo((p + 4) * 1.5, 0)
 })
 
+test('Android: a word chosen by a long press: the bar comes under it (the phone menu is above) and translates it', async ({ page }) => {
+  await page.route('https://translate.googleapis.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(['Texte']) }))
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
+  await page.locator('main input').first().fill('shadow')
+  await page.locator('main').getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: '＋ Add', exact: true }).click()
+  await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
+  await page.locator('main').getByText('Shadow Slave').first().click()
+  await page.locator('main').getByText('Chapter 1', { exact: false }).first().click()
+  await expect(page.locator('main')).toContainText('Text of /c/1')
+  // A long press selects a word: no mouse button goes up, the selection just changes.
+  const bottom = await page.evaluate(() => { const p = document.querySelector('.readercontent p')!; const r = document.createRange(); r.setStart(p.firstChild!, 0); r.setEnd(p.firstChild!, 4); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); return r.getBoundingClientRect().bottom })
+  const bar = page.locator('.selbar')
+  await expect(bar).toBeVisible()
+  await expect(bar).toHaveClass(/below/)
+  expect((await bar.boundingBox())!.y).toBeGreaterThan(bottom)
+  expect((await bar.locator('.selcolor').first().boundingBox())!.height).toBeGreaterThanOrEqual(34)
+  await bar.getByRole('button', { name: 'Translate' }).tap()
+  await expect(bar.locator('.seltr-out')).toHaveText('Texte')
+  await expect(page.locator('.readerbar')).toBeVisible()
+})
+
 // Unfolded phone / tablet: the left menu shows the page names and folds to icons.
 test('Android tablet: the left menu folds and unfolds', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 })
@@ -970,7 +993,11 @@ test('Android: a long novel opens around the chapter being read; "Show current c
   expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(0)
   expect(await page.locator('.chapterrow').count()).toBeLessThanOrEqual(260)
   await expect(page.locator('.chapterrow').first()).toContainText('Chapter 760')
-  // "Show current chapter" used to do nothing on a phone (it moved a list that does not scroll).
+  // "Show current chapter" used to do nothing on a phone (it moved a list that does not scroll). It is under "⋯",
+  // with the other actions of the novel: "Continue" stays alone in sight, and the chapters start higher.
+  await expect(page.locator('.novelhead .libraryactions > button')).toHaveText(['Continue · Ch. 800'])
+  await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
+  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Show current chapter', 'Change source', 'Export as EPUB'])
   await page.getByRole('button', { name: 'Show current chapter' }).click()
   await expect(page.locator('.chapterrow.current')).toBeInViewport()
   await expect(page.locator('.chapterrow.current')).toContainText('Reading · Ch. 800')
@@ -1007,6 +1034,7 @@ test('Android: a book opened with the app from another one (a file manager, down
   // Exported: the system asks where, the EPUB is written (binary, through the Files plugin).
   await page.locator('.backbtn').first().click()
   await page.locator('.novelhead').waitFor()
+  await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('button', { name: 'Export as EPUB' }).click()
   await expect(page.locator('.epub-export')).toContainText('Saved: book.epub')
   await expect(page.locator('.epub-export').getByRole('button', { name: 'Show in the folder' })).toHaveCount(0)

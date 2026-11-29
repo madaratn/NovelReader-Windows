@@ -1507,6 +1507,27 @@ const FR: Record<string, string> = {
   'Open a file': 'Ouvrir un fichier',
   
   'The text of this book is not on this device. Open the same file here to read it: your place will follow.': 'Le texte de ce livre n’est pas sur cet appareil. Ouvre le même fichier ici pour le lire : ta place suivra.',
+  'Easy to read': 'Très lisible',
+  'Arabic font': 'Police arabe',
+  'System': 'Système',
+  'Search the text': 'Chercher dans le texte',
+  'Search a name, a place or a sentence in the chapters on this device': 'Chercher un nom, un lieu ou une phrase dans les chapitres sur cet appareil',
+  'Only downloaded chapters can be searched: download some first.': 'On ne peut chercher que dans les chapitres téléchargés : télécharges-en d’abord.',
+  'A name, a place, a sentence…': 'Un nom, un lieu, une phrase…',
+  'Search the text of the novel': 'Chercher dans le texte du roman',
+  'Back to the chapters': 'Retour aux chapitres',
+  'In the only chapter of this book.': 'Dans l’unique chapitre de ce livre.',
+  'In all {n} chapters of this book.': 'Dans les {n} chapitres de ce livre.',
+  'In the {have} downloaded chapters of {total}: download the others to search them too.': 'Dans les {have} chapitres téléchargés sur {total} : télécharge les autres pour chercher dedans aussi.',
+  'Searching… {done} / {total} chapters': 'Recherche… {done} / {total} chapitres',
+  '“{q}”: {n} in {c}': '« {q} » : {n} dans {c}',
+  '{n} match': '{n} résultat',
+  '{n} matches': '{n} résultats',
+  '“{q}” is not in these chapters.': '« {q} » n’est pas dans ces chapitres.',
+  'Translating…': 'Traduction…',
+  'Into': 'Vers',
+  'In the dictionary': 'Dans le dictionnaire',
+  'Search “{q}” in the text of the chapters': 'Chercher « {q} » dans le texte des chapitres',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
