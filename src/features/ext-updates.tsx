@@ -11,7 +11,7 @@ const listOf=(d:any)=>Array.isArray(d)?d:(d?.extensions||d?.items||d?.plugins||[
 const cleanName=(n:any)=>String(n||'').replace(/^Aniyomi:\s*/i,'')
 // "14.12" < "14.13" < "15.1"; non-numeric parts compared as text.
 export function newerVersion(a:string,b:string){const pa=String(a||'').split(/[.\-+]/),pb=String(b||'').split(/[.\-+]/);for(let i=0;i<Math.max(pa.length,pb.length);i++){const x=pa[i]??'0',y=pb[i]??'0',nx=Number(x),ny=Number(y);if(!isNaN(nx)&&!isNaN(ny)){if(nx!==ny)return nx>ny}else if(x!==y)return x>y}return false}
-export const enabledRepoUrls=()=>{try{const r=JSON.parse(localStorage.getItem('animeRepos')||'null');if(Array.isArray(r))return r.filter((x:any)=>x&&x.enabled&&x.url).map((x:any)=>String(x.url))}catch{}return['https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json','https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json']}
+export const enabledRepoUrls=()=>{try{const r=JSON.parse(localStorage.getItem('animeRepos')||'null');if(Array.isArray(r))return r.filter((x:any)=>x&&x.enabled&&x.url).map((x:any)=>String(x.url))}catch{}return['https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json','https://raw.githubusercontent.com/salmanbappi/extensions-repo/main/index.min.json']}
 export const readExtUpdates=():ExtUpdate[]=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[]}catch{return[]}}
 const saveUpdates=(u:ExtUpdate[])=>{localStorage.setItem(KEY,JSON.stringify(u));localStorage.setItem(KEY+'At',String(Date.now()));window.dispatchEvent(new Event('nr-ext-updates'))}
 

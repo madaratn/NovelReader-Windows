@@ -17,14 +17,20 @@ on:
         default: false
   schedule:
     - cron: '23 4 * * 2,5'
+# The scan runs the book sources' own code (LNReader plugins): it gets a token that can only
+# read, never kept on disk. Publishing is a separate job that only reads the scan's JSON.
 permissions:
-  contents: write
+  contents: read
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,16 +45,30 @@ jobs:
         run: |
           node node_modules/electron/install.js
           xvfb-run -a npx electron --no-sandbox scripts/book-scan.cjs pc.json "${{ inputs.langs || 'all' }}" "${{ inputs.only }}"
-      - name: Publish the results for the app
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node -e "const r=require('./pc.json');if(r.results.length<200)throw Error('incomplete scan');require('fs').writeFileSync('book-status.json',JSON.stringify({at:r.at,results:r.results.map(x=>({id:x.id,name:x.name,lang:x.lang,state:x.verdict,detail:String(x.error||'').split(' @ ')[0].slice(0,120)}))}))"
-          gh release view source-status -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create source-status -R "$GITHUB_REPOSITORY" --title "Source status" --notes "Automatic checks of the sources, read by NovelReader. Not an app release." --latest=false --prerelease
-          gh release upload source-status book-status.json -R "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: book-scan
-          path: '*.json'
+          path: |
+            app.json
+            pc.json
+
+  # Publishing: the scan's result only (no checkout, no plugin), with the right to write.
+  publish:
+    needs: scan
+    if: ${{ github.event_name == 'schedule' || inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: book-scan
+      - name: Publish the results for the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e "const r=JSON.parse(require('fs').readFileSync('pc.json','utf8'));const s=v=>String(v??'');if(!Array.isArray(r.results)||r.results.length<200)throw Error('incomplete scan');require('fs').writeFileSync('book-status.json',JSON.stringify({at:s(r.at),results:r.results.map(x=>({id:s(x.id).slice(0,200),name:s(x.name).slice(0,200),lang:s(x.lang).slice(0,40),state:s(x.verdict).slice(0,20),detail:s(x.error).split(' @ ')[0].slice(0,120)}))}))"
+          gh release view source-status -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create source-status -R "$GITHUB_REPOSITORY" --title "Source status" --notes "Automatic checks of the sources, read by NovelReader. Not an app release." --latest=false --prerelease
+          gh release upload source-status book-status.json -R "$GITHUB_REPOSITORY" --clobber
