@@ -9,6 +9,7 @@ import{novelTrouble,troubleDays}from'../lib/book-status'
 import{keepPictures}from'../lib/comic'
 import{isLocalBook,LocalBookBar,useEpubExport}from'./local-books'
 import{useMedia,PHONE_QUERY}from'../ui/shell'
+import{novelShareLink}from'../lib/app-links'
 import{NovelSearch}from'./novel-search'
 
 // ---- Novel library ----------------------------------------------------------
@@ -113,6 +114,15 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  // On a phone the first action stays in sight and the others go under "⋯": the chapters start higher.
  const phone=useMedia(PHONE_QUERY)
  const epub=useEpubExport({novel,offline,onSaved:paths=>setOffline(prev=>{const n=new Set(prev);for(const x of paths)n.add(x);return n})})
+ // Sharing with a friend: a link to a small web page that opens the novel in NovelReader (lib/app-links.ts).
+ // The phone's share sheet when there is one; otherwise the text is copied.
+ const canShare=!local&&!!novel.source?.id&&!!novel.path,[shared,setShared]=useState(false)
+ useEffect(()=>{setShared(false)},[novel.id])
+ const share=async()=>{const link=novelShareLink({source:String(novel.source.id),path:String(novel.path),name:String(novel.name||''),author:novel.author||'',cover:novel.cover||''}),text=t('Read “{name}” with me on NovelReader: {link}',{name:String(novel.name||''),link})
+  const nr:any=window.novelReader;(window as any).__lastShare=text
+  if(typeof nr?.shareText==='function'){try{await nr.shareText({text,title:String(novel.name||''),chooserTitle:t('Share')});return}catch{}}
+  try{await navigator.clipboard.writeText(text)}catch{}
+  setShared(true);setTimeout(()=>setShared(false),3500)}
  const showCurrent=()=>{if(hideRead){setHideRead(false);lsSet('chapterHideRead','0')}if(filter)setFilter('');requestAnimationFrame(()=>requestAnimationFrame(()=>jumpToCurrent(true,true)))}
  return <>
   <header><div><button className="backbtn" onClick={onBack}>← {backLabel||t('Library')}</button></div></header>
@@ -125,7 +135,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
     {(()=>{const tr=onMove?novelTrouble(novel):null;return tr&&<div className="trouble-bar" role="status"><span>{plural(troubleDays(tr),'{source} has not answered for {n} day: its chapters may not open any more.','{source} has not answered for {n} days: its chapters may not open any more.').replace('{source}',String(novel.source?.name||'?'))}</span><button className="primary" onClick={onMove}>{t('Find it on another source')}</button></div>})()}
     <div className="libbar"><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
     <small>{r?`${t('{done} / {total} read',{done,total})} · ${t('{n} left',{n:Math.max(0,total-done)})}${r.at?' · '+t('last read {when}',{when:timeAgo(r.at)}):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
-    {local?<LocalBookBar novel={novel} hasText={offlineLoaded?offline.size>0:null} onOpenFile={()=>onOpenFile?.()}/>:<div className="offlinebar">{dl&&dl.done<dl.total?<><span className="spinner" aria-hidden="true"/><span>{t('Downloading chapters {done} / {total}…',{done:dl.done,total:dl.total})}</span><button onClick={()=>{dlToken.current++;setDl(null)}}>{t('Stop')}</button></>:<>
+    {local?<LocalBookBar novel={novel} hasText={offlineLoaded?offline.size>0:null} onOpenFile={()=>onOpenFile?.()} onGotText={()=>window.novelReader.offlineList?.(novel.id).then(l=>setOffline(new Set(l))).catch(()=>{})}/>:<div className="offlinebar">{dl&&dl.done<dl.total?<><span className="spinner" aria-hidden="true"/><span>{t('Downloading chapters {done} / {total}…',{done:dl.done,total:dl.total})}</span><button onClick={()=>{dlToken.current++;setDl(null)}}>{t('Stop')}</button></>:<>
       <span className="offline-label">⤓ {plural(offline.size,'{n} chapter available offline','{n} chapters available offline')}{dl&&dl.failed>0?' · '+plural(dl.failed,'{n} failed','{n} failed'):''}</span>
       <select value={dlCount} aria-label={t('How many chapters to download')} onChange={e=>{setDlCount(e.target.value);lsSet('offlineBatch',e.target.value)}}><option value="10">{t('Next {n} chapters',{n:10})}</option><option value="50">{t('Next {n} chapters',{n:50})}</option><option value="all">{t('All remaining chapters')}</option></select>
       <button onClick={download} disabled={!chapters.length}>{t('Download')}</button>
@@ -134,10 +144,11 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
        {r&&<button onClick={showCurrent}><Icon name="list" inline/>{t('Show current chapter')}</button>}
        {notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}
        {onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}
+       {canShare&&<button onClick={share}><Icon name="share" inline/>{t('Share')}</button>}
        <button disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>
        {!local&&offline.size>0&&<button className="removebtn" onClick={removeDownloads}><Icon name="trash" inline/>{t('Delete downloads')}</button>}
       </MoreMenu>:<>
-       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}<button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}</div>
+       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}{canShare&&<button className="share-btn" onClick={share}><Icon name="share" inline/>{shared?t('Link copied'):t('Share')}</button>}<button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}{shared&&phone&&<p className="share-copied" role="status">{t('Link copied: send it to a friend.')}</p>}</div>
    </div>
   </section>
   <section className="chapterarea">

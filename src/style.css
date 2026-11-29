@@ -2084,3 +2084,10 @@ body:has(.lib-undo) .book-import{bottom:88px}
 }
 .chapterempty-text{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;min-height:40px}
 .scan-line.blocked{color:var(--text-2)}
+/* A book whose text is on another device (features/local-books.tsx) */
+.local-missing-actions{display:flex;flex-wrap:wrap;gap:8px}
+.local-missing-err{flex-basis:100%;margin:4px 0 0;color:var(--text-danger);font-size:var(--fs-sm)}
+/* Sharing a novel (features/library.tsx) */
+.share-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.share-copied{flex:1 1 100%;margin:4px 0 0;color:var(--text-ok);font-size:var(--fs-sm)}
+.shared-opening{display:flex;align-items:center;gap:10px}

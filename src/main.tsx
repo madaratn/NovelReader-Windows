@@ -9,6 +9,7 @@ import{installModalFocus}from'./lib/modal-focus'
 import{handleBack}from'./platform/tv'
 import{HomePanel,HistoryPage,continueItems,homeAtStart,usePcInbox,type HomeItem,type Incoming}from'./features/home'
 import{WhatsNew}from'./features/whats-new'
+import{onAppLink,parseNovelLink,type SharedNovel}from'./lib/app-links'
 import{deviceNotify,askNotifications,syncWatchlist}from'./platform/android-notify'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState}from'react'
 import{createRoot}from'react-dom/client'
@@ -209,6 +210,8 @@ const merged=saved.map((r:any)=>/kohiden\.xyz/i.test(String(r?.url||''))?{...r,e
  // Removal tombstones let folder sync know a novel was removed on purpose.
  const markRemoved=(id:string,removed:boolean)=>{let m:Record<string,number>={};try{m=JSON.parse(lsGet('libraryRemoved')||'{}')||{}}catch{}if(removed)m[id]=Date.now();else delete m[id];lsSet('libraryRemoved',JSON.stringify(m))}
  // A match found in the whole novel (features/novel-search.tsx): its chapter opens, then the Find bar on it.
+ const openSharedRef=useRef<(n:SharedNovel)=>void>(()=>{}),[sharedOpening,setSharedOpening]=useState('')
+ useEffect(()=>onAppLink(url=>{const n=parseNovelLink(url);if(!n)return false;openSharedRef.current(n);return true}),[])
  const pendingFind=useRef<{q:string,n:number}|null>(null),[findInitial,setFindInitial]=useState<{q:string,n:number}|undefined>(),[findKey,setFindKey]=useState(0)
  useEffect(()=>{if(page!=='reader'||!reader||!pendingFind.current)return;const at=pendingFind.current;pendingFind.current=null;setFindInitial(at);setFindKey(k=>k+1);setFindOpen(true)},[page,reader?.novel?.id,reader?.index])
  // Books from the person's own files (features/local-books.tsx): added at the top of the library,
@@ -299,6 +302,17 @@ const merged=saved.map((r:any)=>/kohiden\.xyz/i.test(String(r?.url||''))?{...r,e
 const previewNovel=async(m:{plugin:Plugin,novel:any})=>{const id=m.plugin.id+':'+m.novel.path;const owned=library.find(x=>x.id===id);if(owned){setSelectedNovel(owned);setChapterFilter('');setPage('novel');return}
  await install(m.plugin);const detail=await window.novelReader.parseNovel(m.plugin,m.novel.path)
  setSelectedNovel({id,genres:genreList(detail.genres),name:detail.name||m.novel.name,cover:detail.cover||m.novel.cover||'',author:detail.author||'',path:m.novel.path,source:m.plugin,chapterCount:detail.chapters?.length||0,chapters:detail.chapters||[],summary:detail.summary||'',preview:true});setChapterFilter('');setPage('novel')}
+// A novel a friend shared (lib/app-links.ts): its page opens, ready to read or to add. Its source is
+// one of the trusted book sources; it is put in place when this device does not have it yet.
+const openShared=async(n:SharedNovel)=>{
+ setError('');setSharedOpening(n.name)
+ try{if(modeRef.current!=='books')switchMode('books')
+  const plugin=(await ensurePlugins()).find(p=>p.id===n.source)
+  if(!plugin)throw Error(t('NovelReader does not know the source of this novel ({source}).',{source:n.source}))
+  await previewNovel({plugin,novel:{path:n.path,name:n.name,cover:n.cover||''}})}
+ catch(e:any){setError(t('The shared novel could not be opened:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}
+ finally{setSharedOpening('')}}
+openSharedRef.current=openShared
 const addPreviewNovel=()=>{const n=selectedNovel;if(!n)return;const{preview,...rest}=n as any;const item={...rest,addedAt:Date.now()};const next=[item,...library.filter(x=>x.id!==item.id)];setLibrary(next);saveLibrary(next);setSelectedNovel(item)}
 const choose=async(m:{plugin:Plugin,novel:any})=>{await install(m.plugin);const detail=await window.novelReader.parseNovel(m.plugin,m.novel.path);const item={id:m.plugin.id+':'+m.novel.path,genres:genreList(detail.genres),name:detail.name||m.novel.name,cover:detail.cover||m.novel.cover||'',author:detail.author||'',path:m.novel.path,source:m.plugin,chapterCount:detail.chapters?.length||0,chapters:detail.chapters||[],addedAt:Date.now()};const next=[item,...library.filter(x=>x.id!==item.id)];setLibrary(next);saveLibrary(next);return item};
 ;const openChapter=async(n:any,c:any,i:number)=>{{const no=kidsBlock(n,library.find((x:any)=>x.id===n?.id));if(no){setError(no);return}}setReaderLoading(true);setError('');try{const cpath=c.path||c.url;const cached=await window.novelReader.offlineGet?.(n.id,cpath).catch(()=>null);if(!cached&&isLocalBook(n))throw Error(t('The text of this book is not on this device. Open the same file here to read it: your place will follow.'));if(!cached&&typeof navigator!=='undefined'&&navigator.onLine===false)throw Error(t('You are offline and this chapter is not downloaded.'));const pre=cached?null:takeAhead(n.id,cpath);const d=cached||(pre?await pre.catch(()=>null):null)||await window.novelReader.parseChapter(n.source,cpath);const content=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');if(!String(content).trim())throw Error('The source returned an empty chapter');setReader({novel:n,chapter:c,index:i,content});localStorage.setItem('reading:'+n.id,JSON.stringify({index:i,path:c.path||c.url,at:Date.now()}));setPage('reader');readAhead(n,i,async(p:string)=>(await window.novelReader.offlineGet?.(n.id,p).catch(()=>null))||(isLocalBook(n)?null:window.novelReader.parseChapter(n.source,p)))}catch(e:any){setError(t('Could not load chapter:')+' '+String(e?.message||e))}finally{setReaderLoading(false)}};const moveChapter=async(delta:number)=>{if(!reader||readerLoading)return;const i=reader.index+delta;if(i<0||i>=reader.novel.chapters.length)return;await openChapter(reader.novel,reader.novel.chapters[i],i)};const removeNovel=(n:any)=>{if(!confirm('Remove “'+n.name+'” from your Library?'))return;const next=library.filter(x=>x.id!==n.id);setLibrary(next);saveLibrary(next);localStorage.removeItem('reading:'+n.id)};const resumeNovel=(n:any)=>{setSelectedNovel(n);setChapterFilter('');try{const saved=JSON.parse(localStorage.getItem('reading:'+n.id)||'null');if(saved&&Number.isInteger(saved.index)&&n.chapters?.[saved.index]){pendingScrollRef.current=Number(saved.scroll)||0;comicStartRef.current=Number.isInteger(saved.img)?{key:n.id+':'+saved.index,start:{img:saved.img,y:Number(saved.imgY)||0}}:null;openChapter(n,n.chapters[saved.index],saved.index);return}}catch{}setPage('novel')};
@@ -580,6 +594,7 @@ useEffect(()=>{const W=(window as any).Capacitor?.Plugins?.Widget;if(!W?.update)
  {page==='seriesDiscover'&&<MediaDiscover kind="Series" onWatch={(a:any)=>watchMedia('series',a)} onFind={(q:string)=>{setSeriesQuery(q);sessionStorage.setItem('autoSearch','series');setPage('seriesSearch')}} library={seriesLibrary} onAdd={addSeries} onLibrary={()=>setPage('series')}/>}
  {page==='seriesSearch'&&<MediaSearch kind="Series" onWatch={(a:any)=>watchMedia('series',a)} query={seriesQuery} setQuery={setSeriesQuery} library={seriesLibrary} onAdd={addSeries} onSources={()=>setPage('seriesSources')}/>}
  {page==='library'&&<NovelLibrary library={library} updates={updateState} onCheckUpdates={checkUpdates} onShelf={setShelfOf} onMove={(n:any)=>setMoveOf(n)} onOpen={(n:any)=>{clearNew(n);if(n.shelf==='plan')setShelfOf(n,'reading');if(!readingOf(n.id)&&n.chapters?.length){setSelectedNovel(n);setChapterFilter('');openChapter(n,n.chapters[0],0)}else resumeNovel(n)}} onDetails={(n:any)=>{clearNew(n);setSelectedNovel(n);setChapterFilter('');setPage('novel')}} onRemove={removeFromLibrary} onRestore={restoreToLibrary} onSearch={()=>setPage('search')} onImport={bookImport.pick}/>}
+ {sharedOpening&&<div className="anime-toast search-toast shared-opening" role="status"><span className="spinner" aria-hidden="true"/><span>{t('Opening “{name}”…',{name:sharedOpening})}</span></div>}
  {(page==='novel'||page==='reader'||page==='library')&&error&&<div className="anime-toast error search-toast" role="alert"><NoticeText text={error}/><button aria-label={t('Dismiss')} onClick={()=>setError('')}>×</button></div>}
  {moved&&<div className="anime-toast ok search-toast move-toast" role="status"><span>{moved.text}</span><div><button className="undo-btn" onClick={()=>{moved.undo();setMoved(null)}}>{t('Undo')}</button><button aria-label={t('Dismiss')} onClick={()=>{moved.done();setMoved(null)}}>×</button></div></div>}
  {moveOf&&<MoveSource novel={moveOf} plugins={activePlugins} ensurePlugins={ensureActivePlugins} onCheck={checkMove} onMove={(h,d)=>moveNovel(moveOf,h,d)} onClose={()=>setMoveOf(null)}/>}

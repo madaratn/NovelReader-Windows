@@ -1,3 +1,11 @@
+## NovelReader 0.50.0
+
+- **Partage un roman avec un ami.** Sur la page d'un roman, « Partager » crée un lien : il est copié sur le PC, et sur le téléphone le menu de partage s'ouvre (WhatsApp, Messages…). Ton ami ouvre le lien : une petite page présente le roman et l'ouvre dans NovelReader, prêt à lire ou à ajouter. Si son appareil n'a pas encore la source du roman, elle s'installe toute seule.
+- **Tes livres EPUB et TXT passent du PC au téléphone.** Grâce à la synchro, un livre ouvert sur le PC apparaît sur le téléphone, mais sans son texte. Sur un téléphone relié au PC, « Le récupérer depuis mon PC » apporte maintenant le texte par le lien chiffré, de la maison ou d'ailleurs, tant que le PC est allumé avec NovelReader ouvert.
+- **Une sauvegarde vraiment complète.** « Exporter une sauvegarde » garde ta bibliothèque, ta progression, tes notes et tes réglages, et maintenant aussi le texte de tes propres livres (une case à cocher, prête par défaut). Restaurée sur un autre appareil, chaque livre s'ouvre avec son texte.
+
+---
+
 ## NovelReader 0.49.0
 
 - **Les vérifications Cloudflare des sites vidéo marchent sur le téléphone.** Quand un site vérifie que tu n'es pas un robot (French Anime, par exemple), la vérification se fait maintenant dans l'appli, comme pour les livres. Si elle demande de cocher une case, elle s'affiche en plein écran avec le nom du site : coche la case, et elle se ferme toute seule. L'appli attend la fin de la vérification au lieu d'abandonner au bout de 20 secondes. Si tu l'annules, elle ne revient pas tout de suite.

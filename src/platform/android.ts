@@ -127,7 +127,13 @@ export function checkBackup(payload:any){
  if(!payload||typeof payload!=='object'||payload.app!=='NovelReader'||payload.version!==1)throw Error('This file is not a NovelReader backup.')
  const data=payload.data;if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The backup is damaged (no data).')
  for(const[k,v]of Object.entries(data))if(typeof k!=='string'||typeof v!=='string')throw Error('The backup is damaged (invalid entry).')
- return{app:'NovelReader',version:1,exportedAt:Number(payload.exportedAt)||0,data}}
+ // The text of the person's own books (local:<hash>, chapters c1..cN), as on the PC (electron/backup.cjs).
+ const books:Record<string,{name:string,chapters:Record<string,string>}>={}
+ if(payload.books&&typeof payload.books==='object'&&!Array.isArray(payload.books))for(const[id,b]of Object.entries<any>(payload.books)){
+  if(!/^local:[0-9a-f]{8,64}$/.test(id)||!b||typeof b!=='object'||!b.chapters||typeof b.chapters!=='object')continue
+  const chapters:Record<string,string>={};for(const[p,html]of Object.entries<any>(b.chapters))if(/^c\d{1,6}$/.test(p)&&typeof html==='string')chapters[p]=html
+  if(Object.keys(chapters).length)books[id]={name:String(b.name||'').slice(0,300),chapters}}
+ return{app:'NovelReader',version:1,exportedAt:Number(payload.exportedAt)||0,data,...(Object.keys(books).length?{books}:{})}}
 const backup={
  backupExport:async(payload:any)=>{const clean=checkBackup(payload),r=await files().save({name:'NovelReader-backup-'+new Date().toISOString().slice(0,10)+'.json',type:'application/json',text:JSON.stringify(clean,null,1)});return r?.ok?{ok:true,path:r.path||''}:{ok:false,canceled:true}},
  backupImport:async()=>{const r=await files().open();if(!r?.ok)return{ok:false,canceled:true}
@@ -187,6 +193,8 @@ export function installAndroidBridge(version:string,ios=false){
    const C=(window as any).Capacitor,res=await fetch(C?.convertFileSrc?C.convertFileSrc('file://'+r.path):'file://'+r.path);if(!res.ok)return null
    return{name:String(r.name||'book.epub'),data:new Uint8Array(await res.arrayBuffer())}}catch{return null}},
   onOpenedBook:(cb:()=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Link;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('file',(e:any)=>{openedBook=e;try{cb()}catch{}})).then(x=>{h=x;if(off)x?.remove?.()});return()=>{off=true;h?.remove?.()}},
+  // A novel's link to a friend: the phone's share sheet (LinkPlugin.java).
+  shareText:async(o:{text:string,title?:string,chooserTitle?:string})=>{const L=(window as any).Capacitor?.Plugins?.Link;if(!L?.shareText)throw Error('Sharing is not available');await L.shareText(o)},
   takeDeepLink:async()=>{try{return String((await (window as any).Capacitor?.Plugins?.Link?.take?.())?.url||'')}catch{return''}},
   inviteBase:async()=>'https://madaratn.github.io/NovelReader-Windows/party/#',
   onDeepLink:(cb:(url:string)=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Link;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('open',(e:any)=>{try{cb(String(e?.url||''))}catch{}})).then(x=>{h=x;if(off)h?.remove?.()}).catch(()=>{});return()=>{off=true;h?.remove?.()}},
