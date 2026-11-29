@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Un roman pour toi · NovelReader</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0f1218;--card:#161a24;--line:#2a3042;--text:#e6e8ef;--muted:#9aa0b4;--accent:#8b7cff}
+@media (prefers-color-scheme:light){:root{--bg:#f3f4f8;--card:#fff;--line:#dde0ea;--text:#1b1e27;--muted:#5d6273;--accent:#5b4bd6}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(460px,100%);padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:center}
+.kicker{margin:0;color:var(--muted);font-size:14px}
+.cover{display:block;width:140px;aspect-ratio:2/3;margin:16px auto;border-radius:10px;object-fit:cover;background:var(--line)}
+h1{margin:6px 0 4px;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+p{margin:8px 0;color:var(--muted)}
+a.btn{display:block;margin:18px 0 10px;padding:12px 16px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+a.alt{display:inline-block;margin-top:6px;color:var(--accent)}
+small{display:block;margin-top:16px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <p class="kicker">📖 On te conseille un roman</p>
+ <img class="cover" id="cover" alt="" hidden>
+ <h1 id="name">Un roman</h1>
+ <p id="by"></p>
+ <a class="btn" id="open" href="#">Ouvrir dans NovelReader</a>
+ <p>Pas encore NovelReader ? C'est gratuit.</p>
+ <a class="alt" href="https://github.com/madaratn/NovelReader-Windows/releases/latest">Télécharger pour Windows ou Android</a>
+ <small id="help">Si rien ne s'ouvre : lance NovelReader et cherche ce titre dans « Recherche ».</small>
+</main>
+<script>
+// What follows # : the source (s), the novel's address on it (p), its name (n), author (a), cover (c).
+// Shown as text only; the cover only from an https address.
+const q=new URLSearchParams(location.hash.slice(1))
+const s=(q.get('s')||'').slice(0,80),sn=(q.get('sn')||'').slice(0,80),p=(q.get('p')||'').slice(0,600),n=(q.get('n')||'').slice(0,200),a=(q.get('a')||'').slice(0,120),c=(q.get('c')||'').slice(0,600)
+const ok=/^[\w.-]{1,80}$/.test(s)&&!!p&&!!n
+const btn=document.getElementById('open')
+if(!ok){document.getElementById('name').textContent='Ce lien est incomplet';document.getElementById('by').textContent='Demande à la personne qui te l’a envoyé de le partager à nouveau.';btn.hidden=true}
+else{
+ document.title=n+' · NovelReader'
+ document.getElementById('name').textContent=n
+ document.getElementById('by').textContent=[a,'sur '+(sn||s)].filter(Boolean).join(' · ')
+ if(/^https:\/\//i.test(c)){const img=document.getElementById('cover');img.src=c;img.hidden=false;img.onerror=()=>{img.hidden=true}}
+ const query=new URLSearchParams({s});if(sn)query.set('sn',sn);query.set('p',p);query.set('n',n);if(a)query.set('a',a);if(/^https:\/\//i.test(c))query.set('c',c)
+ // Android (Chrome): an "intent" link opens the app when it is installed, and goes to the download otherwise.
+ const android=/Android/i.test(navigator.userAgent)
+ btn.href=android?'intent://novel?'+query.toString()+'#Intent;scheme=novelreader;package=com.madaratn.novelreader;S.browser_fallback_url='+encodeURIComponent('https://github.com/madaratn/NovelReader-Windows/releases/latest')+';end':'novelreader://novel?'+query.toString()
+}
+</script>
+</body>
+</html>

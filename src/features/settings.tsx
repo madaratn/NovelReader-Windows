@@ -23,9 +23,22 @@ import{TvSettings}from'./tv'
 // preferences) except cached plugin code, which is re-downloaded on demand.
 export const BACKUP_SKIP=(k:string)=>k.startsWith('plugin:')
 export function collectBackup():BackupPayload{const data:Record<string,string>={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)!;if(!BACKUP_SKIP(k)){const v=localStorage.getItem(k);if(v!=null)data[k]=v}}if(data.library!=null)data.library=fullLibraryJson();return{app:'NovelReader',version:1,exportedAt:Date.now(),data}}
+// The person's own books (EPUB / TXT opened from a file, features/local-books.tsx): their text is in the
+// chapter store, not in the saved data. A full backup carries it, so a restore elsewhere has the books.
+const ownBooks=()=>{try{return(JSON.parse(fullLibraryJson()||'[]') as any[]).filter(n=>/^local:/.test(String(n?.id)))}catch{return[]}}
+export async function collectFullBackup(withBooks:boolean):Promise<BackupPayload>{
+ const p=collectBackup(),list=withBooks?ownBooks():[];if(!list.length)return p
+ const books:NonNullable<BackupPayload['books']>={}
+ for(const n of list){const id=String(n.id),chapters:Record<string,string>={}
+  const paths:string[]=await window.novelReader.offlineList(id).catch(()=>[])||[]
+  for(const path of paths){if(!/^c\d{1,6}$/.test(path))continue;const html=await window.novelReader.offlineGet(id,path).catch(()=>null);if(typeof html==='string')chapters[path]=html}
+  if(Object.keys(chapters).length)books[id]={name:String(n.name||''),chapters}}
+ return Object.keys(books).length?{...p,books}:p}
 export async function applyBackup(payload:BackupPayload){
  // Safety copy of the current data first, so a restore can always be undone.
  try{await window.novelReader.backupAuto(collectBackup(),true)}catch{}
+ // The books' text first, into the chapter store (kept by a later "clear the downloads").
+ for(const[id,b]of Object.entries(payload.books||{}))for(const[path,html]of Object.entries(b.chapters||{})){try{await window.novelReader.offlineSave(id,path,html,b.name||'')}catch{}}
  const keep:Record<string,string>={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)!;if(BACKUP_SKIP(k))keep[k]=localStorage.getItem(k)||''}
  localStorage.clear();for(const[k,v]of Object.entries(keep))localStorage.setItem(k,v);for(const[k,v]of Object.entries(payload.data)){if(k==='library')continue;try{localStorage.setItem(k,v)}catch{}}
  // The library last: its chapter lists go to their own store first (src/lib/chapter-store.ts).
@@ -47,8 +60,10 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
  useEffect(()=>{refresh()},[])
  useEffect(()=>{if(!confirm)return;const tm=setTimeout(()=>setConfirm(null),6000);return()=>clearTimeout(tm)},[confirm])
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setMsg(null);try{await fn()}catch(e:any){setMsg({ok:false,text:t(String(e?.message||e).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/,''))})}finally{setBusy(false)}}
- const doExport=()=>run(async()=>{const r=await window.novelReader.backupExport(collectBackup());if(r.ok)setMsg({ok:true,text:t('Backup saved: {path}',{path:r.path||''})})})
- const doImport=()=>run(async()=>{const r=await window.novelReader.backupImport();if(!r.ok||!r.payload)return;if(!window.confirm(t('Replace your current library and settings with this backup ({n})?',{n:plural(r.novels||0,'{n} novel','{n} novels')})))return;await applyBackup(r.payload)})
+ const booksN=ownBooks().length,[withBooks,setWithBooks]=useState(()=>lsGet('backupBooks')!=='0')
+ const doExport=()=>run(async()=>{const r=await window.novelReader.backupExport(await collectFullBackup(withBooks&&booksN>0));if(r.ok)setMsg({ok:true,text:t('Backup saved: {path}',{path:r.path||''})})})
+ const doImport=()=>run(async()=>{const r=await window.novelReader.backupImport();if(!r.ok||!r.payload)return;const own=Object.keys(r.payload.books||{}).length
+  if(!window.confirm(t('Replace your current library and settings with this backup ({n})?',{n:plural(r.novels||0,'{n} novel','{n} novels')+(own?', '+plural(own,'one of your own books, with its text','{n} of your own books, with their text'):'')})))return;await applyBackup(r.payload)})
  const doRestoreAuto=(name:string)=>{if(confirm!==name){setConfirm(name);return}run(async()=>{await applyBackup(await window.novelReader.backupReadAuto(name))})}
  const doBackupNow=()=>run(async()=>{const r=await window.novelReader.backupAuto(collectBackup(),true);setMsg({ok:true,text:r.saved?t('Automatic backup created.'):t('Nothing changed since the last backup.')});refresh()})
  // Android: no files to export there yet, no Windows notifications, no LNReader import.
@@ -78,6 +93,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
   {on('library')&&<>
   {(!android||typeof (window.novelReader as any).backupExport==='function')&&<section className="panel settings-block backup-block"><h2>{t('Backup and restore')}</h2>
    <Help text={t('Your library, reading progress and preferences are stored on this PC. Export a backup file to keep them safe or to move them to another computer.')}/>
+   {booksN>0&&<label className="settings-check backup-books"><input type="checkbox" checked={withBooks} onChange={e=>{setWithBooks(e.target.checked);lsSet('backupBooks',e.target.checked?'1':'0')}}/> {plural(booksN,'With the text of my own book (EPUB / TXT)','With the text of my {n} own books (EPUB / TXT)')}</label>}
    <div className="libraryactions"><button className="primary" disabled={busy} onClick={doExport}>{t('Export a backup…')}</button><button disabled={busy} onClick={doImport}>{t('Restore from a file…')}</button></div>
    {msg&&<div className={'anime-toast '+(msg.ok?'ok':'error')} role="status"><NoticeText text={msg.text}/><button aria-label={t('Dismiss')} onClick={()=>setMsg(null)}>×</button></div>}
    {!android&&<><h3 className="settings-sub">{t('Automatic backups')}</h3>

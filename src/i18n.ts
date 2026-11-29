@@ -1530,6 +1530,23 @@ const FR: Record<string, string> = {
   'blocks the test servers, may work on your connection': 'bloque les serveurs de test, peut marcher chez toi',
   'asks for a check on a phone: tick the box when it opens': 'demande une vérification sur le téléphone : coche la case quand elle s\'ouvre',
   'Use it again: the check opens in the app by itself; tick the box if one appears.': 'Réessaie avec elle : la vérification s\'ouvre toute seule dans l\'appli ; coche la case si elle apparaît.',
+  'With the text of my own book (EPUB / TXT)': 'Avec le texte de mon livre (EPUB / TXT)',
+  'With the text of my {n} own books (EPUB / TXT)': 'Avec le texte de mes {n} livres (EPUB / TXT)',
+  'one of your own books, with its text': 'un de tes livres, avec son texte', '{n} of your own books, with their text': '{n} de tes livres, avec leur texte',
+  'The text of this book is not on this device (it was opened on another one). Get it from your PC, or open the same file here: your place will follow.': 'Le texte de ce livre n\'est pas sur cet appareil (il a été ouvert sur un autre). Récupère-le depuis ton PC, ou ouvre ici le même fichier : ta place suivra.',
+  'Get it from my PC': 'Le récupérer depuis mon PC',
+  'Getting it from your PC… {done} / {total}': 'Récupération depuis ton PC… {done} / {total}',
+  'Getting it from your PC…': 'Récupération depuis ton PC…',
+  'Your PC does not have the text of this book either.': 'Ton PC n\'a pas non plus le texte de ce livre.',
+  'Your PC is not reachable right now: it must be on, with NovelReader open.': 'Ton PC n\'est pas joignable pour l\'instant : il doit être allumé, avec NovelReader ouvert.',
+  'The PC did not recognise this phone. Link it again in Settings.': 'Le PC n\'a pas reconnu ce téléphone. Relie-le à nouveau dans les Réglages.',
+  'Share': 'Partager',
+  'Link copied': 'Lien copié',
+  'Link copied: send it to a friend.': 'Lien copié : envoie-le à un ami.',
+  'Read “{name}” with me on NovelReader: {link}': 'Lis « {name} » avec moi sur NovelReader : {link}',
+  'Opening “{name}”…': 'Ouverture de « {name} »…',
+  'NovelReader does not know the source of this novel ({source}).': 'NovelReader ne connaît pas la source de ce roman ({source}).',
+  'The shared novel could not be opened:': 'Le roman partagé n\'a pas pu s\'ouvrir :',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

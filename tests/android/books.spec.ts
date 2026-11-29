@@ -374,6 +374,21 @@ test('Android: a word chosen by a long press: the bar comes under it (the phone 
   await expect(page.locator('.readerbar')).toBeVisible()
 })
 
+test('Android: share a novel with a friend: the phone\'s share sheet gets the text and its link', async ({ page }) => {
+  await page.addInitScript(() => { if (window !== window.top) return; const w = window as any; w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}), Link: { ...((w.Capacitor.Plugins || {}).Link || {}), take: async () => ({ url: '' }), takeFile: async () => ({}), shareText: async (o: any) => { w.__shared = o } } } })
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
+  await page.locator('main input').first().fill('shadow')
+  await page.locator('main').getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: '＋ Add', exact: true }).click()
+  await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
+  await page.locator('main').getByText('Shadow Slave').first().click()
+  await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
+  await page.locator('.novel-more').getByRole('button', { name: 'Share' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).__shared?.text)).toBe('Read “Shadow Slave” with me on NovelReader: https://madaratn.github.io/NovelReader-Windows/novel/#s=testsrc&sn=Test+Source&p=%2Fnovel%2Fshadow&n=Shadow+Slave&a=Auth')
+  expect(await page.evaluate(() => (window as any).__shared.chooserTitle)).toBe('Share')
+})
+
 // Unfolded phone / tablet: the left menu shows the page names and folds to icons.
 test('Android tablet: the left menu folds and unfolds', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 })
@@ -664,10 +679,12 @@ test('Android: backup saved to a file the person chooses, and restored from one'
     w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}), Files: {
       save: async (o: any) => { w.__files.saved = o; sessionStorage.setItem('__files', JSON.stringify(w.__files)); return { ok: true, path: o.name } },
       open: async () => w.__files.open ? { ok: true, name: 'x.json', text: w.__files.open } : { ok: false, canceled: true } } }
-    if (!localStorage.getItem('library')) localStorage.setItem('library', JSON.stringify([{ id: 'n1', name: 'Shadow Slave', pluginId: 'testsrc', path: '/novel/shadow', chapters: [] }]))
+    if (!localStorage.getItem('library')) localStorage.setItem('library', JSON.stringify([{ id: 'n1', name: 'Shadow Slave', pluginId: 'testsrc', path: '/novel/shadow', chapters: [] }, { id: 'local:0123456789abcdef01234567', name: 'Harbour', source: { id: 'local', name: 'TXT', local: true }, local: { file: 'harbour.txt', format: 'txt' }, chapters: [{ name: 'Chapter 1', path: 'c1' }], chapterCount: 1 }]))
     w.confirm = () => true
   })
   await page.goto('/')
+  // One of the person's own books, its text on the phone.
+  await page.evaluate(() => (window as any).novelReader.offlineSave('local:0123456789abcdef01234567', 'c1', '<p>The harbour lights.</p>', 'Harbour'))
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
   await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
@@ -679,15 +696,20 @@ test('Android: backup saved to a file the person chooses, and restored from one'
   const saved = await page.evaluate(() => (window as any).__files.saved)
   const payload = JSON.parse(saved.text)
   expect(payload.app).toBe('NovelReader'); expect(JSON.parse(payload.data.library)[0].name).toBe('Shadow Slave')
+  expect(payload.books).toEqual({ 'local:0123456789abcdef01234567': { name: 'Harbour', chapters: { c1: '<p>The harbour lights.</p>' } } })
   // A file that is not a backup: refused, nothing changes.
   await page.evaluate(() => { (window as any).__files.open = '{"hello":1}' })
   await block.getByRole('button', { name: 'Restore from a file…' }).click()
   await expect(block.getByRole('status')).toContainText('not a NovelReader backup')
   // A real backup with another library: restored.
-  payload.data.library = JSON.stringify([{ id: 'n2', name: 'Lord of the Mysteries', pluginId: 'testsrc', path: '/novel/lotm', chapters: [] }])
+  const lib = JSON.parse(payload.data.library)
+  payload.data.library = JSON.stringify([{ id: 'n2', name: 'Lord of the Mysteries', pluginId: 'testsrc', path: '/novel/lotm', chapters: [] }, lib[1]])
   await page.evaluate(t => { const w = window as any; w.__files.open = t; sessionStorage.setItem('__files', JSON.stringify(w.__files)) }, JSON.stringify(payload))
+  // (As on another phone: the book's text is not here before the restore.)
+  await page.evaluate(() => (window as any).novelReader.offlineRemove('local:0123456789abcdef01234567'))
   await block.getByRole('button', { name: 'Restore from a file…' }).click()
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('library') || '[]').map((x: any) => x.name))).toEqual(['Lord of the Mysteries'])
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('library') || '[]').map((x: any) => x.name))).toEqual(['Lord of the Mysteries', 'Harbour'])
+  await expect.poll(() => page.evaluate(() => (window as any).novelReader?.offlineGet?.('local:0123456789abcdef01234567', 'c1'))).toBe('<p>The harbour lights.</p>')
 })
 
 test('Android, app closed: the hidden page finds the novels with new chapters, once, through the native bridge', async ({ page }) => {
@@ -761,6 +783,46 @@ test('Android: "Continue on my phone" sent from the PC is offered here and opens
   // Offered once.
   await page.waitForTimeout(7000)
   await expect(page.locator('.incoming-toast')).toHaveCount(0)
+})
+
+test('Android: one of my books opened on the PC: its text comes from the PC through the link, a few chapters at a time', async ({ page }) => {
+  const ID = 'local:0123456789abcdef01234567'
+  const pcBook: Record<string, string> = Object.fromEntries(Array.from({ length: 5 }, (_, i) => ['c' + (i + 1), '<p>Harbour chapter ' + (i + 1) + '.</p>']))
+  let has = true
+  const pcSide = sealedPc('abcdefghjk', (op, data) => {
+    if (op === 'book-get') {
+      if (!has || data?.id !== ID) return { total: 0, from: 0, chapters: [] }
+      const all = Object.keys(pcBook), from = Number(data.from) || 0
+      return { total: all.length, from, chapters: all.slice(from, from + 2).map(p => ({ path: p, html: pcBook[p] })) }
+    }
+    if (op === 'inbox') return { now: Date.now(), items: [] }
+    if (op === 'sync-get') return null
+    return {}
+  })
+  await page.route('http://192.168.1.5:4580/**', async r => { if (!await pcSide.handle(r)) await r.fulfill({ status: 404, body: '' }) })
+  await page.addInitScript(id => {
+    if (localStorage.getItem('pcEngine')) return
+    localStorage.setItem('pcEngine', 'http://192.168.1.5:4580/e/abcdefghjk')
+    localStorage.setItem('library', JSON.stringify([{ id, name: 'Harbour', source: { id: 'local', name: 'TXT', local: true }, local: { file: 'harbour.txt', format: 'txt' }, chapters: Array.from({ length: 5 }, (_, i) => ({ name: 'Chapter ' + (i + 1), path: 'c' + (i + 1) })), chapterCount: 5 }]))
+  }, ID)
+  await page.goto('/')
+  await page.locator('main').getByText('Harbour').first().click()
+  const bar = page.locator('.local-missing')
+  await expect(bar).toContainText('Get it from your PC, or open the same file here')
+  await bar.getByRole('button', { name: 'Get it from my PC' }).click()
+  await expect(page.locator('.local-origin')).toContainText('From your file “harbour.txt”')
+  expect(pcSide.seen.filter(m => m.op === 'book-get').map(m => m.data.from)).toEqual([0, 2, 4])
+  await page.locator('.chapterrow', { hasText: 'Chapter 5' }).click()
+  await expect(page.locator('.readercontent')).toContainText('Harbour chapter 5.')
+  // A book the PC does not have either: said plainly.
+  has = false
+  await page.locator('.backbtn').first().click()
+  await expect(page.locator('.novelhead h1')).toHaveText('Harbour')
+  await page.evaluate(id => (window as any).novelReader.offlineRemove(id), ID)
+  await page.reload()
+  if (!await page.locator('.novelhead').count()) await page.locator('.libcard', { hasText: 'Harbour' }).first().click()
+  await page.locator('.local-missing').getByRole('button', { name: 'Get it from my PC' }).click()
+  await expect(page.locator('.local-missing-err')).toHaveText('Your PC does not have the text of this book either.')
 })
 
 test('Android: read aloud uses the phone voices (paragraph after paragraph, word highlight, Stop on the notification)', async ({ page }) => {
@@ -1036,7 +1098,7 @@ test('Android: a long novel opens around the chapter being read; "Show current c
   // with the other actions of the novel: "Continue" stays alone in sight, and the chapters start higher.
   await expect(page.locator('.novelhead .libraryactions > button')).toHaveText(['Continue · Ch. 800'])
   await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
-  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Show current chapter', 'Change source', 'Export as EPUB'])
+  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Show current chapter', 'Change source', 'Share', 'Export as EPUB'])
   await page.getByRole('button', { name: 'Show current chapter' }).click()
   await expect(page.locator('.chapterrow.current')).toBeInViewport()
   await expect(page.locator('.chapterrow.current')).toContainText('Reading · Ch. 800')

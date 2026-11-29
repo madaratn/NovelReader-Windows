@@ -8,6 +8,7 @@ import{t,plural,getLang}from'../i18n'
 import{lsGet,lsSet}from'../lib/util'
 import{Icon}from'../ui/common'
 import{QrCode}from'./qr'
+import{onAppLink}from'../lib/app-links'
 import{fullShell,shellOf,togglePlayerFull}from'./player-full'
 import{posNow,epKey,nameHue}from'../lib/party-sync'
 import{STREAM_QUALITY,canSend}from'./party-stream'
@@ -138,7 +139,7 @@ export function WatchPartyPanel(){
  const[,relayTick]=useState(0)
  useEffect(()=>{if(!open)return;const f=()=>relayTick(x=>x+1);window.addEventListener('nr-relay-auto',f);loadAutoRelay().then(f);return()=>window.removeEventListener('nr-relay-auto',f)},[open])
  // Invitation links (novelreader://party/CODE): open the panel and join.
- useEffect(()=>{const nr:any=window.novelReader;const handle=(url:string)=>{const m=/^novelreader:\/\/party\/([A-Z0-9]{6})/i.exec(String(url||''));if(!m)return;const c=m[1].toUpperCase();setCode(c);setOpen(true);if(party.snap.status==='ready'&&party.snap.code===c)return;if(partyName())party.join(c);else setTimeout(()=>(document.querySelector('.wp-field input') as HTMLInputElement|null)?.focus(),50)};nr?.takeDeepLink?.().then(handle).catch(()=>{});return nr?.onDeepLink?.(handle)},[])
+ useEffect(()=>onAppLink((url:string)=>{const m=/^novelreader:\/\/party\/([A-Z0-9]{6})/i.exec(String(url||''));if(!m)return false;const c=m[1].toUpperCase();setCode(c);setOpen(true);if(party.snap.status==='ready'&&party.snap.code===c)return true;if(partyName())party.join(c);else setTimeout(()=>(document.querySelector('.wp-field input') as HTMLInputElement|null)?.focus(),50);return true}),[])
  useEffect(()=>{const f=()=>setOpen(true);window.addEventListener('nr-party-open',f);return()=>window.removeEventListener('nr-party-open',f)},[])
  useEffect(()=>{party.panelOpen=open;if(open)party.seen()},[open])
  // (The screen of a watched stream leaves room for this panel on a wide window.)
