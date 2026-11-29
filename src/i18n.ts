@@ -1552,6 +1552,9 @@ const FR: Record<string, string> = {
   'Preferred quality': 'Qualité préférée',
   'Automatic (720p, lighter when the video stalls)': 'Automatique (720p, plus légère si la vidéo bloque)',
   '480p (saves data)': '480p (économise les données)',
+  '{n} more server on its way…': 'Encore {n} serveur en chemin…',
+  '{n} more servers on their way…': 'Encore {n} serveurs en chemin…',
+  'The weekly check runs from servers that many sites turn away. Test your sources below: those that work on your connection come back for {n} days.': 'Le test de la semaine passe par des serveurs que beaucoup de sites refusent. Teste tes sources ci-dessous : celles qui marchent sur ta connexion reviennent pour {n} jours.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

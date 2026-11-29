@@ -96,7 +96,14 @@ export function trackDead(s:ScanStatus,now=Date.now()){
  for(const r of s.results){const k=key(r.name);state.set(k,(state.get(k)??true)&&r.state==='dead')}
  for(const[k,dead]of state){if(dead){if(!seen[k])seen[k]=now}else delete seen[k]}
  localStorage.setItem('deadSources',JSON.stringify(seen))}
+// The person's own test (Sources › Installed sources › Test, features/media.tsx) found it working
+// on their connection: the weekly check, run from data centres that many sites turn away, does not
+// set it aside for HOME_DAYS after that.
+export const HOME_DAYS=14
+export function workedHere(name:string,now=Date.now()):boolean{
+ const k=key(name),h=readJson('videoSourceHealth',{})
+ return Object.values<any>(h&&typeof h==='object'?h:{}).some(x=>x&&x.state==='ok'&&key(String(x.name||''))===k&&now-(Number(x.at)||0)<HOME_DAYS*86400e3)}
 export function setAside(name:string,now=Date.now()):boolean{
  const k=key(name),since=readJson('deadSources',{})[k]
- return!!since&&now-since>=DEAD_DAYS*86400e3&&!readJson('deadKeep',[]).includes(k)}
+ return!!since&&now-since>=DEAD_DAYS*86400e3&&!readJson('deadKeep',[]).includes(k)&&!workedHere(name,now)}
 export function keepSource(name:string){const k=key(name),l:string[]=readJson('deadKeep',[]);if(!l.includes(k))localStorage.setItem('deadKeep',JSON.stringify([...l,k]));window.dispatchEvent(new Event('nr-sources-changed'))}

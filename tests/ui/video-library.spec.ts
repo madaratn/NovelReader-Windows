@@ -755,6 +755,38 @@ test('episode list in order: seasons then episodes, whatever the language of the
   expect(await page.evaluate(() => localStorage.getItem('epOrder'))).toBe('desc')
 })
 
+test('a source the weekly check finds broken but that works at home is not set aside (for two weeks)', async ({ page }) => {
+  const day = 86400e3
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'mediaSearch', 'mediaLangs:Anime': JSON.stringify(['en', 'fr']),
+    deadSources: JSON.stringify({ vostfree: Date.now() - 12 * day, animeflv: Date.now() - 12 * day }),
+    // The person's own test: Vostfree worked two days ago; AnimeFLV worked, but three weeks ago.
+    videoSourceHealth: JSON.stringify({ 'p.vf': { name: 'Vostfree', state: 'ok', at: Date.now() - 2 * day, sourceIds: ['51'] }, 'p.flv': { name: 'AnimeFLV', state: 'ok', at: Date.now() - 21 * day, sourceIds: ['52'] } }) })
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const w = window as any, f = w.novelReader.miwayomiFetch
+    w.__searched = []
+    w.novelReader.sourceStatus = async () => ({ at: new Date().toISOString(), results: [
+      { name: 'Vostfree', pkg: 'p.vf', lang: 'fr', repo: 'r', state: 'dead', detail: 'no stream' },
+      { name: 'AnimeFLV', pkg: 'p.flv', lang: 'en', repo: 'r', state: 'dead', detail: 'no stream' }] })
+    w.novelReader.miwayomiFetch = async (p: string, m?: string, b?: any) => {
+      if (p === '/api/v1/sources') return { anime: [{ id: '51', name: 'Vostfree', lang: 'fr' }, { id: '52', name: 'AnimeFLV', lang: 'en' }] }
+      const sid = /\/anime\/(\d+)\/search/.exec(p)?.[1]
+      if (sid) { w.__searched.push(sid); return [{ title: 'Naruto', url: '/n/' + sid, thumbnail_url: 'https://img.test/n.jpg' }] }
+      return f(p, m, b)
+    }
+  })
+  await page.locator('.sidebar').getByText('Sources', { exact: true }).click()
+  const box = page.locator('.set-aside')
+  await expect(box).toContainText('1 source set aside')
+  await expect(box).toContainText('AnimeFLV')
+  await expect(box).not.toContainText('Vostfree')
+  await expect(box.locator('.set-aside-hint')).toContainText('those that work on your connection come back for 14 days')
+  await page.locator('.qs-open').click().then(()=>page.locator('.qs-all').click())
+  await page.locator('.search-main input').fill('Naruto')
+  await page.locator('.search-main input').press('Enter')
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__searched)).sort()).toEqual(['51'])
+})
+
 test('sources broken for more than 10 days are set aside from searches, listed in Sources, and can be used anyway', async ({ page }) => {
   const day = 86400e3
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'mediaSearch', 'mediaLangs:Anime': JSON.stringify(['en', 'fr']),

@@ -2,7 +2,7 @@
 // global search, detail hero/facts, and the video sources panels.
 import{LangBar,useLangChoice,langOf,langName}from'../ui/lang-bar'
 import React,{useEffect,useMemo,useRef,useState}from'react'
-import{cachedScan,loadScan,scanFor,setAside,keepSource,DEAD_DAYS,SECTIONS,hasOverride,resultFits,setSourceSections,sourceFits,sourceSections,type VideoSection}from'../lib/source-kinds'
+import{cachedScan,loadScan,scanFor,setAside,keepSource,DEAD_DAYS,HOME_DAYS,SECTIONS,hasOverride,resultFits,setSourceSections,sourceFits,sourceSections,type VideoSection}from'../lib/source-kinds'
 import{t,plural,getLang}from'../i18n'
 import{lsGet,lsSet,timeAgo}from'../lib/util'
 import{EmptyState,Help,Cover,Icon,NoticeText,MoreMenu,GenreFilter,useShowMore,SkeletonCards,ViewToggle}from'../ui/common'
@@ -161,6 +161,7 @@ export function SetAsideNotice(){
  if(!names.length)return null
  return <section className="panel set-aside" role="status"><h2>{plural(names.length,'{n} source set aside','{n} sources set aside')}</h2>
   <Help text={t('The weekly check has found these sources not working for more than {n} days. They are left out of searches and Discover so results come faster; they come back by themselves when they work again.',{n:DEAD_DAYS})}/>
+  <p className="set-aside-hint">{t('The weekly check runs from servers that many sites turn away. Test your sources below: those that work on your connection come back for {n} days.',{n:HOME_DAYS})}</p>
   <div className="set-aside-list">{names.map(n=><span key={n} className="set-aside-item"><b>{n}</b><button onClick={()=>keepSource(n)}>{t('Use anyway')}</button></span>)}</div>
  </section>}
 function WeeklyScan({pkg,name}:{pkg:string,name:string}){const[,bump]=useState(0);useEffect(()=>{const f=()=>bump(x=>x+1);window.addEventListener('nr-source-scan',f);loadScan().catch(()=>{});return()=>window.removeEventListener('nr-source-scan',f)},[]);const sc=scanFor(pkg)||scanFor(name),at=cachedScan()?.at;if(!sc)return null;return <><small className={'scan-line '+sc.state}>{(sc.state==='ok'?'✓ ':sc.state==='partial'?'~ ':sc.state==='blocked'?'? ':'✗ ')+t('Weekly check ({date}): {state}',{date:at?new Date(at).toLocaleDateString():'',state:sc.state==='ok'?t('plays videos'):sc.state==='partial'?t('partly works'):sc.state==='blocked'?(/^On Android/.test(sc.detail||'')?t('asks for a check on a phone: tick the box when it opens'):t('blocks the test servers, may work on your connection')):/^On Android/.test(sc.detail||'')?t('does not play on a phone'):t('not responding')})}</small>{sc.state!=='ok'&&!/^On Android/.test(sc.detail||'')&&<AdviceLine msg={sc.detail||''}/>}</>}
@@ -214,7 +215,9 @@ export function VideoSourceHealth(){
  const load=async()=>{const[inst,src]=await Promise.all([engineFetch('/api/v1/extensions/installed'),engineFetch('/api/v1/sources')]);const exts=Array.isArray(inst)?inst:(inst?.extensions||inst?.items||[]);const anime=Array.isArray(src)?src:(src?.anime||src?.sources||[]);return exts.filter((e:any)=>e&&e.pkg).map((e:any)=>({pkg:String(e.pkg),name:String(e.name||e.pkg).replace(/^Aniyomi:\s*/i,''),sources:anime.filter((s:any)=>String(s.pkg||'')===String(e.pkg)),state:'idle' as const}))}
  const test=async()=>{setRunning(true);setMsg('');setConfirm(false);try{const list=await load();setRows(list.map(r=>({...r,state:'testing',step:''})));const queue=[...list],saved:any={}
    await Promise.all(Array.from({length:4},async()=>{while(queue.length){const r=queue.shift()!;const res=await checkExtension(r,step=>setRows(rs=>rs.map(x=>x.pkg===r.pkg?{...x,step}:x)));saved[r.pkg]={name:r.name,state:res.state,detail:res.detail,error:res.error,at:Date.now(),sourceIds:r.sources.map((x:any)=>String(x.id))};setRows(rs=>rs.map(x=>x.pkg===r.pkg?{...x,...res,step:''}:x))}}))
-   lsSet('videoSourceHealth',JSON.stringify(saved));lsSet('videoSourceHealthAt',String(Date.now()))}catch(e:any){setMsg(String(e?.message||e))}finally{setRunning(false)}}
+   lsSet('videoSourceHealth',JSON.stringify(saved));lsSet('videoSourceHealthAt',String(Date.now()))
+   // (A source that works here is no longer set aside: the list above is drawn again.)
+   window.dispatchEvent(new Event('nr-sources-changed'))}catch(e:any){setMsg(String(e?.message||e))}finally{setRunning(false)}}
  const uninstall=async(pkgs:string[])=>{let n=0;for(const pkg of pkgs){try{await engineFetch('/api/v1/extensions/uninstall','POST',{pkg});n++}catch{}}setRows(rs=>rs.filter(r=>!pkgs.includes(r.pkg)));try{const h=JSON.parse(lsGet('videoSourceHealth')||'{}');for(const p of pkgs)delete h[p];lsSet('videoSourceHealth',JSON.stringify(h))}catch{}setConfirm(false);setMsg(plural(n,'{n} source removed.','{n} sources removed.'))}
  const dead=rows.filter(r=>r.state==='dead'),okN=rows.filter(r=>r.state==='ok').length,warnN=rows.filter(r=>r.state==='warn').length,done=rows.filter(r=>r.state==='ok'||r.state==='dead'||r.state==='warn').length,at=Number(lsGet('videoSourceHealthAt'))||0
  const tested=rows.some(r=>r.state!=='idle')
