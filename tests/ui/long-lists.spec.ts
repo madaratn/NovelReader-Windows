@@ -63,7 +63,8 @@ test('on a phone the page scrolls: the list starts a little before the current c
   expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(0)
   expect(await rowsDrawn(page)).toBeLessThanOrEqual(260)
   await expect(page.locator('.chapterrow').first()).toContainText('Chapter 1460')
-  // "Show current chapter" brings it to the middle of the screen.
+  // "Show current chapter" (under "⋯" on a phone) brings it to the middle of the screen.
+  await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('button', { name: 'Show current chapter' }).click()
   await expect(page.locator('.chapterrow.current')).toBeInViewport()
   // The earlier chapters: a button over the first row; they are added above it and nothing moves.

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { t, plural } from '../i18n'
+import { t, plural, getLang } from '../i18n'
 import { readableBlocks } from './reader'
 import { lsGet, lsSet, timeAgo } from '../lib/util'
 import { Icon } from '../ui/common'
+import { TRANSLATE_LANGS, translateTarget } from './translate'
 
 // ---- Bookmarks, highlights and notes -------------------------------------------------
 // Stored in localStorage ('annotations'), so they are included in backups and
@@ -107,34 +108,69 @@ export function ChapterHighlights({ rootRef, novelId, chapterPath, contentKey }:
 }
 
 /** Floating bar shown over a text selection in the chapter. */
+// A word or a sentence selected: highlighted, noted, or translated in place (with, for a single word,
+// its page in the dictionary). On a phone the selection is made by a long press: the bar comes
+// with it, under the words (the phone's own Copy / Share menu is above them).
 export function SelectionToolbar({ rootRef, ctx }: { rootRef: React.RefObject<HTMLElement | null>, ctx: { novelId: string, novelName: string, chapterPath: string, chapterIndex: number, chapterTitle: string } }) {
-  const [pos, setPos] = useState<{ x: number, y: number } | null>(null), [noting, setNoting] = useState(false), [note, setNote] = useState(''), [saved, setSaved] = useState('')
-  const anchor = useRef<ReturnType<typeof anchorFromSelection>>(null), bar = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ x: number, y: number, below: boolean } | null>(null), [noting, setNoting] = useState(false), [note, setNote] = useState(''), [saved, setSaved] = useState('')
+  const [tr, setTr] = useState<null | { text: string, lang: string, busy: boolean, out?: string, err?: string }>(null)
+  const anchor = useRef<ReturnType<typeof anchorFromSelection>>(null), bar = useRef<HTMLDivElement>(null), selText = useRef(''), barTouched = useRef(0)
   useEffect(() => {
     const root = rootRef.current; if (!root) return
     const check = () => setTimeout(() => {
       const a = anchorFromSelection(root)
-      if (!a) { if (!bar.current?.contains(document.activeElement)) { setPos(null); setNoting(false) } return }
-      anchor.current = a
-      const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect()
-      setPos({ x: Math.min(window.innerWidth - 170, Math.max(170, r.left + r.width / 2)), y: Math.max(70, r.top) })
+      // (A tap on the bar itself may drop the selection on some phones: the bar stays for that tap.)
+      if (!a) { if (!bar.current?.contains(document.activeElement) && Date.now() - barTouched.current > 800) { setPos(null); setNoting(false) } return }
+      const whole = (window.getSelection()?.toString() || a.text).replace(/\s+/g, ' ').trim() // (to translate: all of it, even over several paragraphs)
+      if (selText.current !== whole) setTr(null)
+      anchor.current = a; selText.current = whole
+      const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect(), touch = matchMedia('(pointer: coarse)').matches
+      setPos({ x: Math.min(window.innerWidth - 170, Math.max(170, r.left + r.width / 2)), y: touch ? Math.min(window.innerHeight - 90, r.bottom) : Math.max(70, r.top), below: touch })
     }, 10)
     const hide = () => { if (!noting) setPos(null) }
-    root.addEventListener('mouseup', check); root.addEventListener('keyup', check)
+    // (A selection made by touch, or its handles moved, sends no mouseup: followed as it changes.
+    // With a mouse, not while the button is still held: the bar comes when it is let go.)
+    let idle: any = null, mouseHeld = false
+    const changed = () => { if (mouseHeld) return; const sel = window.getSelection(); if (!sel || !sel.rangeCount || !root.contains(sel.anchorNode)) { if (!sel?.toString()) check(); return } clearTimeout(idle); idle = setTimeout(check, 250) }
+    const down = (e: PointerEvent) => { if (e.pointerType === 'mouse') mouseHeld = true }
+    const up = () => { if (mouseHeld) { mouseHeld = false; changed() } }
+    root.addEventListener('mouseup', check); root.addEventListener('keyup', check); root.addEventListener('touchend', check); root.addEventListener('pointerdown', down)
+    window.addEventListener('pointerup', up, true)
+    document.addEventListener('selectionchange', changed)
     window.addEventListener('scroll', hide, { passive: true })
-    return () => { root.removeEventListener('mouseup', check); root.removeEventListener('keyup', check); window.removeEventListener('scroll', hide) }
+    return () => { root.removeEventListener('mouseup', check); root.removeEventListener('keyup', check); root.removeEventListener('touchend', check); root.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up, true); document.removeEventListener('selectionchange', changed); window.removeEventListener('scroll', hide); clearTimeout(idle) }
   }, [rootRef, noting])
+  const translate = async (lang: string) => {
+    const text = selText.current.slice(0, 1500); if (!text) return
+    setTr({ text, lang, busy: true })
+    // (The translation service reads HTML: the text goes in escaped and comes back as plain text.)
+    const html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    try { const out = await (window as any).novelReader.translate({ texts: [html], to: lang }); const plain = new DOMParser().parseFromString(String(out?.[0] ?? ''), 'text/html').body.textContent || ''; setTr(cur => cur && cur.text === text ? { text, lang, busy: false, out: plain } : cur) }
+    catch (e: any) { setTr(cur => cur && cur.text === text ? { text, lang, busy: false, err: String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') } : cur) }
+  }
+  const word = selText.current, single = !!word && word.length <= 40 && !/\s/.test(word)
+  const canTranslate = typeof (window as any).novelReader?.translate === 'function' && word.length > 0
   useEffect(() => { if (!saved) return; const tm = setTimeout(() => setSaved(''), 1800); return () => clearTimeout(tm) }, [saved])
   const save = (color: HighlightColor, withNote?: string) => {
     const a = anchor.current; if (!a) return
     addAnnotation({ ...ctx, kind: 'highlight', para: a.para, start: a.start, end: a.end, text: a.text.slice(0, 1000), color, note: withNote?.trim() || undefined })
-    window.getSelection()?.removeAllRanges(); setPos(null); setNoting(false); setNote(''); setSaved(withNote ? t('Note saved') : t('Highlighted'))
+    window.getSelection()?.removeAllRanges(); setPos(null); setNoting(false); setNote(''); setTr(null); setSaved(withNote ? t('Note saved') : t('Highlighted'))
   }
   return <>
-    {pos && <div className="selbar" ref={bar} style={{ left: pos.x, top: pos.y }} role="toolbar" aria-label={t('Highlight')} onMouseDown={e => { if (!(e.target as HTMLElement).closest('textarea')) e.preventDefault() }}>
+    {pos && <div className={'selbar' + (pos.below ? ' below' : '') + (tr ? ' with-tr' : '')} ref={bar} style={{ left: tr ? (() => { const h = Math.min(195, window.innerWidth / 2 - 12); return Math.min(window.innerWidth - h, Math.max(h, pos.x)) })() : pos.x, top: pos.y }} role="toolbar" aria-label={t('Highlight')} onPointerDown={() => { barTouched.current = Date.now() }} onMouseDown={e => { if (!(e.target as HTMLElement).closest('textarea,select')) e.preventDefault() }}>
       {!noting ? <>
         {HL_COLORS.map(c => <button key={c} className={'selcolor c-' + c} aria-label={t('Highlight') + ' (' + t(c) + ')'} title={t('Highlight')} onClick={() => save(c)} />)}
         <button className="seltext" onClick={() => setNoting(true)}>{t('Add a note…')}</button>
+        {canTranslate && <button className="seltr-btn" aria-expanded={!!tr} onClick={() => tr ? setTr(null) : translate(translateTarget())}>{t('Translate')}</button>}
+        {tr && <div className="seltr" role="status" aria-live="polite">
+          {tr.busy ? <span className="seltr-busy"><span className="spinner" aria-hidden="true" />{t('Translating…')}</span>
+            : tr.err ? <span className="seltr-err">{t('Translation failed:')} {tr.err}</span>
+            : <p className="seltr-out" lang={tr.lang} dir="auto">{tr.out}</p>}
+          <div className="seltr-tools">
+            <label><span>{t('Into')}</span><select value={tr.lang} onChange={e => { lsSet('translateTo', e.target.value); translate(e.target.value) }}>{TRANSLATE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            {single && <a href={'https://' + (getLang() === 'fr' ? 'fr' : 'en') + '.wiktionary.org/wiki/' + encodeURIComponent(word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))} target="_blank" rel="noreferrer">{t('In the dictionary')}</a>}
+          </div>
+        </div>}
       </> : <div className="selnote">
         <textarea autoFocus value={note} placeholder={t('Your note')} onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save('yellow', note); if (e.key === 'Escape') { setNoting(false); setPos(null) } }} />
         <div><button onClick={() => { setNoting(false) }}>{t('Cancel')}</button><button className="primary" onClick={() => save('yellow', note)}>{t('Save')}</button></div>
