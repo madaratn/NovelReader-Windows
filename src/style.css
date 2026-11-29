@@ -2103,3 +2103,25 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .player-trackbar .servers-coming .spinner{width:12px;height:12px;margin-right:6px}
 /* The weekly check is from data centres: a test from home brings a source back (features/media.tsx). */
 .set-aside-hint{margin:4px 0 10px;color:var(--text-2);font-size:var(--fs-sm)}
+/* Settings of a video source, under its row (features/source-settings.tsx). */
+.health-btns{display:inline-flex;align-items:center;gap:6px}
+.health-settings{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px}
+.health-settings[aria-expanded="true"]{border-color:var(--line-accent-strong)}
+.source-settings{margin:-2px 0 6px 22px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised)}
+.source-settings-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
+.source-settings-head b{flex:1 1 auto;min-width:0}
+.source-settings-head label{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.source-settings-close{min-height:32px;padding:0 12px}
+.pref-list{display:flex;flex-direction:column;gap:2px}
+.pref-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.pref-row:first-child{border-top:0}
+.pref-row .pref-text{flex:1 1 220px;min-width:0}
+.pref-row .pref-text small{display:block;margin-top:2px;color:var(--text-3);font-size:var(--fs-xs);white-space:normal}
+.pref-row select,.pref-edit input{min-height:36px;max-width:100%;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--text);font:inherit}
+.pref-edit{display:inline-flex;flex-wrap:wrap;gap:6px;flex:1 1 260px;min-width:0}
+.pref-edit input{flex:1 1 200px;min-width:0}
+.pref-switch input{width:18px;height:18px;margin:0}
+.pref-saved{color:var(--text-ok,var(--text-2));font-size:var(--fs-sm)}
+.pref-multi{color:var(--text-2)}
+.source-settings-note{margin:8px 0 0;color:var(--text-3);font-size:var(--fs-sm)}
+.source-settings-error{margin:6px 0;color:var(--text-danger)}

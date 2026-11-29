@@ -104,6 +104,7 @@ fun Application.registerApi() {
     registerAnimeApi()
     registerStreamingApi()
     registerExtensionApi()
+    registerSourcePrefsApi()
     registerFavoritesApi()
     registerWatchApi()
     registerCastApi()

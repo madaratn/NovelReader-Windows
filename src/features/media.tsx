@@ -14,6 +14,7 @@ import{forYou,seedsOf,type ForYou}from'../lib/recommend'
 import{genreAllowed}from'../lib/parental'
 import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,seasonNo,seasonOrder,seasonHasName,plainName,orderedEpisodes,fetchEpisodes,fetchDetails,cleanEngineError,readWatchStats,watchDayKey,watchedCount,type MediaKind}from'../lib/media'
 import{engineFetch}from'../lib/engine'
+import{SourceSettings}from'./source-settings'
 import{sourceAdvice}from'../lib/source-advice'
 import{catalogByGenre,genresFor,type CatalogTitle}from'../lib/genre-catalog'
 // ---- Media libraries: mirror the polished Books library UX -----------------
@@ -209,7 +210,7 @@ export async function checkExtension(r:{sources:any[]},onStep?:(s:string)=>void)
  return best
 }
 export function VideoSourceHealth(){
- const[rows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(false),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState('')
+ const[rows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(false),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState(''),[open,setOpen]=useState<string|null>(null)
  // Show the installed sources (and their sections) before any test.
  useEffect(()=>{if(!rows.length)load().then(list=>setRows(rs=>rs.length?rs:list)).catch(()=>{})},[])
  const load=async()=>{const[inst,src]=await Promise.all([engineFetch('/api/v1/extensions/installed'),engineFetch('/api/v1/sources')]);const exts=Array.isArray(inst)?inst:(inst?.extensions||inst?.items||[]);const anime=Array.isArray(src)?src:(src?.anime||src?.sources||[]);return exts.filter((e:any)=>e&&e.pkg).map((e:any)=>({pkg:String(e.pkg),name:String(e.name||e.pkg).replace(/^Aniyomi:\s*/i,''),sources:anime.filter((s:any)=>String(s.pkg||'')===String(e.pkg)),state:'idle' as const}))}
@@ -222,7 +223,8 @@ export function VideoSourceHealth(){
  const dead=rows.filter(r=>r.state==='dead'),okN=rows.filter(r=>r.state==='ok').length,warnN=rows.filter(r=>r.state==='warn').length,done=rows.filter(r=>r.state==='ok'||r.state==='dead'||r.state==='warn').length,at=Number(lsGet('videoSourceHealthAt'))||0
  const tested=rows.some(r=>r.state!=='idle')
  return <section className="panel source-health"><div className="engine-row"><div><h2>{t('Installed sources')}</h2><p>{tested?(running?t('Testing {done} / {total} sources…',{done,total:rows.length}):t('{ok} working, {warn} partly working, {dead} not responding.',{ok:okN,warn:warnN,dead:dead.length})+(at&&!running?' · '+t('Checked {when}',{when:timeAgo(at)}):'')):t('Check which installed sources still work, and remove the ones that are down.')}</p></div><button className={tested?'':'primary'} disabled={running} onClick={test}>{running?t('Testing…'):tested?t('Test again'):t('Test my sources')}</button></div>
-  {rows.length>0&&<div className="health-list">{rows.map(r=><div key={r.pkg} className={'health-row '+r.state}><span className="health-dot" aria-hidden="true"/><div><b>{r.name}</b>{r.state==='testing'&&r.step?<small>{r.step}</small>:r.detail?<small className="health-steps">{r.detail}</small>:<WeeklyScan pkg={r.pkg} name={r.name}/>}{(r.state==='dead'||r.state==='warn')&&r.error&&<AdviceLine msg={r.error}/>}</div><SectionChips name={r.name}/><span className="health-state">{r.state==='testing'?t('Testing…'):r.state==='ok'?t('Plays'):r.state==='warn'?t('Partly'):r.state==='dead'?t('Not responding'):''}</span>{r.state==='dead'&&<button className="removebtn" onClick={()=>uninstall([r.pkg])}>{t('Uninstall')}</button>}</div>)}</div>}
+  {rows.length>0&&<div className="health-list">{rows.map(r=><React.Fragment key={r.pkg}><div className={'health-row '+r.state}><span className="health-dot" aria-hidden="true"/><div><b>{r.name}</b>{r.state==='testing'&&r.step?<small>{r.step}</small>:r.detail?<small className="health-steps">{r.detail}</small>:<WeeklyScan pkg={r.pkg} name={r.name}/>}{(r.state==='dead'||r.state==='warn')&&r.error&&<AdviceLine msg={r.error}/>}</div><SectionChips name={r.name}/><span className="health-state">{r.state==='testing'?t('Testing…'):r.state==='ok'?t('Plays'):r.state==='warn'?t('Partly'):r.state==='dead'?t('Not responding'):''}</span><span className="health-btns">{r.sources.length>0&&<button className="health-settings" aria-expanded={open===r.pkg} aria-label={t('Settings of {name}',{name:r.name})} onClick={()=>setOpen(o=>o===r.pkg?null:r.pkg)}><Icon name="gear"/>{t('Settings')}</button>}{r.state==='dead'&&<button className="removebtn" onClick={()=>uninstall([r.pkg])}>{t('Uninstall')}</button>}</span></div>
+   {open===r.pkg&&<SourceSettings name={r.name} sources={r.sources.map((x:any)=>({id:String(x.id),name:x.name,lang:x.lang}))} onClose={()=>setOpen(null)}/>}</React.Fragment>)}</div>}
   {!running&&dead.length>0&&<div className="libraryactions health-actions">{confirm?<><span>{plural(dead.length,'Uninstall {n} source that is not responding?','Uninstall {n} sources that are not responding?')}</span><button className="removebtn" onClick={()=>uninstall(dead.map(r=>r.pkg))}>{t('Yes, uninstall')}</button><button onClick={()=>setConfirm(false)}>{t('Cancel')}</button></>:<button className="removebtn" onClick={()=>setConfirm(true)}>{plural(dead.length,'Remove {n} dead source','Remove {n} dead sources')}</button>}</div>}
   {msg&&<p className="lib-update-status" role="status">{msg}</p>}
  </section>

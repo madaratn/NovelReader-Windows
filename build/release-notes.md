@@ -1,3 +1,10 @@
+## NovelReader 0.54.0
+
+- **Les réglages de chaque source.** Dans Sources › Mes sources › Sources installées, le bouton « Réglages » ouvre les options de la source elle-même : langue (VF ou VOSTFR), qualité, lecteur préféré, adresse du site… Chaque changement est enregistré tout de suite et sert dès la prochaine recherche ou le prochain épisode, sur PC comme sur téléphone.
+- **Un site qui a déménagé.** Quand une source échoue parce que son site a changé d'adresse, le conseil te propose maintenant de mettre la nouvelle adresse dans ses réglages, au lieu de seulement la supprimer.
+
+---
+
 ## NovelReader 0.53.0
 
 - **Passer l'intro et le générique sur presque tous les animés.** Quand la source n'indique pas ces moments, le lecteur les demande à AniSkip, une base gratuite où les spectateurs les marquent : « Passer l'intro », « Passer le générique » et « Passer le résumé » apparaissent au bon moment. Le compte à rebours vers l'épisode suivant démarre aussi au début du générique de fin. Si tu as coché « Passer les génériques de début tout seul », ça marche aussi avec ces moments-là.
