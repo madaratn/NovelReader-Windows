@@ -107,6 +107,7 @@ export function directStreams(w:any=window){
 // Backup file (FilesPlugin.java): saved where the person chooses, restored from a
 // file they pick. Same checks and answers as the PC (electron/backup.cjs).
 const files=()=>(window as any).Capacitor?.Plugins?.Files
+let openedBook:{path:string,name:string}|null=null // (a book opened with the app while it ran: LinkPlugin "file")
 export function checkBackup(payload:any){
  if(!payload||typeof payload!=='object'||payload.app!=='NovelReader'||payload.version!==1)throw Error('This file is not a NovelReader backup.')
  const data=payload.data;if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The backup is damaged (no data).')
@@ -156,6 +157,8 @@ export function installAndroidBridge(version:string,ios=false){
    const b=await r.blob();if(b.size>25*1024*1024)throw Error('This picture is too large.')
    return{type:/^image\//.test(b.type)&&b.type!=='image/svg+xml'?b.type:'image/jpeg',data:new Uint8Array(await b.arrayBuffer())}},
   // A chapter scrolling by itself: the screen stays on meanwhile.
+  // A file the person saves (a novel exported as EPUB): where to is asked by the system.
+  saveFile:async(o:{name:string,type:string,data:Uint8Array})=>{let b='';for(let i=0;i<o.data.length;i+=0x8000)b+=String.fromCharCode.apply(null,Array.from(o.data.subarray(i,i+0x8000)));const r=await files()?.save?.({name:o.name,type:o.type||'application/octet-stream',data:btoa(b)});return r?.ok?{ok:true,path:String(r.path||o.name)}:{ok:false,canceled:!!r?.canceled}},
   keepAwake:async(on:boolean)=>{await (window as any).Capacitor?.Plugins?.Player?.keepAwake?.({on:!!on});return !!on},
   offlineSave:offline.save,offlineGet:offline.get,offlineList:offline.list,offlineRemove:offline.remove,offlineUsage:offline.usage,offlineClear:offline.clear,
   miwayomiStatus,miwayomiFetch,
@@ -164,6 +167,11 @@ export function installAndroidBridge(version:string,ios=false){
   subsSearch,subsFetch,
   // Invitations to a watch party (novelreader://party/CODE, LinkPlugin.java): the link the app was
   // opened with, and the ones opened while it runs. The invitation itself is a small web page.
+  // A book opened with the app from elsewhere (LinkPlugin.java copies it into the app's cache).
+  takeOpenedBook:async()=>{try{const L=(window as any).Capacitor?.Plugins?.Link,r=openedBook||await L?.takeFile?.();openedBook=null;if(!r?.path)return null
+   const C=(window as any).Capacitor,res=await fetch(C?.convertFileSrc?C.convertFileSrc('file://'+r.path):'file://'+r.path);if(!res.ok)return null
+   return{name:String(r.name||'book.epub'),data:new Uint8Array(await res.arrayBuffer())}}catch{return null}},
+  onOpenedBook:(cb:()=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Link;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('file',(e:any)=>{openedBook=e;try{cb()}catch{}})).then(x=>{h=x;if(off)x?.remove?.()});return()=>{off=true;h?.remove?.()}},
   takeDeepLink:async()=>{try{return String((await (window as any).Capacitor?.Plugins?.Link?.take?.())?.url||'')}catch{return''}},
   inviteBase:async()=>'https://madaratn.github.io/NovelReader-Windows/party/#',
   onDeepLink:(cb:(url:string)=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Link;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('open',(e:any)=>{try{cb(String(e?.url||''))}catch{}})).then(x=>{h=x;if(off)h?.remove?.()}).catch(()=>{});return()=>{off=true;h?.remove?.()}},

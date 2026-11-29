@@ -17,7 +17,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Saves a text file where the person chooses (backup export) and reads one they pick (restore). */
+/** Saves a file where the person chooses (backup export: text; a novel as EPUB: binary, in base64)
+ *  and reads one they pick (restore). */
 @CapacitorPlugin(name = "Files")
 public class FilesPlugin extends Plugin {
     static final long MAX_BYTES = 80L * 1024 * 1024;
@@ -31,7 +32,7 @@ public class FilesPlugin extends Plugin {
 
     @PluginMethod
     public void save(PluginCall call) {
-        if (call.getString("text") == null) { call.reject("Nothing to save."); return; }
+        if (call.getString("text") == null && call.getString("data") == null) { call.reject("Nothing to save."); return; }
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(call.getString("type", "application/json"));
@@ -46,11 +47,12 @@ public class FilesPlugin extends Plugin {
         JSObject r = new JSObject();
         if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) { r.put("ok", false); r.put("canceled", true); call.resolve(r); return; }
         Uri u = data.getData();
+        String data = call.getString("data");
         String text = call.getString("text", "");
         new Thread(() -> {
             try (OutputStream out = getContext().getContentResolver().openOutputStream(u, "wt")) {
                 if (out == null) throw new java.io.IOException("no stream");
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.write(data != null ? android.util.Base64.decode(data, android.util.Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 r.put("ok", true); r.put("path", nameOf(u));
                 call.resolve(r);

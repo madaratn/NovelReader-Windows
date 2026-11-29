@@ -22,3 +22,19 @@ test('offline chapters: save, read, list, usage, remove', async () => {
   await store.clearAll()
   assert.equal((await store.usage()).chapters, 0)
 })
+
+test('books opened from files ("local:" ids) are not downloads: "clear" keeps them, usage does not count them', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr-offline-'))
+  const store = createOfflineStore({ app: { getPath: () => dir } })
+  await store.save('royalroad:/fiction/1', '/c/1', '<p>Downloaded</p>')
+  await store.save('local:0123456789abcdef01234567', 'c1', '<p>My own book</p>', 'My book')
+  await store.save('local:0123456789abcdef01234567', 'c2', '<p>Its second chapter</p>')
+  assert.deepEqual(await store.usage().then(u => [u.chapters, u.novels]), [1, 1])
+  await store.clearAll()
+  assert.equal(await store.get('royalroad:/fiction/1', '/c/1'), null)
+  assert.equal(await store.get('local:0123456789abcdef01234567', 'c2'), '<p>Its second chapter</p>')
+  assert.deepEqual((await store.list('local:0123456789abcdef01234567')).sort(), ['c1', 'c2'])
+  // Removing the book itself (from its own page) does remove it.
+  await store.remove('local:0123456789abcdef01234567')
+  assert.deepEqual(await store.list('local:0123456789abcdef01234567'), [])
+})

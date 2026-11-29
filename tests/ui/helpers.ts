@@ -111,8 +111,11 @@ export async function setup(page: Page, s: Setup = {}) {
       offlineGet: async (novelId: string, path: string) => (JSON.parse(sessionStorage.getItem('__offline') || '{}')[novelId] || {})[path] ?? null,
       offlineList: async (novelId: string) => Object.keys(JSON.parse(sessionStorage.getItem('__offline') || '{}')[novelId] || {}),
       offlineRemove: async (novelId: string) => { const o = JSON.parse(sessionStorage.getItem('__offline') || '{}'); delete o[novelId]; sessionStorage.setItem('__offline', JSON.stringify(o)); return true },
-      offlineUsage: async () => { const o = JSON.parse(sessionStorage.getItem('__offline') || '{}'); const n = Object.values(o).reduce((a: number, x: any) => a + Object.keys(x).length, 0); return { bytes: n * 4000, chapters: n, novels: Object.keys(o).length } },
-      offlineClear: async () => { sessionStorage.removeItem('__offline'); return true },
+      offlineUsage: async () => { const o = JSON.parse(sessionStorage.getItem('__offline') || '{}'); for (const k of Object.keys(o)) if (k.startsWith('local:')) delete o[k]; const n = Object.values(o).reduce((a: number, x: any) => a + Object.keys(x).length, 0); return { bytes: n * 4000, chapters: n, novels: Object.keys(o).length } },
+      offlineClear: async () => { const o = JSON.parse(sessionStorage.getItem('__offline') || '{}'); for (const k of Object.keys(o)) if (!k.startsWith('local:')) delete o[k]; sessionStorage.setItem('__offline', JSON.stringify(o)); return true },
+      // A file the person saves (an EPUB): kept for the test to read.
+      saveFile: async (o: any) => { if (w.__saveCancel) return { ok: false, canceled: true }; w.__saved = { name: o.name, type: o.type, data: Array.from(o.data as Uint8Array) }; return { ok: true, path: 'C:/Users/test/Documents/' + o.name } },
+      revealFile: async (path: string) => { w.__revealed = path; return true },
       importLNReader: async () => (w.__lnImport || { ok: false, canceled: true }),
       // Folder sync: the 'cloud file' lives in sessionStorage; tests can play the other PC.
       syncStatus: async () => { const c = JSON.parse(sessionStorage.getItem('__syncCfg') || '{}'); const f = JSON.parse(sessionStorage.getItem('__syncFile') || 'null'); return { enabled: !!c.folder, folder: c.folder || null, file: c.folder ? c.folder + '/NovelReader/library-sync.json' : null, deviceId: 'this-pc', deviceName: 'THIS-PC', remote: f ? { deviceName: f.deviceName, deviceId: f.deviceId, at: f.at } : null } },

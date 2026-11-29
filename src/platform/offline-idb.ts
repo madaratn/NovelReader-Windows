@@ -11,6 +11,7 @@ export const offline={
  async get(novelId:string,path:string){const r:any=await tx('readonly',s=>s.get(novelId+'\u0000'+path));return r?r.html:null},
  async list(novelId:string){const rows:any[]=await tx('readonly',s=>s.index('novel').getAll(novelId));return(rows||[]).map(r=>r.path)},
  async remove(novelId:string){const rows:any[]=await tx('readonly',s=>s.index('novel').getAllKeys(novelId));await tx('readwrite',s=>{for(const k of rows||[])s.delete(k)});return true},
- async usage(){const rows:any[]=await tx('readonly',s=>s.getAll());const novels=new Set((rows||[]).map(r=>r.novelId));return{bytes:(rows||[]).reduce((a,r)=>a+r.html.length*2,0),chapters:(rows||[]).length,novels:novels.size}},
- async clear(){await tx('readwrite',s=>s.clear());return true}
+ async usage(){const rows:any[]=(await tx<any[]>('readonly',s=>s.getAll())||[]).filter((r:any)=>!String(r.novelId).startsWith('local:'));const novels=new Set((rows||[]).map(r=>r.novelId));return{bytes:(rows||[]).reduce((a,r)=>a+r.html.length*2,0),chapters:(rows||[]).length,novels:novels.size}},
+ // (Books opened from the person's own files, "local:" ids, are not downloads: kept.)
+ async clear(){const rows:any[]=await tx('readonly',s=>s.getAll());const drop=(rows||[]).filter((r:any)=>!String(r.novelId).startsWith('local:')).map((r:any)=>r.key);await tx('readwrite',s=>{for(const k of drop)s.delete(k)});return true}
 }
