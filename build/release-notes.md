@@ -1,3 +1,12 @@
+## NovelReader 0.52.0
+
+- **Les vidéos démarrent plus vite.** Le lecteur n'attend plus que tous les serveurs d'un épisode aient répondu (jusqu'à 25 s pour le plus lent). Il se lance avec les premiers, ou tout de suite avec ton serveur habituel dès qu'il est là. Les autres s'ajoutent à la liste pendant que tu regardes, sans couper la vidéo : « Encore 2 serveurs en chemin… » te le dit.
+- **Tes tests de sources comptent.** Le test de la semaine passe par des serveurs que beaucoup de sites refusent. Teste tes sources dans Sources › Mes sources › Tester mes sources : une source qui marche sur ta connexion n'est plus mise de côté pendant 14 jours.
+- **Changer d'épisode en route.** Si tu passes à un autre épisode pendant qu'un serveur répond encore, sa réponse tardive ne se mélange plus au nouvel épisode.
+- **Des sources qui plantaient pour rien.** Certaines sources lisaient le nom de l'épisode sans l'avoir (« lateinit property name ») : il leur est maintenant donné.
+
+---
+
 ## NovelReader 0.51.0
 
 - **Fini les changements de serveur en boucle.** Quand un serveur ne marche pas, le lecteur en essaie un autre tout seul, mais 3 fois au plus et jamais deux fois le même ; ensuite, il te dit quoi faire. Un serveur que tu choisis toi-même n'est plus quitté tout seul, sauf si l'appareil ne peut pas du tout l'afficher. La vérification « pas d'image » ne se fait plus quand la vidéo n'est pas à l'écran.

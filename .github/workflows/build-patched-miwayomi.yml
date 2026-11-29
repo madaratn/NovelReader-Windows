@@ -729,6 +729,99 @@ jobs:
               raise SystemExit("videos response anchor not found")
           p.write_text(s.replace(marker, replacement, 1))
 
+      - name: One server at a time, as the list gave it (progressive start)
+        shell: python
+        run: |
+          from pathlib import Path
+          # Progressive start: the interface asks for the list of servers of an episode (/hosters),
+          # then for each server's videos alone (POST /hosterVideos), and plays the first good one
+          # instead of waiting for the slowest (up to 25 s). A server is rebuilt as the list gave it,
+          # with its name and data: many sources pick the extractor from the name.
+          api = Path("miwayomi/server/src/main/kotlin/miwayomi/api")
+          model = Path("miwayomi/source-api/src/main/kotlin/eu/kanade/tachiyomi/animesource/model")
+          nl = chr(10)
+
+          def edit(p, old, new, what, count=1):
+              s = p.read_text()
+              n = s.count(old)
+              if n == 0 or (count > 0 and n != count):
+                  raise SystemExit(what + ": anchor found " + str(n) + " times in " + str(p))
+              p.write_text(s.replace(old, new))
+
+          # The data of a server goes out with it; "legacy" says the source has no list of servers
+          # (and that this engine knows the per-server route).
+          edit(api / "Dtos.kt",
+               nl.join(["    val lazy: Boolean,", "    val videoList: List<VideoDto>?,", ")"]),
+               nl.join(["    val lazy: Boolean,", "    val videoList: List<VideoDto>?,", "    val internalData: String,", ")", "",
+                        "@Serializable", "data class HosterVideosReqDto(", '    val url: String = "",', '    val name: String = "",',
+                        '    val data: String = "",', "    val lazy: Boolean = false,", ")"]),
+               "hoster DTO")
+          edit(api / "Dtos.kt",
+               "data class HostersDto(val hosters: List<HosterDto>)",
+               "data class HostersDto(val hosters: List<HosterDto>, val legacy: Boolean)",
+               "hosters DTO")
+          edit(api / "Mappers.kt",
+               nl.join(["    videoList = videoList?.map { it.toDto() },", ")"]),
+               nl.join(["    videoList = videoList?.map { it.toDtoNormalized() },", "    internalData = internalData,", ")"]),
+               "hoster mapper")
+
+          routes = api / "AnimeRoutes.kt"
+          # The episode's name goes to the source with its address (a source that reads it failed
+          # with "lateinit property name has not been initialized").
+          edit(routes,
+               "            val episode = SEpisode.create().also { it.url = url }" + nl,
+               '            val episode = SEpisode.create().also { it.url = url; it.name = call.request.queryParameters["name"].orEmpty() }' + nl,
+               "episode name given to the source", count=2)
+          edit(model / "SEpisodeImpl.kt",
+               "    override lateinit var name: String" + nl,
+               "    // (Not lateinit: the routes build an episode from its address, and sources read its name.)" + nl +
+               '    override var name: String = ""' + nl,
+               "episode name never uninitialized")
+          # A source of the older kind has no list of servers: said at once, without asking the site.
+          edit(routes,
+               nl.join(["        get(\"/api/v1/anime/{sourceId}/hosters\") {",
+                        "            val source = call.sourceId().anime(animeSources) ?: return@get call.respondNotFound()",
+                        "            val url = call.requiredUrl() ?: return@get call.respondMissingUrl()", ""]),
+               nl.join(["        get(\"/api/v1/anime/{sourceId}/hosters\") {",
+                        "            val source = call.sourceId().anime(animeSources) ?: return@get call.respondNotFound()",
+                        "            val url = call.requiredUrl() ?: return@get call.respondMissingUrl()",
+                        "            if (!novelReaderUsesHosterApi(source)) return@get call.respond(HostersDto(emptyList(), legacy = true))", ""]),
+               "hosters route start")
+          edit(routes,
+               "            call.respond(HostersDto(hosters.map { it.toDto() }))",
+               "            call.respond(HostersDto(hosters.map { it.toDto() }, legacy = false))",
+               "hosters response")
+          # One server's videos, the server as /hosters gave it (in the request's body: its data can be long).
+          edit(routes,
+               nl.join(["            call.respond(VideosDto(videos.map { it.toDtoNormalized() }))", "        }", "    }", "}", ""]),
+               nl.join(["            call.respond(VideosDto(videos.map { it.toDtoNormalized() }))", "        }", "",
+                        "        post(\"/api/v1/anime/{sourceId}/hosterVideos\") {",
+                        "            val source = call.sourceId().anime(animeSources) ?: return@post call.respondNotFound()",
+                        "            val req = runCatching { call.receive<HosterVideosReqDto>() }.getOrNull()",
+                        "            if (req == null || (req.url.isBlank() && req.data.isBlank())) return@post call.respondMissingUrl()",
+                        "            val hoster = Hoster(hosterUrl = req.url, hosterName = req.name, internalData = req.data, lazy = req.lazy)",
+                        "            val videos = try {",
+                        "                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {",
+                        "                    kotlinx.coroutines.withTimeoutOrNull(25_000L) { source.getVideoList(hoster) }",
+                        "                } ?: run {",
+                        '                    println("[miwayomi] hosterVideos " + source.name + ": timed out (" + req.name + ")")',
+                        "                    emptyList()",
+                        "                }",
+                        "            } catch (e: Throwable) {",
+                        "                val root = generateSequence(e) { it.cause }.lastOrNull() ?: e",
+                        '                println("[miwayomi] hosterVideos " + source.name + ": " + root.javaClass.simpleName + ": " + root.message)',
+                        "                emptyList()",
+                        "            }",
+                        '            println("[novelreader] hoster-probe source=" + source.name + " hoster=" + req.name + " videos=" + videos.size)',
+                        "            call.respond(VideosDto(videos.map { it.toDtoNormalized() }))",
+                        "        }", "    }", "}", ""]),
+               "hosterVideos POST route")
+          edit(routes,
+               "import io.ktor.server.routing.get" + nl,
+               "import io.ktor.server.routing.get" + nl + "import io.ktor.server.routing.post" + nl + "import io.ktor.server.request.receive" + nl,
+               "route imports")
+          print("progressive hoster routes applied")
+
       - name: Compatibility with newer extensions (scripts/engine-patches/v16_compat.py)
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi

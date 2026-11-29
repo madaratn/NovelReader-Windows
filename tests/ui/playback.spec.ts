@@ -25,7 +25,7 @@ async function open(page: any, storage: Record<string, string>, stamps: any[] = 
       miwayomiFetch: async (p: string) => {
         if (p.includes('/details')) return { title: 'Lanterns' }
         if (p.includes('/episodes')) return [3, 2, 1].map(n => ({ name: 'Episode ' + n, url: '/ep/' + n, episode_number: n }))
-        if (p.includes('/videos')) { w.__played.push(decodeURIComponent(p.split('url=')[1] || '')); return [{ videoUrl: 'https://cdn.test/e.webm', videoTitle: 'Server - 720p', headers: {}, subtitleTracks: [], audioTracks: [], timestamps: stamps }] }
+        if (p.includes('/videos')) { w.__played.push(new URLSearchParams(p.split('?')[1] || '').get('url') || ''); return [{ videoUrl: 'https://cdn.test/e.webm', videoTitle: 'Server - 720p', headers: {}, subtitleTracks: [], audioTracks: [], timestamps: stamps }] }
         if (p.includes('/sources')) return { anime: [{ id: '42', name: 'Mapple', lang: 'en' }] }
         if (p.includes('/search')) return { animes: [] }
         return []

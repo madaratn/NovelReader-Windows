@@ -2097,3 +2097,9 @@ body:has(.lib-undo) .book-import{bottom:88px}
 /* The player: a slow connection said plainly, and the report next to an error (features/media-player.tsx) */
 .player-slow{display:flex;align-items:center;gap:10px}
 .player-error{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+
+/* Servers still answering, next to the list of servers (the list grows by itself). */
+.player-trackbar .servers-coming{display:inline-flex;align-items:center;gap:0;color:var(--text-2);font-size:var(--fs-xs,12px)}
+.player-trackbar .servers-coming .spinner{width:12px;height:12px;margin-right:6px}
+/* The weekly check is from data centres: a test from home brings a source back (features/media.tsx). */
+.set-aside-hint{margin:4px 0 10px;color:var(--text-2);font-size:var(--fs-sm)}
