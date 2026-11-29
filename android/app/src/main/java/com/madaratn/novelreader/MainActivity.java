@@ -93,6 +93,30 @@ public class MainActivity extends BridgeActivity {
         bridge.getWebView().getSettings().setLayoutAlgorithm(android.webkit.WebSettings.LayoutAlgorithm.NORMAL);
     }
 
+    /** The reader asks for the volume buttons to turn its pages (PlayerPlugin.volumeKeys): they do that
+     *  instead of changing the volume, and only then (never while a video is full screen). */
+    static volatile boolean volumePaging = false;
+    // The reader asked for the screen to stay on (a chapter scrolling by itself); a video in full
+    // screen asks too, and leaving it does not turn the screen off under the reader.
+    private boolean readerKeepsAwake = false;
+
+    void readerAwake(boolean on) {
+        readerKeepsAwake = on;
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if (fullscreenView == null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        int code = event.getKeyCode();
+        if (volumePaging && fullscreenView == null && (code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_UP)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && bridge != null)
+                bridge.triggerWindowJSEvent("nrVolume", "{\"dir\":" + (code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1) + "}");
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private class FullscreenClient extends BridgeWebChromeClient {
         FullscreenClient(Bridge b) { super(b); }
 
@@ -132,7 +156,7 @@ public class MainActivity extends BridgeActivity {
         lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         getWindow().setAttributes(lp);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).show(WindowInsetsCompat.Type.systemBars());
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!readerKeepsAwake) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setRequestedOrientation(orientationBefore);
         if (fullscreenCallback != null) fullscreenCallback.onCustomViewHidden();
         fullscreenCallback = null;

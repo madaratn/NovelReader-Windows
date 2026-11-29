@@ -1,28 +1,34 @@
 import React,{useEffect,useRef,useState}from'react'
 import{t,getLang}from'../i18n'
+import{revealPaged}from'./paged'
 import{markActivity}from'../features/stats'
 import{clamp,lsGet,lsSet}from'../lib/util'
 import{Icon}from'../ui/common'
 
 // ---- Novel reader preferences ---------------------------------------------
 export type ReaderTheme='dark'|'sepia'|'light'|'black'
-export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:'serif'|'sans'}
-export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif'}
+// flow: the chapter scrolls, or is cut into pages turned one by one (features/paged.tsx).
+// volumeKeys: on the phone, the volume buttons turn the pages (or scroll a screen).
+export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:'serif'|'sans',flow:'scroll'|'pages',volumeKeys:boolean,autoSpeed:number}
+export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif',flow:'scroll',volumeKeys:false,autoSpeed:4}
 export const READER_WIDTHS={narrow:'640px',medium:'760px',wide:'920px',full:'none'}
 export const READER_FONTS={serif:"Georgia,'Iowan Old Style','Palatino Linotype',serif",sans:"'Inter Variable',Inter,'Segoe UI',system-ui,sans-serif"}
 export const READER_THEMES:{id:ReaderTheme,label:string}[]=[{id:'dark',label:'Dark'},{id:'sepia',label:'Sepia'},{id:'light',label:'Light'},{id:'black',label:'Black'}]
-export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font==='sans'?'sans':'serif'}}
-export function ReaderSettings({prefs,onChange,onClose}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void}){
+export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font==='sans'?'sans':'serif',flow:p.flow==='pages'?'pages':'scroll',volumeKeys:p.volumeKeys===true,autoSpeed:clamp(Math.round(Number(p.autoSpeed)||4),1,10)}}
+export function ReaderSettings({prefs,onChange,onClose,onAutoScroll}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void,onAutoScroll?:()=>void}){
  const ref=useRef<HTMLDivElement>(null)
  useEffect(()=>{ref.current?.querySelector<HTMLElement>('button')?.focus();const away=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node)&&!(e.target as HTMLElement).closest?.('.readersettings-btn'))onClose()};document.addEventListener('mousedown',away);return()=>document.removeEventListener('mousedown',away)},[])
- const seg=(key:'width'|'font',opts:[string,string][])=><div className="rs-seg" role="radiogroup">{opts.map(([v,l])=><button key={v} role="radio" aria-checked={prefs[key]===v} className={prefs[key]===v?'on':''} onClick={()=>onChange({[key]:v} as any)}>{l}</button>)}</div>
+ const seg=(key:'width'|'font'|'flow',opts:[string,string][])=><div className="rs-seg" role="radiogroup">{opts.map(([v,l])=><button key={v} role="radio" aria-checked={prefs[key]===v} className={prefs[key]===v?'on':''} onClick={()=>onChange({[key]:v} as any)}>{l}</button>)}</div>
  return <div className="readersettings" ref={ref} role="dialog" aria-label={t('Reading settings')}>
   <div className="rs-row"><span>{t('Theme')}</span><div className="rs-themes">{READER_THEMES.map(th=><button key={th.id} className={'rs-swatch sw-'+th.id+(prefs.theme===th.id?' on':'')} aria-pressed={prefs.theme===th.id} onClick={()=>onChange({theme:th.id})}>{t(th.label)}</button>)}</div></div>
   <div className="rs-row"><span>{t('Text size')}</span><div className="rs-step"><button aria-label={t('Smaller text')} onClick={()=>onChange({size:clamp(prefs.size-1,14,32)})}>A−</button><output>{prefs.size}px</output><button aria-label={t('Larger text')} onClick={()=>onChange({size:clamp(prefs.size+1,14,32)})}>A+</button></div></div>
   <div className="rs-row"><span>{t('Line spacing')}</span><div className="rs-step"><button aria-label={t('Tighter lines')} onClick={()=>onChange({leading:clamp(Math.round((prefs.leading-0.1)*10)/10,1.3,2.4)})}>−</button><output>{prefs.leading.toFixed(1)}</output><button aria-label={t('Looser lines')} onClick={()=>onChange({leading:clamp(Math.round((prefs.leading+0.1)*10)/10,1.3,2.4)})}>+</button></div></div>
   <div className="rs-row"><span>{t('Width')}</span>{seg('width',[['narrow',t('Narrow')],['medium',t('Medium')],['wide',t('Wide')],['full',t('Full')]])}</div>
   <div className="rs-row"><span>{t('Font')}</span>{seg('font',[['serif','Serif'],['sans','Sans']])}</div>
-  <div className="rs-foot"><button className="rs-reset" onClick={()=>onChange(READER_DEFAULTS)}>{t('Reset')}</button><small>{t('← → chapters · + − text size')}</small></div>
+  <div className="rs-row"><span>{t('Reading mode')}</span>{seg('flow',[['scroll',t('Scrolling')],['pages',t('Pages')]])}</div>
+  {prefs.flow==='scroll'&&onAutoScroll&&<button className="rs-auto" onClick={onAutoScroll}><Icon name="autoscroll"/>{t('Scroll by itself')}</button>}
+  {(window as any).Capacitor?.Plugins?.Player&&<label className="rs-row rs-check"><span>{t('The volume buttons turn the pages')}</span><input type="checkbox" checked={prefs.volumeKeys} onChange={e=>onChange({volumeKeys:e.target.checked})}/></label>}
+  <div className="rs-foot"><button className="rs-reset" onClick={()=>onChange(READER_DEFAULTS)}>{t('Reset')}</button><small>{prefs.flow==='pages'?t('← → pages · + − text size'):t('← → chapters · + − text size')}</small></div>
  </div>
 }
 
@@ -58,7 +64,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
   const els=readableBlocks(rootRef.current)
   if(i>=els.length){mark(-1);if(prefsRef.current.autoNext&&hasNextRef.current){pendingNext.current=true;onNextRef.current()}else{playingRef.current=false;setPlaying(false);idxRef.current=0;setIdx(0)}return}
   idxRef.current=i;setIdx(i);mark(i);markActivity()
-  els[i].scrollIntoView({block:'center',behavior:'smooth'})
+  if(!revealPaged(els[i]))els[i].scrollIntoView({block:'center',behavior:'smooth'})
   const u=new SpeechSynthesisUtterance((els[i].textContent||'').replace(/\s+/g,' ').trim())
   const v=voiceFor();if(v){u.voice=v;u.lang=v.lang}
   u.rate=prefsRef.current.rate
@@ -126,7 +132,7 @@ export function FindBar({rootRef,chapterKey,onClose}:{rootRef:React.RefObject<HT
  const[q,setQ]=useState(''),[count,setCount]=useState(0),[cur,setCur]=useState(0),ranges=useRef<Range[]>([]),input=useRef<HTMLInputElement>(null)
  const hl=(window as any).CSS?.highlights,Highlight=(window as any).Highlight
  const clear=()=>{try{hl?.delete('nr-find');hl?.delete('nr-find-current')}catch{}}
- const show=(i:number)=>{const r=ranges.current[i];if(!r||!hl||!Highlight)return;hl.set('nr-find-current',new Highlight(r));const b=r.getBoundingClientRect();if(b.top<90||b.bottom>window.innerHeight-90)window.scrollBy({top:b.top-window.innerHeight/2,behavior:'smooth'})}
+ const show=(i:number)=>{const r=ranges.current[i];if(!r||!hl||!Highlight)return;hl.set('nr-find-current',new Highlight(r));if(revealPaged(r))return;const b=r.getBoundingClientRect();if(b.top<90||b.bottom>window.innerHeight-90)window.scrollBy({top:b.top-window.innerHeight/2,behavior:'smooth'})}
  useEffect(()=>{input.current?.focus();input.current?.select()},[])
  useEffect(()=>{
   clear();ranges.current=[];const root=rootRef.current,needle=q.trim().toLowerCase()

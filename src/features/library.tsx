@@ -6,6 +6,7 @@ import{EmptyState,Cover,Icon,MoreMenu,GenreFilter,useShowMore,useShowAround,View
 import{useCardView}from'../lib/card-view'
 import{useAnnotations}from'./annotations'
 import{novelTrouble,troubleDays}from'../lib/book-status'
+import{keepPictures}from'../lib/comic'
 
 // ---- Novel library ----------------------------------------------------------
 export type ReadingState={index:number,path?:string,scroll?:number,at?:number}
@@ -78,7 +79,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
   if(!targets.length)return
   const token=++dlToken.current,queue=[...targets];let done=0,failed=0;setDl({done,total:targets.length,failed})
   const worker=async()=>{while(queue.length&&token===dlToken.current){const c=queue.shift()!,cp=c.path||c.url
-   try{const d:any=await window.novelReader.parseChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,String(html),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
+   try{const d:any=await window.novelReader.parseChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,()=>token===dlToken.current),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
    if(token!==dlToken.current)return;done++;setDl({done,total:targets.length,failed})}}
   await Promise.all([worker(),worker()])
   if(token===dlToken.current)setDl(st=>st&&{...st,done:st.total})

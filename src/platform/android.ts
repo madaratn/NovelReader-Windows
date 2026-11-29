@@ -147,6 +147,16 @@ export function installAndroidBridge(version:string,ios=false){
   parseChapter:(p:any,path:string)=>plugins.parseChapter(p,path),
   translate,
   appVersion:async()=>version,
+  // A picture of a manhwa or manga chapter that the site gives only to its own pages: asked for
+  // natively (CapacitorHttp: any header), saying it comes from the source's site.
+  comicImage:async(url:string,referer:string)=>{
+   if(!/^https?:\/\//i.test(String(url))||!plugins.allowedBookUrl(String(url)))throw Error('This address is not allowed.')
+   const r=await fetch(String(url),{headers:{Accept:'image/avif,image/webp,image/*,*/*;q=0.8',...(/^https?:\/\//i.test(String(referer||''))?{Referer:String(referer)}:{})}})
+   if(!r.ok)throw Error('HTTP '+r.status)
+   const b=await r.blob();if(b.size>25*1024*1024)throw Error('This picture is too large.')
+   return{type:/^image\//.test(b.type)&&b.type!=='image/svg+xml'?b.type:'image/jpeg',data:new Uint8Array(await b.arrayBuffer())}},
+  // A chapter scrolling by itself: the screen stays on meanwhile.
+  keepAwake:async(on:boolean)=>{await (window as any).Capacitor?.Plugins?.Player?.keepAwake?.({on:!!on});return !!on},
   offlineSave:offline.save,offlineGet:offline.get,offlineList:offline.list,offlineRemove:offline.remove,offlineUsage:offline.usage,offlineClear:offline.clear,
   miwayomiStatus,miwayomiFetch,
   ...androidSync,
