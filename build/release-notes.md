@@ -1,3 +1,10 @@
+## NovelReader 0.53.0
+
+- **Passer l'intro et le générique sur presque tous les animés.** Quand la source n'indique pas ces moments, le lecteur les demande à AniSkip, une base gratuite où les spectateurs les marquent : « Passer l'intro », « Passer le générique » et « Passer le résumé » apparaissent au bon moment. Le compte à rebours vers l'épisode suivant démarre aussi au début du générique de fin. Si tu as coché « Passer les génériques de début tout seul », ça marche aussi avec ces moments-là.
+- **Seulement quand c'est sûr.** L'animé est retrouvé sur AniList par son titre, et AniSkip n'est utilisé que si c'est bien le même (même saison, même numéro de suite). Le lecteur n'envoie que l'animé et l'épisode, rien sur toi. Tu peux le couper dans Réglages › Vidéo.
+
+---
+
 ## NovelReader 0.52.0
 
 - **Les vidéos démarrent plus vite.** Le lecteur n'attend plus que tous les serveurs d'un épisode aient répondu (jusqu'à 25 s pour le plus lent). Il se lance avec les premiers, ou tout de suite avec ton serveur habituel dès qu'il est là. Les autres s'ajoutent à la liste pendant que tu regardes, sans couper la vidéo : « Encore 2 serveurs en chemin… » te le dit.

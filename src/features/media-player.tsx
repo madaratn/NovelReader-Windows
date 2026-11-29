@@ -25,6 +25,7 @@ import{translateVtt}from'../lib/subtitles'
 import{TRANSLATE_LANGS,translateTarget}from'./translate'
 import{mediaPosKey,readMediaPos,orderedEpisodes,bumpWatch}from'../lib/media'
 import{engineFetch,engineBase}from'../lib/engine'
+import{aniSkipTimes,type SkipTime}from'../lib/aniskip'
 export type RemoteMediaMode='anime'|'series'|'movies'
 export const REMOTE_PLAYER_CONFIG:Record<RemoteMediaMode,{positionPrefix:string;fallback:boolean;blocked:string[]}>= {
  anime:{positionPrefix:'anime',fallback:false,blocked:[]},
@@ -143,6 +144,16 @@ function YouTubeVideo({video,onNext,onPrev,onPlaying}:PlayerProps){
   <div className="player-actions"><button disabled={!onPrev} onClick={()=>onPrev?.()}>{'← '+t('Previous')}</button><button className={ended?'primary':''} disabled={!onNext} onClick={()=>onNext?.()}>{t('Next')+' →'}</button></div>
  </div>
 }
+// Intro, credits and recap times from AniSkip, for an anime whose source marks none (asked once
+// the video's length is known; the first season only, or a title that names its season).
+function useAniSkip(info:SubInfo|undefined,stream:string|undefined,dur:number,own:boolean):SkipTime[]{
+ const[list,setList]=useState<SkipTime[]>([]),asked=useRef('')
+ const on=!own&&lsGet('aniSkip')!=='0'&&info?.kind==='anime'&&!!info.title&&Number(info.episode)>0&&!(Number(info.season)>1)
+ const k=on?String(stream)+'|'+info!.title+'|'+info!.episode:''
+ useEffect(()=>{setList([]);asked.current=''},[stream])
+ useEffect(()=>{if(!on||!(dur>60)||asked.current===k)return;asked.current=k
+  aniSkipTimes(info!.title,Number(info!.episode),dur,info!.year).then(x=>{if(asked.current===k)setList(x)}).catch(e=>console.warn('[novelreader] aniskip',String(e?.message||e)))},[k,dur>60])
+ return on?list:[]}
 function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVariant,onPlaying,info,pending}:PlayerProps){
  const ref=useRef<HTMLVideoElement>(null),audioRef=useRef<HTMLAudioElement>(null),hlsRef=useRef<HlsT|null>(null),audioHlsRef=useRef<HlsT|null>(null),externalAudioStarted=useRef(false),lastSave=useRef(0),[playError,setPlayError]=useState(''),[adNotice,setAdNotice]=useState('')
  const watchTick=useRef({t:0,acc:0}),[subStyle,setSubStyle]=useState<{size:string,color:string,bg:string,offset:number}>(()=>{try{const saved=JSON.parse(localStorage.getItem('subStyle')||'{}');return{size:'m',color:'white',bg:'shadow',...saved,offset:0}}catch{return{size:'m',color:'white',bg:'shadow',offset:0}}}),[subPanel,setSubPanel]=useState(false),[hlsAudios,setHlsAudios]=useState<any[]>([]),[nowT,setNowT]=useState(0),[nextIn,setNextIn]=useState<number|null>(null),[elAudios,setElAudios]=useState<any[]>([]),[extSubs,setExtSubs]=useState<any[]>([]),[hlsSubs,setHlsSubs]=useState<any[]>([]),[audioIndex,setAudioIndex]=useState(0),[subIndex,setSubIndex]=useState(-1),[rate,setRate]=useState(()=>Number(localStorage.getItem('novelreader:player:rate')||'1'))
@@ -193,10 +204,14 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   const go=()=>{runSync(true)}
   if(el.readyState>=2){const id=setTimeout(go,300);return()=>clearTimeout(id)}
   el.addEventListener('loadeddata',go,{once:true});return()=>el.removeEventListener('loadeddata',go)},[extSubs,subIndex])
- // Intro/outro markers from the source (Video.timestamps: Opening / Ending).
- const stamps=(Array.isArray(video?.timestamps)?video.timestamps:[]).filter((x:any)=>Number(x?.end)>Number(x?.start))
+ // Intro/outro markers from the source (Video.timestamps: Opening / Ending), or, for an anime
+ // whose source has none, from AniSkip (lib/aniskip.ts; Settings › Video).
+ const[dur,setDur]=useState(0)
+ const own=(Array.isArray(video?.timestamps)?video.timestamps:[]).filter((x:any)=>Number(x?.end)>Number(x?.start))
+ const ani=useAniSkip(info,video?.streamUrl,dur,own.length>0)
+ const stamps:any[]=own.length?own:ani
  const seg=stamps.find((x:any)=>nowT>=Number(x.start)&&nowT<Number(x.end)-1)
- const segLabel=seg?(/open|intro/i.test(String(seg.type)+' '+String(seg.name))?t('Skip intro'):/end|outro|credit/i.test(String(seg.type)+' '+String(seg.name))?t('Skip credits'):t('Skip')):''
+ const segLabel=seg?(/open|intro/i.test(String(seg.type)+' '+String(seg.name))?t('Skip intro'):/end|outro|credit/i.test(String(seg.type)+' '+String(seg.name))?t('Skip credits'):/recap/i.test(String(seg.type)+' '+String(seg.name))?t('Skip recap'):t('Skip')):''
  // Credits and intro (Settings › Video):
  //  - autoNext (on by default): the countdown to the next episode starts when the
  //    credits begin (source markers), or when the video ends;
@@ -204,7 +219,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  //  Without markers, a "Next episode" button shows in the last minute.
  const autoNext=lsGet('autoNext')!=='0',autoSkip=lsGet('autoSkip')==='1'
  const isOpening=(x:any)=>/open|intro/i.test(String(x?.type)+' '+String(x?.name)),isEnding=(x:any)=>/end|outro|credit/i.test(String(x?.type)+' '+String(x?.name))
- const handled=useRef(new Set<string>()),[skipped,setSkipped]=useState<{from:number,to:number}|null>(null),[dur,setDur]=useState(0)
+ const handled=useRef(new Set<string>()),[skipped,setSkipped]=useState<{from:number,to:number}|null>(null)
  useEffect(()=>{handled.current=new Set();setSkipped(null)},[video?.streamUrl])
  useEffect(()=>{if(!seg)return;const k=String(seg.start)+'-'+String(seg.end);if(handled.current.has(k))return;handled.current.add(k);const el=ref.current;if(!el)return
   if(isOpening(seg)&&autoSkip){const from=el.currentTime;el.currentTime=Number(seg.end);setSkipped({from,to:Number(seg.end)});setTimeout(()=>setSkipped(x=>x&&x.to===Number(seg.end)?null:x),6000)}
@@ -378,7 +393,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   onPlaying={()=>onPlaying?.()} onPlay={()=>{const ae=audioRef.current;if(ae&&audioHlsRef.current){ae.currentTime=ref.current?.currentTime||0;ae.play().catch(()=>{})}}} onPause={e=>{audioRef.current?.pause();save(e.currentTarget)}}
   onEnded={e=>{save(e.currentTarget,true);if(onNext&&autoNext&&nextIn==null)setNextIn(5)}} onDurationChange={e=>setDur(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
   onError={async e=>{const c=e.currentTarget.error?.code;if((c===4||c===3)&&await sniffHls())return;if(c===4&&onUnsupported){tryAnother(refused.current?'refused ('+refused.current+')':'not supported',refused.current?t('The server of this quality refused to send the video ({code}). Trying another stream…',{code:refused.current}):t('This quality is not supported by the built-in player. Trying another stream…'),e.currentTarget);return}setPlayError(c===4?t('This stream uses a video or audio format that the built-in player cannot decode.'):t('The video stream could not be played. Try another source or quality.'))}}>{extSubs.map((t:any)=><track key={t.src} kind="subtitles" src={t.src} label={t.label} srcLang={t.lang}/>)}</video>
-  {seg&&nextIn==null&&<button className="player-skip" onClick={()=>{const el=ref.current;if(el)el.currentTime=Number(seg.end)}}>{segLabel+' ⏭'}</button>}
+  {seg&&nextIn==null&&<button className="player-skip" title={seg.from==='aniskip'?t('Times from AniSkip'):undefined} onClick={()=>{const el=ref.current;if(el)el.currentTime=Number(seg.end)}}>{segLabel+' ⏭'}</button>}
   {skipped&&<div className="player-skipped" role="status"><span>{t('Intro skipped')}</span><button onClick={()=>{const el=ref.current;if(el)el.currentTime=skipped.from;setSkipped(null)}}>{t('Watch it')}</button></div>}
   {nearEnd&&!seg&&<button className="player-skip" onClick={()=>onNext?.()}>{t('Next episode')+' ⏭'}</button>}
   {nextIn!=null&&<div className="player-next" role="status"><span>{t('Next episode in {n} s',{n:nextIn})}</span><button className="primary" onClick={()=>{setNextIn(null);onNext?.()}}>{t('Play now')}</button><button onClick={()=>setNextIn(null)}>{t('Cancel')}</button></div>}</div>
