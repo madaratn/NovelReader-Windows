@@ -2083,3 +2083,4 @@ body:has(.lib-undo) .book-import{bottom:88px}
  .chapter-order button{padding:0 14px;font-variant-numeric:tabular-nums}
 }
 .chapterempty-text{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;min-height:40px}
+.scan-line.blocked{color:var(--text-2)}

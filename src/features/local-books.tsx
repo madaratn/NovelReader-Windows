@@ -1,8 +1,10 @@
 import React,{useEffect,useRef,useState}from'react'
 import{t,plural}from'../i18n'
 import{Icon}from'../ui/common'
-import{readBookFile,fileKey,BookFileError,MAX_BOOK_BYTES,guessLanguage,isRtlText}from'../lib/book-file'
-import{buildEpub,dataUrlBytes,epubName,type ExportPicture}from'../lib/epub-export'
+// (Reading a book file and writing an EPUB are loaded when first used: not needed to start the app.)
+import type{ExportPicture}from'../lib/epub-export'
+let bookFile:typeof import('../lib/book-file')|null=null
+const loadBookFile=async()=>bookFile||(bookFile=await import('../lib/book-file'))
 import{keepPictures,refererOf}from'../lib/comic'
 
 // ---- Books from the person's own files (EPUB, TXT) ------------------------------------------
@@ -25,7 +27,7 @@ async function coverThumb(c:{type:string,data:Uint8Array}|null):Promise<string>{
   g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);return cv.toDataURL('image/jpeg',0.82)}
  catch{return ''}finally{URL.revokeObjectURL(url)}}
 
-const importMessage=(e:any)=>{const c=e instanceof BookFileError?e.code:''
+const importMessage=(e:any)=>{const c=bookFile&&e instanceof bookFile.BookFileError?e.code:''
  return c==='drm'?t('This EPUB is protected against copying (DRM): it only opens in the app it was bought for.')
   :c==='not-a-book'?t('This file is neither an EPUB nor a text file.')
   :c==='empty'?t('This file has no text to read.')
@@ -44,6 +46,7 @@ export function useBookImport({library,onReady,onOpen,dropEnabled}:{library:any[
  const importOne=async(f:File,open=false)=>{
   setStatus({state:'working',name:f.name,pct:0})
   try{
+   const{MAX_BOOK_BYTES,BookFileError,fileKey,readBookFile}=await loadBookFile()
    if(f.size>MAX_BOOK_BYTES)throw new BookFileError('too-large','')
    const bytes=new Uint8Array(await f.arrayBuffer()),id='local:'+await fileKey(bytes)
    // Already there (with its text): nothing to do but open it.
@@ -125,6 +128,7 @@ export function useEpubExport({novel,offline,onSaved}:{novel:any,offline:Set<str
  const run=async(downloadFirst:boolean)=>{
   const me=++token.current,live=()=>me===token.current,saved:string[]=[]
   try{
+   const[{buildEpub,dataUrlBytes,epubName},{guessLanguage,isRtlText}]=await Promise.all([import('../lib/epub-export'),loadBookFile()])
    if(downloadFirst&&missing.length&&!local){
     const queue=[...missing];let done=0,failed=0;setSt({step:'download',done,total:missing.length,failed})
     const worker=async()=>{while(queue.length&&live()){const c=queue.shift()!,cp=pathOf(c)

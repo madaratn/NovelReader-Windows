@@ -13,8 +13,15 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.request.receiveText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.http.ContentType
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.Json
 import miwayomi.extension.ExtensionManager
 import nr.engine.cast.registerCastApi
@@ -61,6 +68,24 @@ fun Application.registerApi() {
 
     routing {
         get("/") { call.respondText("miwayomi (NovelReader Android)") }
+        // A Cloudflare check under way (nr/engine/cf): the app waits longer for its answer meanwhile.
+        get("/api/v1/sitecheck") {
+            val s = runCatching { nr.engine.cf.FlareSolverrServer.solver }.getOrNull()
+            val host = s?.busyHost
+            call.respondText("{\"busy\":${host != null},\"shown\":${s?.shown == true},\"host\":${JsonPrimitive(host ?: "")}}", ContentType.Application.Json)
+        }
+        // The words of the check page, in the app's language.
+        post("/api/v1/sitecheck/texts") {
+            val o = runCatching { Json.parseToJsonElement(call.receiveText()).jsonObject }.getOrNull()
+            val s = runCatching { nr.engine.cf.FlareSolverrServer.solver }.getOrNull()
+            val title = o?.get("title")?.jsonPrimitive?.contentOrNull
+            val hint = o?.get("hint")?.jsonPrimitive?.contentOrNull
+            val cancel = o?.get("cancel")?.jsonPrimitive?.contentOrNull
+            if (s != null && !title.isNullOrBlank() && !hint.isNullOrBlank() && !cancel.isNullOrBlank()) s.texts = nr.engine.cf.WebViewSolver.Texts(title.take(200), hint.take(400), cancel.take(60))
+            // ("show": false - no one is there to tap: the app's automatic checks.)
+            o?.get("show")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull()?.let { if (s != null) s.interactive = it }
+            call.respondText("{\"ok\":${s != null}}", ContentType.Application.Json)
+        }
         get("/api/v1/health") {
             call.respond(HealthDto("ok", "miwayomi", mangaSources.all().size, animeSources.all().size))
         }

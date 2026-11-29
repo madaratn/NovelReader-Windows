@@ -2,6 +2,7 @@
 // in for the PC side (electron/preload.cjs). Books (sources, reading, offline
 // chapters, translation) and videos (the engine in android/engine).
 import * as plugins from './plugin-runtime'
+import{t}from'../i18n'
 import{streamBase}from'../lib/pc-link'
 import{androidProfiles}from'./android-profiles'
 import{offline}from'./offline-idb'
@@ -40,13 +41,21 @@ let engineOf=()=>ENGINE
 async function miwayomiFetch(path:string,method='GET',body?:any){
  if(typeof path!=='string'||!path.startsWith('/'))throw Error('Invalid Miwayomi path')
  const ENGINE=engineOf();if(!ENGINE)throw Error('Link your PC in Settings to watch anime, series and movies on this iPhone.')
- const ms=engineTimeout(path),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms)
+ const ms=engineTimeout(path),ctl=new AbortController(),started=Date.now();let timer:any,done=false
+ // A Cloudflare check under way (android/engine/src/main/kotlin/nr/engine/cf/WebViewSolver.kt) runs
+ // up to 45 s on its own, and up to 100 s when shown to the person for a tap: its answer is waited
+ // for (up to 2 minutes) instead of being given up at the usual limit.
+ const arm=(d:number)=>{timer=setTimeout(async()=>{
+  if(done)return
+  if(Date.now()-started<115000){try{const st=await fetch(ENGINE+'/api/v1/sitecheck',{signal:AbortSignal.timeout?.(3000)}).then(r=>r.json());if(st?.busy&&!done){arm(4000);return}}catch{}}
+  if(!done)ctl.abort()},d)}
+ arm(ms)
  try{const r=await fetch(ENGINE+path,{method,signal:ctl.signal,headers:{'Content-Type':'application/json'},body:body==null?undefined:JSON.stringify(body)})
   const ct=r.headers.get('content-type')||''
   if(!r.ok){let d='';try{d=(await r.text()).trim()}catch{}if(d.length>2000)d=d.slice(0,2000)+'…';throw Error('Miwayomi HTTP '+r.status+(d?' — '+d:''))}
   return ct.includes('json')?await r.json():await r.text()}
- catch(e:any){if(e?.name==='AbortError')throw Error('Miwayomi request timed out after '+Math.round(ms/1000)+' s ('+path.split('?')[0]+')');throw e}
- finally{clearTimeout(timer)}}
+ catch(e:any){if(e?.name==='AbortError')throw Error('Miwayomi request timed out after '+Math.round((Date.now()-started)/1000)+' s ('+path.split('?')[0]+')');throw e}
+ finally{done=true;clearTimeout(timer)}}
 // Cast to a TV (android/engine/.../cast): same calls as on the PC, served by the engine.
 async function castCall(path:string,method='POST',body?:any){
  try{return await miwayomiFetch('/api/v1/cast/'+path,method,body)}
@@ -75,7 +84,10 @@ const downloads={
  // The engine counts its changes; the interface looks every 2 s while it is shown.
  onDownloadsChanged:(cb:()=>void)=>{let last=-1;const iv=setInterval(async()=>{if(document.visibilityState!=='visible')return;try{const v=(await dlCall('version')).version;if(last>=0&&v!==last)cb();last=v}catch{}},2000);return()=>clearInterval(iv)},
 }
-async function miwayomiStatus(){try{const health=await miwayomiFetch('/api/v1/health');return{online:true,android:true,baseUrl:engineOf(),health}}catch(e:any){return{online:false,starting:engineOf()===ENGINE,android:true,baseUrl:engineOf(),error:String(e?.message||e)}}}
+// The words of the engine's Cloudflare check page, in the app's language (once the engine answers).
+let checkTexts=false
+const sendCheckTexts=()=>{checkTexts=true;fetch(ENGINE+'/api/v1/sitecheck/texts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t('Site check: {site}',{site:'{site}'}),hint:t('This site checks that you are not a robot. Tick the box if one appears; this window closes by itself afterwards.'),cancel:t('Cancel')})}).then(r=>{if(!r.ok)checkTexts=false}).catch(()=>{checkTexts=false})}
+async function miwayomiStatus(){try{const health=await miwayomiFetch('/api/v1/health');if(!checkTexts&&engineOf()===ENGINE)sendCheckTexts();return{online:true,android:true,baseUrl:engineOf(),health}}catch(e:any){return{online:false,starting:engineOf()===ENGINE,android:true,baseUrl:engineOf(),error:String(e?.message||e)}}}
 
 // Weekly source check: the PC scan, corrected by the phone sweep (run on an Android
 // emulator): a source that fails on a phone is shown as failing here (a time-out of
@@ -84,7 +96,10 @@ const STATUS='https://github.com/madaratn/NovelReader-Windows/releases/download/
 export function mergePhoneStatus(pc:any,phone:any){
  if(!pc||!Array.isArray(pc.results)||!phone||!Array.isArray(phone.results))return pc
  const by=new Map<string,any>(phone.results.map((x:any)=>[String(x.pkg),x]))
- return{...pc,phoneAt:phone.at,results:pc.results.map((r:any)=>{const a=by.get(String(r.pkg));return a&&a.state!=='ok'&&r.state!=='dead'&&!/timeout|timed out|no answer/i.test(String(a.detail||''))?{...r,state:'dead',detail:'On Android: '+String(a.detail||'not working')}:r})}}
+ // (A Cloudflare check on the phone is not a failure either: the person can pass it in the app,
+ // where it opens by itself. Shown as "blocked", never set aside.)
+ return{...pc,phoneAt:phone.at,results:pc.results.map((r:any)=>{const a=by.get(String(r.pkg));if(!a||a.state==='ok'||r.state==='dead'||/timeout|timed out|no answer/i.test(String(a.detail||'')))return r
+  const detail='On Android: '+String(a.detail||'not working');return/cloudflare|challenge|check not passed/i.test(String(a.detail||''))?{...r,state:'blocked',detail}:{...r,state:'dead',detail}})}}
 async function sourceStatus(){
  const get=async(f:string)=>{try{const r=await fetch(STATUS+f);return r.ok?await r.json():null}catch{return null}}
  const[pc,phone]=await Promise.all([get('source-status.json'),get('source-status-android.json')])

@@ -64,7 +64,9 @@ export function resultFits(a:any,section:VideoSection){
 }
 
 // ---- Weekly source check (published by the "Video source scan" workflow) -------
-export type ScanRow={name:string,pkg:string,lang:string,repo:string,version?:string,state:'ok'|'partial'|'dead',detail:string}
+// "blocked": refused to the test servers (a Cloudflare check, "forbidden", no answer in time). Many
+// sites turn data centres away and still answer at home: not counted as broken, never set aside.
+export type ScanRow={name:string,pkg:string,lang:string,repo:string,version?:string,state:'ok'|'partial'|'blocked'|'dead',detail:string}
 export type ScanStatus={at:string,results:ScanRow[]}
 let scanCache:ScanStatus|null=null
 export function cachedScan():ScanStatus|null{if(scanCache)return scanCache;try{return scanCache=JSON.parse(localStorage.getItem('sourceScan')||'null')}catch{return null}}
@@ -79,7 +81,7 @@ export async function loadScan(force=false):Promise<ScanStatus|null>{
 export function scanFor(pkgOrName:string):ScanRow|null{
  const s=cachedScan();if(!s)return null
  const k=key(pkgOrName),rows=s.results.filter(r=>r.pkg===pkgOrName||key(r.name)===k)
- return rows.find(r=>r.state==='ok')||rows.find(r=>r.state==='partial')||rows[0]||null
+ return rows.find(r=>r.state==='ok')||rows.find(r=>r.state==='partial')||rows.find(r=>r.state==='blocked')||rows[0]||null
 }
 
 // ---- Sources broken for a while are set aside --------------------------------
