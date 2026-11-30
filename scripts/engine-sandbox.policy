@@ -1,0 +1,24 @@
+// Video extensions on the PC, kept in a box (study, NovelReader 0.58). The engine keeps every
+// right; the extensions' own code (their jars, under <data>/extensions) may only use the
+// network, its own data folder and the temporary folder: no personal files, no programs.
+// Java's permission check looks at every frame on the stack, so engine code called by an
+// extension gets the extension's rights only (unless the engine marks a step as its own).
+// Read with -Djava.security.manager -Djava.security.policy=<this file>
+//            -Dnr.engine.jar=<absolute path of miwayomi-all.jar> -Dnr.data=<absolute data folder>
+
+grant codeBase "file:${nr.engine.jar}" {
+  permission java.security.AllPermission;
+};
+
+grant codeBase "file:${nr.data}/extensions/-" {
+  permission java.net.SocketPermission "*", "connect,resolve";
+  permission java.util.PropertyPermission "*", "read";
+  permission java.io.FilePermission "${nr.data}${/}-", "read,write,delete";
+  permission java.io.FilePermission "${java.io.tmpdir}${/}-", "read,write,delete";
+  permission java.lang.reflect.ReflectPermission "suppressAccessChecks";
+  permission java.lang.RuntimePermission "accessDeclaredMembers";
+  permission java.lang.RuntimePermission "getClassLoader";
+  permission java.lang.RuntimePermission "setContextClassLoader";
+  permission java.lang.RuntimePermission "modifyThread";
+  permission java.lang.RuntimePermission "getProtectionDomain";
+};

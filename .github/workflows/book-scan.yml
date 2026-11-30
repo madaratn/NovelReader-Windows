@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: npm ci --no-audit --no-fund --ignore-scripts
       - name: App user agent
         env:
           NR_BOOK_TRACE: '1'

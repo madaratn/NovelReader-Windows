@@ -32,7 +32,7 @@ jobs:
           node-version: 22
           # No `cache: npm` here: it fails when package-lock.json is not committed.
       # Retried: a native module (node-datachannel) sometimes fails to download its prebuilt binary.
-      - run: npm install || { sleep 20; npm install; } || { sleep 60; npm install; }
+      - run: npm ci || { sleep 20; npm ci; } || { sleep 60; npm ci; }
         shell: bash
       # Never ship a Windows installer if type checks, translations or unit tests fail.
       - name: TypeScript type check

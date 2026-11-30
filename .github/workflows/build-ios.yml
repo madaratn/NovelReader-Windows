@@ -34,7 +34,7 @@ jobs:
           node-version: 22
       - name: Interface
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build:android
           npx cap sync ios
       - name: Version
