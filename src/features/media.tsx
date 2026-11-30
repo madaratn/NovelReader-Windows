@@ -15,6 +15,7 @@ import{genreAllowed}from'../lib/parental'
 import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,seasonNo,seasonOrder,seasonHasName,plainName,orderedEpisodes,fetchEpisodes,fetchDetails,cleanEngineError,readWatchStats,watchDayKey,watchedCount,type MediaKind}from'../lib/media'
 import{engineFetch}from'../lib/engine'
 import{SourceSettings}from'./source-settings'
+import{runHomeCheck,homeCheckRunning,loadInstalled,HOME_EVERY_DAYS}from'./home-check'
 import{sourceAdvice}from'../lib/source-advice'
 import{catalogByGenre,genresFor,type CatalogTitle}from'../lib/genre-catalog'
 // ---- Media libraries: mirror the polished Books library UX -----------------
@@ -179,50 +180,24 @@ const sectionOf=(kind:MediaKind):VideoSection=>kind==='Anime'?'anime':kind==='Se
 // ---- Source check: list → episodes → video streams, one title per extension ----
 type HealthRow={pkg:string,name:string,sources:any[],state:'idle'|'testing'|'ok'|'warn'|'dead',error?:string,detail?:string,step?:string}
 function readHealthRows():HealthRow[]{try{const h=JSON.parse(lsGet('videoSourceHealth')||'{}');return Object.entries(h).filter(([,v]:any)=>v&&typeof v.state==='string').map(([pkg,v]:any)=>({pkg,name:v.name||pkg,sources:(v.sourceIds||[]).map((id:string)=>({id})),state:v.state,detail:v.detail,error:v.error}))}catch{return[]}}
-const asList=(d:any,...keys:string[])=>Array.isArray(d)?d:(keys.map(k=>d?.[k]).find(Array.isArray)||[])
-export async function checkExtension(r:{sources:any[]},onStep?:(s:string)=>void):Promise<{state:'ok'|'warn'|'dead',detail:string,error:string}>{
- if(!r.sources.length)return{state:'dead',detail:'',error:t('No video source in this extension')}
- let best:{state:'ok'|'warn'|'dead',detail:string,error:string}={state:'dead',detail:'',error:''}
- for(const s of r.sources.slice(0,2)){
-  const sid=encodeURIComponent(String(s.id)),steps:string[]=[]
-  try{
-   onStep?.(t('Loading the list…'));const items=asList(await engineFetch('/api/v1/anime/'+sid+'/popular?page=1'),'animes','results','items','list')
-   // An empty list does not prove the source is down (search may still work): partly.
-   if(!items.length){if(best.state==='dead')best={state:'warn',detail:t('List')+' ✗',error:t('The list is empty')};continue}
-   steps.push(t('List')+' ✓')
-   let epOk=false,vidOk=0,err=''
-   for(const a of items.slice(0,2)){
-    try{onStep?.(t('Loading episodes…'));const eps=asList(await engineFetch('/api/v1/anime/'+sid+'/episodes?url='+encodeURIComponent(a.url||a.path)),'episodes','items')
-     if(!eps.length){err=t('No episode');continue}
-     epOk=true;const ep=orderedEpisodes(eps)[0]
-     onStep?.(t('Looking for streams…'));const vids=asList(await engineFetch('/api/v1/anime/'+sid+'/videos?url='+encodeURIComponent(ep.url||ep.path)),'videos','items','list')
-     if(vids.length){vidOk=vids.length;break}
-     err=t('No stream found')
-    }catch(e:any){err=cleanEngineError(e).slice(0,160)}
-   }
-   steps.push(t('Episodes')+(epOk?' ✓':' ✗'))
-   steps.push(vidOk?t('Streams')+' ✓ ('+vidOk+')':t('Streams')+' ✗')
-   const res={state:vidOk?'ok' as const:'warn' as const,detail:steps.join(' · '),error:vidOk?'':err}
-   if(res.state==='ok')return res
-   best=res
-  }catch(e:any){if(best.state==='dead')best={state:'dead',detail:'',error:cleanEngineError(e).slice(0,160)}}
- }
- return best
-}
 export function VideoSourceHealth(){
- const[rows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(false),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState(''),[open,setOpen]=useState<string|null>(null)
+ const[rows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(()=>!!homeCheckRunning()),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState(''),[open,setOpen]=useState<string|null>(null)
+ const[weekly,setWeekly]=useState(()=>lsGet('homeCheck')!=='0'),[auto,setAuto]=useState(()=>homeCheckRunning()?.auto||false)
  // Show the installed sources (and their sections) before any test.
  useEffect(()=>{if(!rows.length)load().then(list=>setRows(rs=>rs.length?rs:list)).catch(()=>{})},[])
- const load=async()=>{const[inst,src]=await Promise.all([engineFetch('/api/v1/extensions/installed'),engineFetch('/api/v1/sources')]);const exts=Array.isArray(inst)?inst:(inst?.extensions||inst?.items||[]);const anime=Array.isArray(src)?src:(src?.anime||src?.sources||[]);return exts.filter((e:any)=>e&&e.pkg).map((e:any)=>({pkg:String(e.pkg),name:String(e.name||e.pkg).replace(/^Aniyomi:\s*/i,''),sources:anime.filter((s:any)=>String(s.pkg||'')===String(e.pkg)),state:'idle' as const}))}
- const test=async()=>{setRunning(true);setMsg('');setConfirm(false);try{const list=await load();setRows(list.map(r=>({...r,state:'testing',step:''})));const queue=[...list],saved:any={}
-   await Promise.all(Array.from({length:4},async()=>{while(queue.length){const r=queue.shift()!;const res=await checkExtension(r,step=>setRows(rs=>rs.map(x=>x.pkg===r.pkg?{...x,step}:x)));saved[r.pkg]={name:r.name,state:res.state,detail:res.detail,error:res.error,at:Date.now(),sourceIds:r.sources.map((x:any)=>String(x.id))};setRows(rs=>rs.map(x=>x.pkg===r.pkg?{...x,...res,step:''}:x))}}))
-   lsSet('videoSourceHealth',JSON.stringify(saved));lsSet('videoSourceHealthAt',String(Date.now()))
-   // (A source that works here is no longer set aside: the list above is drawn again.)
-   window.dispatchEvent(new Event('nr-sources-changed'))}catch(e:any){setMsg(String(e?.message||e))}finally{setRunning(false)}}
+ // The weekly test running by itself (features/home-check.ts): its progress, then its results.
+ useEffect(()=>{const on=(e:any)=>{const p=e?.detail;setRunning(!!p);setAuto(!!p?.auto);if(!p)setRows(rs=>{const saved=readHealthRows();return saved.length?saved:rs})};window.addEventListener('nr-home-check',on);return()=>window.removeEventListener('nr-home-check',on)},[])
+ const load=async()=>(await loadInstalled()).map(r=>({...r,state:'idle' as const}))
+ const test=async()=>{setRunning(true);setMsg('');setConfirm(false);try{const list=await load();setRows(list.map(r=>({...r,state:'testing',step:''})))
+   await runHomeCheck({rows:list,onRow:(pkg,patch)=>setRows(rs=>rs.map(x=>x.pkg===pkg?{...x,...patch}:x))})
+   }catch(e:any){setMsg(String(e?.message||e))}finally{setRunning(!!homeCheckRunning())}}
  const uninstall=async(pkgs:string[])=>{let n=0;for(const pkg of pkgs){try{await engineFetch('/api/v1/extensions/uninstall','POST',{pkg});n++}catch{}}setRows(rs=>rs.filter(r=>!pkgs.includes(r.pkg)));try{const h=JSON.parse(lsGet('videoSourceHealth')||'{}');for(const p of pkgs)delete h[p];lsSet('videoSourceHealth',JSON.stringify(h))}catch{}setConfirm(false);setMsg(plural(n,'{n} source removed.','{n} sources removed.'))}
- const dead=rows.filter(r=>r.state==='dead'),okN=rows.filter(r=>r.state==='ok').length,warnN=rows.filter(r=>r.state==='warn').length,done=rows.filter(r=>r.state==='ok'||r.state==='dead'||r.state==='warn').length,at=Number(lsGet('videoSourceHealthAt'))||0
+ const dead=rows.filter(r=>r.state==='dead'),okN=rows.filter(r=>r.state==='ok').length,warnN=rows.filter(r=>r.state==='warn').length,done=rows.filter(r=>r.state==='ok'||r.state==='dead'||r.state==='warn').length,at=Number(lsGet('videoSourceHealthAt'))||0,byItself=lsGet('videoSourceHealthAuto')==='1'
+ const prog=homeCheckRunning()
  const tested=rows.some(r=>r.state!=='idle')
- return <section className="panel source-health"><div className="engine-row"><div><h2>{t('Installed sources')}</h2><p>{tested?(running?t('Testing {done} / {total} sources…',{done,total:rows.length}):t('{ok} working, {warn} partly working, {dead} not responding.',{ok:okN,warn:warnN,dead:dead.length})+(at&&!running?' · '+t('Checked {when}',{when:timeAgo(at)}):'')):t('Check which installed sources still work, and remove the ones that are down.')}</p></div><button className={tested?'':'primary'} disabled={running} onClick={test}>{running?t('Testing…'):tested?t('Test again'):t('Test my sources')}</button></div>
+ return <section className="panel source-health"><div className="engine-row"><div><h2>{t('Installed sources')}</h2><p>{running&&auto&&prog?t('Testing your sources automatically… {done} / {total}',{done:prog.done,total:prog.total}):tested?(running?t('Testing {done} / {total} sources…',{done,total:rows.length}):t('{ok} working, {warn} partly working, {dead} not responding.',{ok:okN,warn:warnN,dead:dead.length})+(at&&!running?' · '+(byItself?t('Tested automatically {when}',{when:timeAgo(at)}):t('Checked {when}',{when:timeAgo(at)})):'')):t('Check which installed sources still work, and remove the ones that are down.')}</p>
+</div><button className={tested?'':'primary'} disabled={running} onClick={test}>{running?t('Testing…'):tested?t('Test again'):t('Test my sources')}</button></div>
+  <label className="settings-check home-weekly"><input type="checkbox" checked={weekly} onChange={e=>{setWeekly(e.target.checked);lsSet('homeCheck',e.target.checked?'1':'0')}}/> {t('Test them automatically every week, from this connection (on the phone: on Wi-Fi only)')}<Help text={t('The weekly check of NovelReader runs from servers that many sites turn away. This test, from here, says what works for you: the sources that work are tried first, and are never set aside. It runs when the app is open and no video plays, every {n} days.',{n:HOME_EVERY_DAYS})}/></label>
   {rows.length>0&&<div className="health-list">{rows.map(r=><React.Fragment key={r.pkg}><div className={'health-row '+r.state}><span className="health-dot" aria-hidden="true"/><div><b>{r.name}</b>{r.state==='testing'&&r.step?<small>{r.step}</small>:r.detail?<small className="health-steps">{r.detail}</small>:<WeeklyScan pkg={r.pkg} name={r.name}/>}{(r.state==='dead'||r.state==='warn')&&r.error&&<AdviceLine msg={r.error}/>}</div><SectionChips name={r.name}/><span className="health-state">{r.state==='testing'?t('Testing…'):r.state==='ok'?t('Plays'):r.state==='warn'?t('Partly'):r.state==='dead'?t('Not responding'):''}</span><span className="health-btns">{r.sources.length>0&&<button className="health-settings" aria-expanded={open===r.pkg} aria-label={t('Settings of {name}',{name:r.name})} onClick={()=>setOpen(o=>o===r.pkg?null:r.pkg)}><Icon name="gear"/>{t('Settings')}</button>}{r.state==='dead'&&<button className="removebtn" onClick={()=>uninstall([r.pkg])}>{t('Uninstall')}</button>}</span></div>
    {open===r.pkg&&<SourceSettings name={r.name} sources={r.sources.map((x:any)=>({id:String(x.id),name:x.name,lang:x.lang}))} onClose={()=>setOpen(null)}/>}</React.Fragment>)}</div>}
   {!running&&dead.length>0&&<div className="libraryactions health-actions">{confirm?<><span>{plural(dead.length,'Uninstall {n} source that is not responding?','Uninstall {n} sources that are not responding?')}</span><button className="removebtn" onClick={()=>uninstall(dead.map(r=>r.pkg))}>{t('Yes, uninstall')}</button><button onClick={()=>setConfirm(false)}>{t('Cancel')}</button></>:<button className="removebtn" onClick={()=>setConfirm(true)}>{plural(dead.length,'Remove {n} dead source','Remove {n} dead sources')}</button>}</div>}

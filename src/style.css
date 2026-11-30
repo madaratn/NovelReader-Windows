@@ -2127,3 +2127,5 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .source-settings-error{margin:6px 0;color:var(--text-danger)}
 /* What a known repository holds and how it is built (main.tsx KNOWN_REPO_LIST). */
 .repo-note{display:block;font-style:normal;font-size:var(--fs-xs,12px);color:var(--text-3)}
+/* The weekly test of the sources from this connection (features/home-check.ts). */
+.source-health .home-weekly{margin-top:8px;color:var(--text-2);font-size:var(--fs-sm)}
