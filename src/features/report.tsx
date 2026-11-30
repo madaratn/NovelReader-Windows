@@ -3,6 +3,7 @@
 // save, so nobody has to dig into the developer console again.
 import React,{useState}from'react'
 import{t}from'../i18n'
+import{lsGet}from'../lib/util'
 
 const MAX=200
 const uiLines:string[]=[]
@@ -17,6 +18,17 @@ export function captureUiLogs(){
 }
 export const noteForReport=(line:string)=>push('NOTE',[line])
 
+// What a report never carries, on the PC and the phone: secrets in links and headers, secret
+// fields of JSON, and the watch-party relay's user and password as stored (the PC's main
+// process then also hides the home folder: electron/diagnostics.cjs).
+export function redactSecrets(text:string){
+ let s=String(text||'')
+ try{const r=JSON.parse(lsGet('partyRelay')||'null');for(const k of[r?.username,r?.credential])if(k&&String(k).length>=3)s=s.split(String(k)).join('***')}catch{}
+ s=s.replace(/([?&](?:token|key|apikey|api_key|auth|signature|sig|session|password|pass|cookie|access_token)=)[^&\s"']+/gi,'$1***')
+ s=s.replace(/(authorization|cookie)(["']?\s*[:=]\s*["']?)(?:bearer\s+)?[^"',}\s]+/gi,'$1$2***')
+ s=s.replace(/("(?:credential|password|passwd|secret|token|access_token|refresh_token|apikey|api_key|username)"\s*:\s*")[^"]*"/gi,'$1***"')
+ return s}
+
 const LIB_KEYS=['library','animeLibrary','seriesLibrary','movieLibrary']
 export async function buildReport(context=''){
  const nr:any=window.novelReader
@@ -29,17 +41,19 @@ export async function buildReport(context=''){
   '=== NovelReader problem report ===',
   'Date: '+new Date().toISOString(),
   context?'What happened: '+context:'',
-  'App: '+(main.app||'?')+' · Electron '+(main.electron||'?')+' · '+(main.os||navigator.userAgent),
-  'Memory: '+(main.memoryMB||'?')+' MB ('+(main.freeMB||'?')+' MB free) · up '+(main.uptimeMin??'?')+' min · locale '+(main.locale||navigator.language),
+  'App: '+(main.app||'?')+(main.electron?' · Electron '+main.electron:'')+(main.webview?' · WebView '+main.webview:'')+' · '+(main.os||navigator.userAgent),
+  'Memory: '+(main.memoryMB||'?')+' MB ('+(main.freeMB||'?')+' MB free'+(main.lowMemory?', low':'')+') · up '+(main.uptimeMin??'?')+' min · locale '+(main.locale||navigator.language),
   'Video engine: '+(main.engine?.running?'running':'stopped')+(main.engine?.tag?' · '+main.engine.tag:'')+(main.engine?.downloadedAt?' · '+main.engine.downloadedAt:''),
   'Page: '+(localStorage.getItem('mode')||'?')+' / '+(location.hash||'-')+' · libraries: '+counts,
   '','--- Installed video sources ('+sources.length+') ---',...sources,
   ...(health.length?['','--- Last source check ---',...health]:[]),
   '','--- Window (last '+uiLines.length+') ---',...uiLines,
-  '','--- App (main process) ---',...(main.mainLogs||[]),
-  '','--- Video engine ---',...(main.engineLogs||[])
+  '',main.android?'--- Phone (Android, WebView) ---':'--- App (main process) ---',...(main.mainLogs||[]),
+  '','--- Video engine ---',...(main.engineLogs||[]),
+  ...(main.error?['','(Logs of the app not available: '+main.error+')']:[])
  ].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n')
- return nr.reportRedact?await nr.reportRedact(out):out
+ const safe=redactSecrets(out)
+ return nr.reportRedact?await nr.reportRedact(safe):safe
 }
 
 // Small button for error messages: copies the report with the message as context.
@@ -58,10 +72,12 @@ export function ReportPanel(){
  const make=async()=>{setBusy(true);setMsg('');try{const r=await buildReport(what.trim());setText(r);return r}finally{setBusy(false)}}
  const copy=async()=>{const r=text&&!what?text:await make();await nr.reportCopy(r);setMsg(t('Report copied. Paste it in your message.'))}
  const save=async()=>{const r=text?text:await make();const file=await nr.reportSave(r);if(file)setMsg(t('Report saved: {file}',{file}))}
+ // (On the phone: the share sheet, to send it in a message directly.)
+ const share=async()=>{const r=text&&!what?text:await make();try{await nr.reportShare(r)}catch(e:any){setMsg(String(e?.message||e))}}
  return <section className="panel settings-block report-panel"><h2>{t('Report a problem')}</h2>
   <p className="settingsnote">{t('Something does not work? Describe it in one line, then copy the report and paste it in your message. It contains versions and recent logs only — your home folder and passwords in links are hidden.')}</p>
   <input className="report-what" value={what} onChange={e=>{setWhat(e.target.value);setText('')}} placeholder={t('What happened? (e.g. Spider-Man does not start on Movies Mod)')}/>
-  <div className="libraryactions"><button className="primary" disabled={busy} onClick={copy}>{busy?t('Preparing…'):t('Copy the report')}</button><button disabled={busy} onClick={save}>{t('Save as a file…')}</button><button disabled={busy} onClick={make}>{t('Preview')}</button></div>
+  <div className="libraryactions"><button className="primary" disabled={busy} onClick={copy}>{busy?t('Preparing…'):t('Copy the report')}</button>{nr.reportShare?<button disabled={busy} onClick={share}>{t('Share…')}</button>:<button disabled={busy} onClick={save}>{t('Save as a file…')}</button>}<button disabled={busy} onClick={make}>{t('Preview')}</button></div>
   {msg&&<p className="lib-update-status" role="status">{msg}</p>}
   {text&&<textarea className="report-preview" readOnly value={text} aria-label={t('Report preview')}/>}
  </section>
