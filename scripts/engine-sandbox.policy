@@ -12,6 +12,11 @@ grant codeBase "file:${nr.engine.jar}" {
 
 grant codeBase "file:${nr.data}/extensions/-" {
   permission java.net.SocketPermission "*", "connect,resolve";
+  // (Found by the first box scan: OkHttp reads the proxy settings when a source builds its own
+  // client, and the engine's local helpers accept connections from this computer only.)
+  permission java.net.NetPermission "getProxySelector";
+  permission java.net.SocketPermission "127.0.0.1:1-65535", "accept,resolve";
+  permission java.net.SocketPermission "localhost:1-65535", "accept,resolve";
   permission java.util.PropertyPermission "*", "read";
   permission java.io.FilePermission "${nr.data}${/}-", "read,write,delete";
   permission java.io.FilePermission "${java.io.tmpdir}${/}-", "read,write,delete";
