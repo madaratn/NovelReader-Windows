@@ -729,6 +729,24 @@ jobs:
               raise SystemExit("videos response anchor not found")
           p.write_text(s.replace(marker, replacement, 1))
 
+      - name: Say why a server gave no video (engine log)
+        shell: python
+        run: |
+          from pathlib import Path
+          # /videos used to drop a server's error silently (runCatching … getOrNull): the
+          # source then showed "no stream" with no reason. Each failure is now one log line
+          # with the source, the server and the root cause (a timeout is logged apart).
+          p = Path("miwayomi/server/src/main/kotlin/miwayomi/api/AnimeRoutes.kt")
+          s = p.read_text()
+          old = "?: runCatching { source.getVideoList(hoster) }.getOrNull().orEmpty()"
+          if s.count(old) != 1:
+              raise SystemExit("silent hoster failure anchor found " + str(s.count(old)) + " times")
+          new = ("?: runCatching { source.getVideoList(hoster) }.onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) { "
+                 "val r = generateSequence(e) { it.cause }.lastOrNull() ?: e; "
+                 "println(\"[miwayomi] video hoster \" + source.name + \" / \" + hoster.hosterName + \": \" + r.javaClass.name + \": \" + r.message) } }.getOrNull().orEmpty()")
+          p.write_text(s.replace(old, new, 1))
+          print("hoster failures logged")
+
       - name: One server at a time, as the list gave it (progressive start)
         shell: python
         run: |

@@ -1572,6 +1572,16 @@ const FR: Record<string, string> = {
   'About 100 sources, mostly in English. Its code is public, built automatically and signed.': 'Environ 100 sources, surtout en anglais. Son code est public, compilé automatiquement et signé.',
   'Three sources in Hindi, rarely updated. Off unless you need them.': 'Trois sources en hindi, rarement mises à jour. Désactivé sauf si tu en as besoin.',
   'Share…': 'Partager…',
+  'the link is not a video': 'le lien n’est pas une vidéo',
+  'a web page instead of the video': 'une page web au lieu de la vidéo',
+  'nothing came': 'rien n’est arrivé',
+  'too slow': 'trop lent',
+  'Trying the video…': 'Essai de la vidéo…',
+  'The video does not come: {why}': 'La vidéo ne vient pas : {why}',
+  'Testing your sources automatically… {done} / {total}': 'Test automatique de tes sources… {done} / {total}',
+  'Tested automatically {when}': 'Test automatique {when}',
+  'Test them automatically every week, from this connection (on the phone: on Wi-Fi only)': 'Les tester automatiquement chaque semaine, depuis cette connexion (sur le téléphone : en Wi-Fi seulement)',
+  'The weekly check of NovelReader runs from servers that many sites turn away. This test, from here, says what works for you: the sources that work are tried first, and are never set aside. It runs when the app is open and no video plays, every {n} days.': 'Le test de la semaine de NovelReader passe par des serveurs que beaucoup de sites refusent. Ce test-ci, fait d’ici, dit ce qui marche pour toi : les sources qui marchent sont essayées en premier et ne sont jamais mises de côté. Il se lance quand l’app est ouverte et qu’aucune vidéo ne joue, tous les {n} jours.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

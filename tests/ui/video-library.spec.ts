@@ -138,10 +138,13 @@ test('advertisement escape explains when the only stream is affected', async ({ 
 
 test('video sources: test installed sources and remove the dead one', async ({ page }) => {
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  // The first bytes of the first stream come, and are a video.
+  const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
+  await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
   await page.getByRole('button', { name: 'Test my sources' }).click()
   await expect(page.locator('.source-health .engine-row p')).toContainText('1 working, 1 partly working, 1 not responding.')
-  // Full chain: list, episodes, streams of one title
-  await expect(page.locator('.health-row.ok')).toContainText('List ✓ · Episodes ✓ · Streams ✓ (2)')
+  // Full chain: list, episodes, a server's streams, and the video itself
+  await expect(page.locator('.health-row.ok')).toContainText('List ✓ · Episodes ✓ · Streams ✓ · Plays ✓')
   await expect(page.locator('.health-row.ok .health-state')).toHaveText('Plays')
   await expect(page.locator('.health-row.warn')).toContainText('List ✓ · Episodes ✗ · Streams ✗')
   // In plain words, with the technical message on hover.
@@ -1171,4 +1174,56 @@ test('Cloudflare protection: Start waits for FlareSolverr, and says why when it 
   expect(await page.evaluate(() => (window as any).__log)).toBe(true)
   await panel.getByRole('button', { name: 'Try again' }).click()
   await expect(panel).toContainText('FlareSolverr is running')
+})
+
+// A stream that answers with a web page (a blocked or moved video host) is not "working".
+test('video sources: a stream that sends a web page instead of the video is only partly working', async ({ page }) => {
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 200, body: '<!DOCTYPE html><html><body>Blocked</body></html>', headers: { 'Content-Type': 'text/html', 'Access-Control-Allow-Origin': '*' } }))
+  await page.getByRole('button', { name: 'Test my sources' }).click()
+  const mapple = page.locator('.health-row', { hasText: 'Mapple' })
+  await expect(mapple).toHaveClass(/warn/)
+  await expect(mapple).toContainText('List ✓ · Episodes ✓ · Streams ✓ · Plays ✗')
+  await expect(mapple.locator('.source-advice')).toHaveAttribute('title', /The video does not come: a web page instead of the video/)
+})
+
+// Every week, by itself: once the app has been open a few minutes, no video playing.
+test('video sources: tested automatically every week, then shown as such; the switch turns it off', async ({ page }) => {
+  await page.clock.install()
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
+  await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
+  expect(await page.evaluate(() => localStorage.getItem('videoSourceHealthAt'))).toBeNull()
+  await page.clock.runFor('02:00')
+  expect(await page.evaluate(() => localStorage.getItem('videoSourceHealthAt'))).toBeNull()
+  await page.clock.runFor('01:30')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('videoSourceHealthAuto')), { timeout: 15000 }).toBe('1')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('videoSourceHealth') || '{}'))
+  expect(saved.mapple.state).toBe('ok'); expect(saved.mapple.auto).toBe(true); expect(saved.lamovie.state).toBe('dead')
+  await expect(page.locator('.source-health .engine-row p')).toContainText('1 working, 1 partly working, 1 not responding. · Tested automatically')
+  const weekly = page.getByRole('checkbox', { name: /Test them automatically every week/ })
+  await expect(weekly).toBeChecked()
+  await weekly.uncheck()
+  expect(await page.evaluate(() => localStorage.getItem('homeCheck'))).toBe('0')
+})
+
+// When the source of a title fails, its other sources that work from here are tried first.
+test('a failing source: its other sources that work from here are tried first, those that failed here last', async ({ page }) => {
+  const alts = [{ sourceId: '61', sourceName: 'Broken Here', url: '/b/1' }, { sourceId: '62', sourceName: 'Works Here', url: '/w/1' }]
+  await openVideo(page, { mode: 'series', 'lastPage:series': 'series', seriesLibrary: JSON.stringify([item('series', 1, 'Lanterns', { alternates: alts })]),
+    videoSourceHealth: JSON.stringify({ 'p.b': { name: 'Broken Here', state: 'dead', at: Date.now() - 86400e3, sourceIds: ['61'] }, 'p.w': { name: 'Works Here', state: 'ok', at: Date.now() - 86400e3, sourceIds: ['62'] } }) })
+  await page.evaluate(() => {
+    const w = window as any, f = w.novelReader.miwayomiFetch
+    w.__videosAsked = []
+    w.novelReader.miwayomiFetch = async (p: string, m?: string, b?: any) => {
+      const sid = /\/anime\/(\d+)\/videos/.exec(p)?.[1]
+      if (sid) { w.__videosAsked.push(sid); if (sid === '42') return []; return [{ videoUrl: 'https://cdn.test/' + sid + '.mp4', videoTitle: 'From ' + sid + ' - 720p', headers: {}, subtitleTracks: [], audioTracks: [] }] }
+      if (/\/anime\/6[12]\/episodes/.test(p)) return [{ name: 'Episode 1', url: '/e/1', episode_number: 1 }]
+      return f(p, m, b)
+    }
+  })
+  await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => page.evaluate(() => (window as any).__videosAsked), { timeout: 15000 }).toEqual(['42', '62'])
+  await expect(page.locator('.remote-player video')).toHaveAttribute('src', /62/)
 })
