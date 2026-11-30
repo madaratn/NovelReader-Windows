@@ -109,6 +109,17 @@ jobs:
       - name: Engine errors
         if: always()
         run: grep -iE -A3 "exception|error|caused by|failed to load|could not" engine.log | grep -v "^--$" | cut -c1-400 | head -300 || true
+      - name: Why the sources failed (from the engine's log)
+        if: always()
+        run: |
+          test -f engine.log || exit 0
+          clean() { sed -E 's#https?://[^ ]+#URL#g; s/[0-9a-f]{12,}/#/g'; }
+          echo "== a server gave no video: source / server: cause"
+          grep -E "\[miwayomi\] video hoster |\[miwayomi\] hosterVideos " engine.log | clean | sed -E 's/^.*\[miwayomi\] //' | sort | uniq -c | sort -rn | head -150
+          echo "== the same, by cause"
+          grep -E "\[miwayomi\] video hoster .*: [A-Za-z.]+(Exception|Error)" engine.log | grep -oE "[A-Za-z.]+(Exception|Error)[A-Za-z]*: .{0,90}" | clean | sort | uniq -c | sort -rn | head -60
+          echo "== servers listed but no video at all"
+          grep -E "video-probe .*videos=0" engine.log | clean | sed -E 's/^.*video-probe //' | sort | uniq -c | sort -rn | head -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
