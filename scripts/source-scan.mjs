@@ -107,8 +107,10 @@ function engineLines(from) {
     const end = logSize(), n = Math.min(end - from, 400000); if (n <= 0) return []
     const fd = openSync(ENGINE_LOG, 'r'), buf = Buffer.alloc(n); readSync(fd, buf, 0, n, from); closeSync(fd)
     const seen = new Set()
-    return buf.toString('utf8').split('\n').filter(l => /exception|error|caused by|hoster|video-probe|extractor|no video|failed/i.test(l) && !/^\s+at /.test(l))
-      .map(l => l.replace(/^.*?(\[|[A-Za-z]+\.)/, '$1').replace(/https?:\/\/\S{60,}/g, m => m.slice(0, 60) + '…').slice(0, 220)).filter(l => !seen.has(l) && seen.add(l)).slice(0, 8)
+    // (A refusal of the permission box, in a study scan, is written "access: access denied (…)".)
+    return buf.toString('utf8').split('\n').filter(l => /exception|error|caused by|hoster|video-probe|extractor|no video|failed|^access: access denied/i.test(l) && !/^\s+at /.test(l) && !/^java\.lang\.Exception: Stack trace$/.test(l))
+      .map(l => /^access: access denied/.test(l) ? 'box refused' + l.slice(21) : l.replace(/^.*?(\[|[A-Za-z]+\.)/, '$1'))
+      .map(l => l.replace(/https?:\/\/\S{60,}/g, m => m.slice(0, 60) + '…').slice(0, 220)).filter(l => !seen.has(l) && seen.add(l)).slice(0, 8)
   } catch { return [] }
 }
 const results = []

@@ -20,6 +20,13 @@ grant codeBase "file:${nr.data}/extensions/-" {
   permission java.util.PropertyPermission "*", "read";
   permission java.io.FilePermission "${nr.data}${/}-", "read,write,delete";
   permission java.io.FilePermission "${java.io.tmpdir}${/}-", "read,write,delete";
+  // (Found by the second box scan, nothing personal: the two folders themselves, and the
+  // engine's own jar, that its libraries read for their data: OkHttp checks the sites' cookies
+  // against its list of public suffixes, read through Okio, which opens the jar directly.
+  // Without these, 17 sources failed.)
+  permission java.io.FilePermission "${nr.data}", "read";
+  permission java.io.FilePermission "${java.io.tmpdir}", "read";
+  permission java.io.FilePermission "${nr.engine.jar}", "read";
   permission java.lang.reflect.ReflectPermission "suppressAccessChecks";
   permission java.lang.RuntimePermission "accessDeclaredMembers";
   permission java.lang.RuntimePermission "getClassLoader";

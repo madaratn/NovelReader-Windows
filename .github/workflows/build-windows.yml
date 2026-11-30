@@ -46,6 +46,15 @@ jobs:
       - name: Book sources sandbox (Electron)
         timeout-minutes: 4
         run: npx electron tests/electron/plugin-sandbox.test.cjs
+      # Video sources: the permission box of the engine (scripts/engine-sandbox.policy), checked
+      # by Java on Windows itself, in folders with a space and an accent like a real PC's.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Video sources box (Windows paths)
+        timeout-minutes: 3
+        run: node scripts/engine-box-check.cjs
       - name: Check that the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
