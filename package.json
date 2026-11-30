@@ -66,7 +66,8 @@
     "wait-on": "^8.0.2"
   },
   "overrides": {
-    "uint8-util": "2.2.6"
+    "uint8-util": "2.2.6",
+    "fs-native-extensions": "1.5.3"
   },
   "author": "Ali Mezghenni",
   "build": {
