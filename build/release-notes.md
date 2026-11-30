@@ -1,3 +1,10 @@
+## NovelReader 0.56.0
+
+- **Signaler un problème depuis le téléphone.** Comme sur PC : Réglages › À propos › Signaler un problème, ou le bouton sous une erreur de la vidéo. Le rapport contient les versions (app, Android, WebView) et les derniers messages de l'app et du moteur vidéo, rien d'autre de ton téléphone. Copie-le, ou envoie-le directement avec « Partager… » (WhatsApp, Telegram, e-mail…). Les mots de passe et les secrets dans les liens sont cachés, y compris ceux du relais.
+- **Tes données ne partent plus chez Google.** Android copiait tout seul les données de l'app (bibliothèque, historique, clés de liaison avec le PC) dans ta sauvegarde Google Drive. C'est coupé. Le transfert vers un nouveau téléphone (Android 12 et plus) garde tout, et la sauvegarde de l'app (Réglages › Bibliothèque et synchronisation › Sauvegarde et restauration) est toujours là. Les copies déjà faites chez Google ne sont pas effacées par cette mise à jour.
+
+---
+
 ## NovelReader 0.55.0
 
 - **Des sources plus sûres.** J'ai vérifié tous les dépôts de sources vidéo connus. Yūzōnō reste le meilleur et le plus sûr : environ 250 sources, le plus en français et en arabe, un code public compilé automatiquement, et des mises à jour chaque jour. salmanbappi publie aussi son code et signe ses extensions (surtout des sources en anglais). Les autres dépôts, y compris celui spécialisé en français, sont abandonnés ou archivés : leurs extensions ne sont plus corrigées, alors ils ne sont pas proposés. Dans Sources › Avancé, chaque dépôt dit maintenant ce qu'il contient.
