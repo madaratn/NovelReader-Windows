@@ -1,3 +1,12 @@
+## NovelReader 0.57.0
+
+- **Tes sources testées toutes seules, depuis chez toi.** Une fois par semaine, quand l'app est ouverte et qu'aucune vidéo ne joue, NovelReader essaie chaque source installée comme tu le ferais : la liste, les épisodes d'un titre, le premier serveur qui donne une vidéo, et le début de la vidéo elle-même. Sur le téléphone, seulement en Wi-Fi. C'est surtout utile pour les sources arabes : beaucoup refusent les serveurs de GitHub, mais peuvent marcher chez toi. Tu peux couper ce test dans Sources › Mes sources.
+- **Les sources qui marchent chez toi passent en premier.** Quand la source d'un titre ne donne rien, l'app essaie d'abord ses autres sources qui ont marché chez toi, et en dernier celles qui ont échoué.
+- **Un test plus juste.** « Tester mes sources » vérifie maintenant que la vidéo arrive vraiment, pas seulement qu'un lien existe : une source qui renvoie une page web au lieu de la vidéo est marquée « En partie ».
+- **Le moteur dit pourquoi un serveur ne donne rien.** Avant, l'erreur disparaissait ; maintenant, elle apparaît dans le rapport de problème.
+
+---
+
 ## NovelReader 0.56.0
 
 - **Signaler un problème depuis le téléphone.** Comme sur PC : Réglages › À propos › Signaler un problème, ou le bouton sous une erreur de la vidéo. Le rapport contient les versions (app, Android, WebView) et les derniers messages de l'app et du moteur vidéo, rien d'autre de ton téléphone. Copie-le, ou envoie-le directement avec « Partager… » (WhatsApp, Telegram, e-mail…). Les mots de passe et les secrets dans les liens sont cachés, y compris ceux du relais.

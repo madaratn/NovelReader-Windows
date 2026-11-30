@@ -30,6 +30,7 @@ import{FindBar,readerFont,READER_WIDTHS,ReaderSettings,ReaderTTS,chapterHtml,loa
 import type{ReaderPrefs}from'./features/reader'
 import{NovelDiscover,NovelSearch,SourcesPage,normTitle}from'./features/search'
 import{ReportButton,captureUiLogs,noteForReport}from'./features/report'
+import{scheduleHomeCheck,byHomeHealth}from'./features/home-check'
 import{loadScan,scanFor,sourceFits,sourceSections}from'./lib/source-kinds'
 import{ProfileSwitcher}from'./features/profiles'
 import{CalendarPage,NextAiring}from'./features/calendar'
@@ -331,6 +332,10 @@ const choose=async(m:{plugin:Plugin,novel:any})=>{await install(m.plugin);const 
 // two seconds after the first answer (better ones are often on their way), or when all servers
 // have answered. Servers that come later join the list without changing what plays.
 const playGen=useRef(0),[serversPending,setServersPending]=useState(0)
+// The weekly test of the sources from this connection (features/home-check.ts): never while a
+// video is open (it stops, and tries again later).
+const videoOpen=useRef(false);useEffect(()=>{videoOpen.current=!!selectedVideo},[selectedVideo])
+useEffect(()=>scheduleHomeCheck(()=>videoOpen.current),[])
 const progressiveShow=(gen:number,media:any,rank:(l:any[])=>any[],onStart?:()=>void)=>{
  let started=false,timer:any=0,latest:any[]=[]
  const live=()=>gen===playGen.current
@@ -342,7 +347,7 @@ const progressiveShow=(gen:number,media:any,rank:(l:any[])=>any[],onStart?:()=>v
   done:(list:any[])=>{if(!live())return;setServersPending(0);latest=list;commit()}}}
 const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverride||selectedAnime;if(!media)return;{const no=kidsBlock(media,[...animeLibrary,...seriesLibrary,...movieLibrary].find((x:any)=>String(x.id||x.url||x.name)===String(media.id||media.url||media.name)));if(no){setAnimeNotice({ok:false,scope:'detail',text:no});return}}const gen=++playGen.current;setServersPending(0);try{if(ep){const mid=String(media.id||media.url||media.name),eu=String(ep.url||ep.path||ep.name||'');lsSet('lastEp:'+mid,eu);logHistory({kind:mode==='series'?'series':mode==='movies'?'movies':'anime',id:mid,name:String(media.name||media.title||''),sub:mode==='movies'?'':String(ep.name||ep.title||'')});lsSet('lastEpInfo:'+mid,JSON.stringify({url:eu,name:String(ep.name||ep.title||''),n:episodeNo(ep,0),at:Date.now(),...episodePlace(media,ep)}))}}catch{}flushAutoDeletes().catch(()=>{});if(ep){const off=await offlineVideoFor(media,ep).catch(()=>null);if(off){setSelectedEpisode(ep);setAnimeNotice(null);setAnimeVideoLoading(false);setAnimeVideos([off]);setSelectedVideo(off);return}}const playbackMode=remoteMode(mode);const playbackConfig=REMOTE_PLAYER_CONFIG[playbackMode];if(playbackMode==='anime'){setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{const sourceId=String(media.sourceId||'');const episodeUrl=ep&&(ep.url||ep.path);if(!sourceId||!episodeUrl)throw Error('Anime episode is missing its source ID or URL');const srcName=media.sourceName||media.source||'Current source',shown=progressiveShow(gen,media,(l:any[])=>preferRemembered(l,media));const data=await fetchVideosProgressive(sourceId,episodeUrl,{name:String(ep?.name||''),onPartial:(vs,left)=>shown.partial(normalizeRemoteVideos(vs,sourceId,srcName),left)});if(gen!==playGen.current)return;const videos=Array.isArray(data)?data:(data.videos||data.items||data.list||[]);console.log('[novelreader] anime-video-metadata',videos);const normalized=normalizeRemoteVideos(videos,sourceId,srcName);if(!normalized.length)throw Error(t('This anime source returned no playable stream for this episode.'));shown.done(normalized);prefetchNextEpisode(media,ep,sourceId);return}catch(e:any){if(gen===playGen.current)setAnimeNotice({ok:false,scope:'detail',text:t('Could not load video:')+' '+(e.message||String(e))});return}finally{if(gen===playGen.current){setAnimeVideoLoading(false);setServersPending(0)}}}setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{
  const episodeNumber=String(episodeNo(ep,0)||'');const wantSeason=seasonNo(ep);
- const blockedPlayback=playbackConfig.blocked;const candidates=[{sourceId:String(media.sourceId||''),sourceName:media.sourceName||media.source||'Current source',url:media.url||media.path,episode:ep},...((media.alternates||[]) as any[]).map((x:any)=>({...x,episode:null}))].filter((x:any)=>!blockedPlayback.some(b=>String(x.sourceName||'').toLowerCase().includes(b)));{const lastOk=String(lsGet(sourceKey(media))||'');const k=candidates.findIndex((c:any,i:number)=>i>0&&String(c.sourceId)===lastOk);if(k>0)candidates.unshift(...candidates.splice(k,1))}const isMoviePlayback=playbackMode==='movies';
+ const blockedPlayback=playbackConfig.blocked;const candidates=[{sourceId:String(media.sourceId||''),sourceName:media.sourceName||media.source||'Current source',url:media.url||media.path,episode:ep},...byHomeHealth((media.alternates||[]) as any[],(x:any)=>String(x.sourceName||'')).map((x:any)=>({...x,episode:null}))].filter((x:any)=>!blockedPlayback.some(b=>String(x.sourceName||'').toLowerCase().includes(b)));{const lastOk=String(lsGet(sourceKey(media))||'');const k=candidates.findIndex((c:any,i:number)=>i>0&&String(c.sourceId)===lastOk);if(k>0)candidates.unshift(...candidates.splice(k,1))}const isMoviePlayback=playbackMode==='movies';
  let lastError:any=null;const failures:string[]=[];const fail=(name:string,why:any)=>{const msg=String(why?.message||why||'unknown error');failures.push(name+': '+friendlyFailure(msg));console.warn('[novelreader] playback-source-failed',{source:name,error:msg});lastError=why}
  for(const candidate of candidates){
   try{
@@ -573,7 +578,7 @@ const loadingSeasons=(done:number,total:number)=>{if(total>2)setAnimeNotice({ok:
 const seasonsNote=(episodes:any[])=>{const n=missingSeasons(episodes);return n?{ok:false,scope:'detail',text:plural(n,'One season could not be loaded: open the title again in a moment.','{n} seasons could not be loaded: open the title again in a moment.')}:null}
 // Opening a title: when its source gives no episode list (site down, changed…), the
 // same title is opened from the other sources it was found on (saved "alternates").
-const episodesFromAlternates=async(a:any)=>{for(const alt of (Array.isArray(a.alternates)?a.alternates:[])){const sid=String(alt.sourceId||''),url=alt.url||alt.path;if(!sid||!url)continue
+const episodesFromAlternates=async(a:any)=>{for(const alt of byHomeHealth(Array.isArray(a.alternates)?a.alternates:[],(x:any)=>String(x.sourceName||''))){const sid=String(alt.sourceId||''),url=alt.url||alt.path;if(!sid||!url)continue
   try{const episodes=await fetchEpisodes(sid,url,{title:a.name||a.title});if(!episodes.length)continue
    let detail:any={};try{detail=await fetchDetails(sid,url,a.name||a.title)}catch{}
    return{sourceId:sid,sourceName:alt.sourceName||'',url,detail,episodes}}catch{}}
