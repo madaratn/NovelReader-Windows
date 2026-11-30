@@ -1,3 +1,11 @@
+## NovelReader 0.58.0
+
+- **L'app est construite à partir de versions vérifiées.** NovelReader utilise environ 700 morceaux de code d'autres projets. Avant, chaque construction de l'app prenait toute seule leurs dernières versions : c'est comme ça qu'une version cassée est arrivée aujourd'hui (bloquée à temps). Maintenant, chaque morceau est figé avec son empreinte, et une nouvelle version n'entre que si on la change exprès.
+- **Java vérifié.** Le moteur vidéo du PC tourne avec Java, téléchargé à chaque construction : son empreinte est maintenant comparée à celle publiée par Adoptium, qui le fabrique. Si elles ne correspondent pas, la construction s'arrête.
+- **Bientôt : les sources vidéo dans une boîte sur PC.** Sur PC, le code des sources vidéo tourne avec tous tes droits. Une « boîte » qui ne leur laisse qu'internet et leur propre dossier est en test ; elle sera activée dès qu'elle ne casse plus de sources.
+
+---
+
 ## NovelReader 0.57.0
 
 - **Tes sources testées toutes seules, depuis chez toi.** Une fois par semaine, quand l'app est ouverte et qu'aucune vidéo ne joue, NovelReader essaie chaque source installée comme tu le ferais : la liste, les épisodes d'un titre, le premier serveur qui donne une vidéo, et le début de la vidéo elle-même. Sur le téléphone, seulement en Wi-Fi. C'est surtout utile pour les sources arabes : beaucoup refusent les serveurs de GitHub, mais peuvent marcher chez toi. Tu peux couper ce test dans Sources › Mes sources.

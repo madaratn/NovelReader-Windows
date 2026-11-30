@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
       # Retried: a native module (node-datachannel) sometimes fails to download its prebuilt binary.
-      - run: npm install || { sleep 20; npm install; } || { sleep 60; npm install; }
+      - run: npm ci || { sleep 20; npm ci; } || { sleep 60; npm ci; }
         shell: bash
       - name: Type check (TypeScript)
         run: npm run typecheck
