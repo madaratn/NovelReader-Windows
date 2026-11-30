@@ -1143,3 +1143,44 @@ test('Android: a book opened with the app from another one (a file manager, down
   expect([saved.name, saved.type, saved.head]).toEqual(['book.epub', 'application/epub+zip', 'mimetypeapplication/epub+zip'])
   expect(saved.size).toBeGreaterThan(1000)
 })
+
+// "Report a problem" on the phone (DiagnosticsPlugin.java): the phone's versions and the app's own
+// logs (the video engine's apart), copied or sent with the share sheet; secrets never in it.
+test('Android: report a problem: the phone\'s versions and logs, copied or shared, secrets hidden', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const w = window as any
+    w.__copied = ''; w.__shared = null
+    w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}),
+      Diagnostics: {
+        collect: async () => ({ app: '0.56.0', os: 'Android 15 (API 35) · Google Pixel 8', webview: '131.0.6778.39', locale: 'fr-TN', memoryMB: 7800, freeMB: 2100, lowMemory: false, uptimeMin: 9,
+          mainLogs: ['17:55:01 W chromium: stalled'],
+          engineLogs: ['17:55:02 I System.out: [novelreader] hoster-probe source=Kai hoster=Zeus videos=0', '17:55:03 I System.out: GET https://cdn.test/v.m3u8?token=abc123&x=1'] }),
+        copy: async (o: any) => { w.__copied = o.text } },
+      Link: { ...((w.Capacitor.Plugins || {}).Link || {}), take: async () => ({ url: '' }), takeFile: async () => ({}), addListener: async () => ({ remove() {} }), shareText: async (o: any) => { w.__shared = o } } }
+    localStorage.setItem('partyRelay', JSON.stringify({ urls: 'turn:relay.test:3478', username: 'ali-relay', credential: 's3cretpass' }))
+  })
+  await page.goto('/')
+  await page.evaluate(() => console.warn('relay login ali-relay / s3cretpass failed'))
+  await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
+  await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'About' }).click()
+  const panel = page.locator('.report-panel')
+  await panel.locator('.report-what').fill('Servers keep changing')
+  await panel.getByRole('button', { name: 'Copy the report' }).click()
+  await expect(panel).toContainText('Report copied')
+  const text = await page.evaluate(() => (window as any).__copied as string)
+  expect(text).toContain('What happened: Servers keep changing')
+  expect(text).toContain('App: 0.56.0 · WebView 131.0.6778.39 · Android 15 (API 35) · Google Pixel 8')
+  expect(text).toContain('Memory: 7800 MB (2100 MB free) · up 9 min · locale fr-TN')
+  expect(text).toContain('--- Phone (Android, WebView) ---')
+  expect(text).toContain('17:55:02 I System.out: [novelreader] hoster-probe source=Kai hoster=Zeus videos=0')
+  expect(text).toContain('v.m3u8?token=***&x=1')
+  expect(text).toContain('relay login *** / *** failed')
+  expect(text).not.toContain('s3cretpass')
+  expect(text).not.toContain('ali-relay')
+  // The share sheet: to send it in a message directly.
+  await panel.getByRole('button', { name: 'Share…' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).__shared?.title)).toBe('NovelReader problem report')
+  expect(await page.evaluate(() => (window as any).__shared.text)).toContain('What happened: Servers keep changing')
+})

@@ -193,6 +193,14 @@ export function installAndroidBridge(version:string,ios=false){
    const C=(window as any).Capacitor,res=await fetch(C?.convertFileSrc?C.convertFileSrc('file://'+r.path):'file://'+r.path);if(!res.ok)return null
    return{name:String(r.name||'book.epub'),data:new Uint8Array(await res.arrayBuffer())}}catch{return null}},
   onOpenedBook:(cb:()=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Link;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('file',(e:any)=>{openedBook=e;try{cb()}catch{}})).then(x=>{h=x;if(off)x?.remove?.()});return()=>{off=true;h?.remove?.()}},
+  // "Report a problem" (features/report.tsx): versions and the app's own recent logs
+  // (DiagnosticsPlugin.java); copied or sent with the share sheet. Secrets are hidden by the report.
+  reportCollect:async()=>{const D=(window as any).Capacitor?.Plugins?.Diagnostics;let r:any={};try{if(D?.collect)r=await D.collect();else r={error:'diagnostics not in this app version'}}catch(e:any){r={error:String(e?.message||e)}}
+   let running=false;try{running=!!(await miwayomiStatus())?.online}catch{}
+   return{...r,android:true,app:r.app||version,engine:{running,tag:'built in'}}},
+  reportRedact:async(text:string)=>String(text||''),
+  reportCopy:async(text:string)=>{const D=(window as any).Capacitor?.Plugins?.Diagnostics;if(D?.copy){await D.copy({text:String(text||'')});return true}await navigator.clipboard.writeText(String(text||''));return true},
+  reportShare:async(text:string)=>{const L=(window as any).Capacitor?.Plugins?.Link;if(!L?.shareText)throw Error('Sharing is not available');await L.shareText({text:String(text||''),title:'NovelReader problem report',chooserTitle:'NovelReader'})},
   // A novel's link to a friend: the phone's share sheet (LinkPlugin.java).
   shareText:async(o:{text:string,title?:string,chooserTitle?:string})=>{const L=(window as any).Capacitor?.Plugins?.Link;if(!L?.shareText)throw Error('Sharing is not available');await L.shareText(o)},
   takeDeepLink:async()=>{try{return String((await (window as any).Capacitor?.Plugins?.Link?.take?.())?.url||'')}catch{return''}},

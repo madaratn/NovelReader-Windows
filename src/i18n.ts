@@ -1571,6 +1571,7 @@ const FR: Record<string, string> = {
   'About 250 sources, the most in French and Arabic. Its code is public and built automatically.': 'Environ 250 sources, le plus en français et en arabe. Son code est public et compilé automatiquement.',
   'About 100 sources, mostly in English. Its code is public, built automatically and signed.': 'Environ 100 sources, surtout en anglais. Son code est public, compilé automatiquement et signé.',
   'Three sources in Hindi, rarely updated. Off unless you need them.': 'Trois sources en hindi, rarement mises à jour. Désactivé sauf si tu en as besoin.',
+  'Share…': 'Partager…',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
