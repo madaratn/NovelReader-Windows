@@ -1,4 +1,4 @@
-// Video extensions on the PC, kept in a box (study, NovelReader 0.58). The engine keeps every
+// Video extensions on the PC, kept in a box (NovelReader 0.59, electron/engine-box.cjs). The engine keeps every
 // right; the extensions' own code (their jars, under <data>/extensions) may only use the
 // network, its own data folder and the temporary folder: no personal files, no programs.
 // Java's permission check looks at every frame on the stack, so engine code called by an
@@ -11,7 +11,15 @@ grant codeBase "file:${nr.engine.jar}" {
 };
 
 grant codeBase "file:${nr.data}/extensions/-" {
-  permission java.net.SocketPermission "*", "connect,resolve";
+  // The network, except the PC's own services that would do for an extension what the box
+  // refuses: the engine's API (4567), its share for the phone (4580) and FlareSolverr (8191),
+  // whose browser opens local files too. (Ports fixed in electron/main.cjs, engine-share.cjs,
+  // flaresolverr.cjs. The engine reaches FlareSolverr as its own step.)
+  permission java.net.SocketPermission "*", "resolve";
+  permission java.net.SocketPermission "*:1-4566", "connect,resolve";
+  permission java.net.SocketPermission "*:4568-4579", "connect,resolve";
+  permission java.net.SocketPermission "*:4581-8190", "connect,resolve";
+  permission java.net.SocketPermission "*:8192-65535", "connect,resolve";
   // (Found by the first box scan: OkHttp reads the proxy settings when a source builds its own
   // client, and the engine's local helpers accept connections from this computer only.)
   permission java.net.NetPermission "getProxySelector";

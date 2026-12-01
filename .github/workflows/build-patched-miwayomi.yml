@@ -909,6 +909,20 @@ jobs:
                "                return@post call.respond(HttpStatusCode.BadRequest, InstallResultDto(ok = false, error = \"invalid apk name\"))\n"
                "            }\n", "plain apk name")
           p.write_text(s)
+          # - FlareSolverr opens any address in its browser, local files too (file:///…). The
+          #   engine asks it for web addresses only, as its own step; the box keeps extensions off
+          #   its port, and off the engine's (scripts/engine-sandbox.policy).
+          p = Path("miwayomi/core-common/src/main/kotlin/eu/kanade/tachiyomi/network/FlareSolverr.kt")
+          s = p.read_text()
+          swap("    private fun post(body: JsonObject): JsonObject {\n",
+               "    @Suppress(\"DEPRECATION\")\n"
+               "    private fun post(body: JsonObject): JsonObject =\n"
+               "        java.security.AccessController.doPrivileged(java.security.PrivilegedAction<JsonObject> { postAsEngine(body) })\n\n"
+               "    private fun postAsEngine(body: JsonObject): JsonObject {\n", "flaresolverr as the engine")
+          swap("        val session = ensureSession()\n        val cmd =",
+               "        require(url.startsWith(\"http://\", ignoreCase = true) || url.startsWith(\"https://\", ignoreCase = true)) { \"FlareSolverr: web addresses only\" }\n"
+               "        val session = ensureSession()\n        val cmd =", "web addresses only")
+          p.write_text(s)
       - name: Compatibility with newer extensions (scripts/engine-patches/v16_compat.py)
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi
