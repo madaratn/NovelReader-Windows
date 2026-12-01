@@ -10,6 +10,7 @@ import{t}from'../i18n'
 import{engineFetch}from'../lib/engine'
 import{cleanEngineError,orderedEpisodes}from'../lib/media'
 import{lsGet,lsSet}from'../lib/util'
+import{firstBytes}from'../lib/data-saver'
 import{normalizeRemoteVideos}from'./media-player'
 
 export type HomeRow={pkg:string,name:string,sources:any[]}
@@ -47,9 +48,10 @@ export async function streamPlays(video:any,sourceId:string,name:string):Promise
  if(v.youtube||!/^https?:/i.test(String(v.streamUrl||'')))return{ok:true,why:''}
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000)
  try{
-  const r=await fetch(String(v.streamUrl),{headers:{Range:'bytes=0-65535'},signal:ctl.signal})
+  const r=await fetch(String(v.streamUrl),{headers:{Range:'bytes=0-4095'},signal:ctl.signal})
   if(!r.ok&&r.status!==206)return{ok:false,why:'HTTP '+r.status}
-  const head=new Uint8Array(await r.arrayBuffer()).subarray(0,4096),text=new TextDecoder('latin1').decode(head)
+  // (The first bytes only: a server that ignores the range would send the whole video.)
+  const head=await firstBytes(r,4096),text=new TextDecoder('latin1').decode(head)
   if(/^\s*#EXTM3U/.test(text)||/<MPD[\s>]/i.test(text))return{ok:true,why:''}
   if(/^\s*(<!doctype html|<html|<head|<body|\{"error)/i.test(text))return{ok:false,why:t('a web page instead of the video')}
   return{ok:head.length>0,why:head.length?'':t('nothing came')}
