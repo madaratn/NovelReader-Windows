@@ -840,6 +840,54 @@ jobs:
                "route imports")
           print("progressive hoster routes applied")
 
+      - name: The engine's own steps keep its rights in the permission box (PC)
+        shell: python
+        run: |
+          from pathlib import Path
+          # The PC starts the engine in a permission box (scripts/engine-sandbox.policy): an
+          # extension's code keeps the network, its folder and the temporary folder, nothing
+          # else. Java gives a new thread the rights of the code that created it, so a pool
+          # thread born during an extension's call keeps that extension's limits, also for the
+          # engine's work on it later: the box scan saw the engine fail to load Vegamovies
+          # (createClassLoader in JarFixer) and to close LMAnime's class loader on uninstall
+          # (on Windows the jar then stays locked and an update fails). Loading, fixing and
+          # unloading extensions are the engine's own steps: they run with its rights. An
+          # extension's constructor still runs with its own (its frames sit above this one).
+          # Without a box, and on the phone, nothing changes.
+          p = Path("miwayomi/server/src/main/kotlin/miwayomi/extension/ExtensionManager.kt")
+          s = p.read_text()
+          def swap(old, new, what):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit(f"{what}: anchor not found once in {p}")
+              s = s.replace(old, new)
+          swap("    fun pkgOf(sourceId: Long): String? = sourceOwner[sourceId]\n",
+               "    @Suppress(\"DEPRECATION\")\n"
+               "    private fun <T> asEngine(step: () -> T): T =\n"
+               "        java.security.AccessController.doPrivileged(java.security.PrivilegedAction<T> { step() })\n\n"
+               "    fun pkgOf(sourceId: Long): String? = sourceOwner[sourceId]\n", "helper")
+          swap("    fun loadSourceJar(jar: File): LoadedExtension {\n",
+               "    fun loadSourceJar(jar: File): LoadedExtension = asEngine { loadSourceJarAsEngine(jar) }\n\n"
+               "    private fun loadSourceJarAsEngine(jar: File): LoadedExtension {\n", "loadSourceJar")
+          swap("    fun load(apk: File): LoadedExtension {\n",
+               "    fun load(apk: File): LoadedExtension = asEngine { loadAsEngine(apk) }\n\n"
+               "    private fun loadAsEngine(apk: File): LoadedExtension {\n", "load")
+          swap("    fun uninstall(pkg: String): LoadedExtension? {\n",
+               "    fun uninstall(pkg: String): LoadedExtension? = asEngine { uninstallAsEngine(pkg) }\n\n"
+               "    private fun uninstallAsEngine(pkg: String): LoadedExtension? {\n", "uninstall")
+          # Unloading: say it when the class loader cannot be closed (it was silent).
+          swap("        runCatching { ext.classLoader.close() }\n",
+               "        runCatching { ext.classLoader.close() }.onFailure { System.err.println(\"[miwayomi] could not close the class loader of ${ext.meta.pkgName}: $it\") }\n", "close")
+          p.write_text(s)
+
+          # NovelReader ships and updates the engine itself, with its patches: the engine's own
+          # updater would download upstream's jar (data/update) and try to swap it in.
+          p = Path("miwayomi/server/src/main/kotlin/miwayomi/Main.kt")
+          s = p.read_text()
+          swap("    UpdateManager.applyPendingUpdate(config.dataDir)\n    UpdateManager.start()\n",
+               "    // NovelReader updates the engine itself (with its patches): no self-update.\n"
+               "    runCatching { java.io.File(config.dataDir, \"update/miwayomi-all.jar.new\").delete() }\n", "no self-update")
+          p.write_text(s)
       - name: Compatibility with newer extensions (scripts/engine-patches/v16_compat.py)
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi

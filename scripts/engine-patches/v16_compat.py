@@ -127,7 +127,13 @@ object NovelReaderTls {
         return null
     }
 
-    private fun download(url: String): X509Certificate? = downloaded[url] ?: try {
+    // The engine's own step, also during an extension's request (permission box of the PC:
+    // without it, Java first refuses the URL to the extension, then falls back to its socket).
+    @Suppress("DEPRECATION")
+    private fun download(url: String): X509Certificate? =
+        java.security.AccessController.doPrivileged(java.security.PrivilegedAction { downloadAsEngine(url) })
+
+    private fun downloadAsEngine(url: String): X509Certificate? = downloaded[url] ?: try {
         val conn = URI(url).toURL().openConnection()
         conn.connectTimeout = 8000
         conn.readTimeout = 8000
