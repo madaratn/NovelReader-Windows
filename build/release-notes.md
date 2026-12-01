@@ -1,3 +1,14 @@
+## NovelReader 0.60.0
+
+- **Les vidéos consomment moins d'internet.**
+- **Sur données mobiles (téléphone)** : les vidéos se limitent à 480p. Tu peux choisir 720p, ou « comme en Wi‑Fi », dans Réglages › Vidéo. Elles chargent aussi moins d'avance (30 s au lieu de 60), et l'épisode suivant n'est plus préparé à l'avance. Si le Wi‑Fi revient pendant la lecture, la qualité remonte.
+- **La qualité préférée est respectée partout.** Avant, les flux HLS (les plus courants) pouvaient monter en 1080p même avec 480p choisi. « Automatique » veut maintenant dire 720p au plus : choisis 1080p si tu veux plus.
+- **« Tu regardes toujours ? »** Après 3 épisodes enchaînés tout seuls sans que personne ne touche l'appli, le suivant attend un clic. Une saison entière ne se télécharge plus pendant que quelqu'un dort.
+- **Torrents (PC)** : le téléchargement suit la lecture, avec un peu d'avance, au lieu de récupérer le fichier entier (parfois plusieurs Go) même pour 5 minutes regardées. L'envoi aux autres est aussi limité.
+- **Vérifications plus légères** : quand un serveur ignore la demande « juste le début du fichier », l'appli ne reçoit plus la vidéo entière pour vérifier quelques octets.
+
+---
+
 ## NovelReader 0.59.0
 
 - **Sur PC, les sources vidéo tournent dans une boîte.** Une source vidéo, c'est un petit programme qui vient d'un dépôt. Avant, il tournait avec tous tes droits sur le PC. Maintenant, il garde seulement internet, son propre dossier et le dossier temporaire : il ne peut plus lire tes fichiers ni lancer d'autres programmes. Au test de toutes les sources, la boîte n'en casse aucune. Sur le téléphone, rien ne change : Android isole déjà l'app, et une source n'y voit pas tes fichiers.

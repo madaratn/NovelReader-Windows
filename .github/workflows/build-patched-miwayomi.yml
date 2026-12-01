@@ -923,28 +923,6 @@ jobs:
                "        require(url.startsWith(\"http://\", ignoreCase = true) || url.startsWith(\"https://\", ignoreCase = true)) { \"FlareSolverr: web addresses only\" }\n"
                "        val session = ensureSession()\n        val cmd =", "web addresses only")
           p.write_text(s)
-      - name: A byte range ends where it was asked, also when the video server ignores ranges
-        shell: python
-        run: |
-          from pathlib import Path
-          # The player and the checks of NovelReader ask for parts of a video (Range). When the
-          # video server ignores it and sends the whole file, the engine already skipped to the
-          # start; it now also stops at the end asked (bytes=0-4095: 4 KB, not the whole video)
-          # and closes the server's answer (src/lib/data-saver.ts, NovelReader 0.60).
-          p = Path("miwayomi/server/src/main/kotlin/miwayomi/api/ApiHelpers.kt")
-          s = p.read_text()
-          def swap(old, new, what):
-              global s
-              if s.count(old) != 1:
-                  raise SystemExit(f"{what}: anchor not found once in {p}")
-              s = s.replace(old, new)
-          swap('    var skip = 0L\n',
-               '    var skip = 0L\n' '    var limit = -1L\n', "limit")
-          swap('        // The video server ignored the byte range: skip to it here.\n' '        val from = wanted.groupValues[1].toLong()\n' '        if (from in 0 until upLength) {\n' '            skip = from\n' '            outStatus = HttpStatusCode.PartialContent\n' '            outLength = upLength - from\n' '            response.headers.append(HttpHeaders.ContentRange, "bytes $from-${upLength - 1}/$upLength")\n' '        }\n',
-               '        // The video server ignored the byte range: skip to it here, and stop at its end.\n' '        val from = wanted.groupValues[1].toLong()\n' '        if (from in 0 until upLength) {\n' '            val to = wanted.groupValues[2].toLongOrNull()?.coerceAtMost(upLength - 1)?.takeIf { it >= from } ?: (upLength - 1)\n' '            skip = from\n' '            limit = to - from + 1\n' '            outStatus = HttpStatusCode.PartialContent\n' '            outLength = limit\n' '            response.headers.append(HttpHeaders.ContentRange, "bytes $from-$to/$upLength")\n' '        }\n', "range end")
-          swap('                while (true) {\n' '                    val n = input.read(buf)\n' '                    if (n < 0) break\n' '                    writeFully(buf, 0, n)\n' '                }\n',
-               '                var rest = limit\n' '                while (rest != 0L) {\n' '                    val n = input.read(buf, 0, if (rest > 0) minOf(buf.size.toLong(), rest).toInt() else buf.size)\n' '                    if (n < 0) break\n' '                    writeFully(buf, 0, n)\n' '                    if (rest > 0) rest -= n\n' '                }\n', "copy up to the end")
-          p.write_text(s)
       - name: Compatibility with newer extensions (scripts/engine-patches/v16_compat.py)
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi

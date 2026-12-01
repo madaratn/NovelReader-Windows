@@ -240,15 +240,19 @@ src = src[:start] + '''internal suspend fun ApplicationCall.proxyStream(
     var outStatus = status
     var outLength = upLength
     var skip = 0L
+    var limit = -1L
     val wanted = requestedRange?.let { Regex("""bytes=(\\d+)-(\\d*)""").find(it) }
     if (status == HttpStatusCode.OK && wanted != null && upLength != null && upLength > 0) {
-        // The video server ignored the byte range: skip to it here.
+        // The video server ignored the byte range: skip to it here, and stop at its end (a
+        // check of the first bytes would otherwise receive the whole video; NovelReader 0.60).
         val from = wanted.groupValues[1].toLong()
         if (from in 0 until upLength) {
+            val to = wanted.groupValues[2].toLongOrNull()?.coerceAtMost(upLength - 1)?.takeIf { it >= from } ?: (upLength - 1)
             skip = from
+            limit = to - from + 1
             outStatus = HttpStatusCode.PartialContent
-            outLength = upLength - from
-            response.headers.append(HttpHeaders.ContentRange, "bytes $from-${upLength - 1}/$upLength")
+            outLength = limit
+            response.headers.append(HttpHeaders.ContentRange, "bytes $from-$to/$upLength")
         }
     } else {
         upstream.header("Content-Range")?.let { response.headers.append(HttpHeaders.ContentRange, it) }
@@ -265,10 +269,12 @@ src = src[:start] + '''internal suspend fun ApplicationCall.proxyStream(
                     if (n < 0) break
                     left -= n
                 }
-                while (true) {
-                    val n = input.read(buf)
+                var rest = limit
+                while (rest != 0L) {
+                    val n = input.read(buf, 0, if (rest > 0) minOf(buf.size.toLong(), rest).toInt() else buf.size)
                     if (n < 0) break
                     writeFully(buf, 0, n)
+                    if (rest > 0) rest -= n
                 }
             } finally {
                 runCatching { input.close() }
