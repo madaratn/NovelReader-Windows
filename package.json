@@ -106,6 +106,10 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "scripts/engine-sandbox.policy",
+        "to": "engine/engine-sandbox.policy"
       }
     ],
     "publish": [

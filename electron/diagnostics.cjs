@@ -27,13 +27,15 @@ function redact(text){
  s=s.replace(/(authorization|cookie)(["']?\s*[:=]\s*["']?)(?:bearer\s+)?[^"',}\s]+/gi,'$1$2***')
  return s
 }
-function collect({app,engineRoot,engineLogs,engineRunning}){
+function collect({app,engineRoot,engineLogs,engineRunning,box}){
  let engine=null;try{engine=JSON.parse(fs.readFileSync(path.join(engineRoot,'miwayomi-version.json'),'utf8'))}catch{}
  const data={
   app:app.getVersion(),electron:process.versions.electron,chrome:process.versions.chrome,node:process.versions.node,
   os:os.type()+' '+os.release()+' '+os.arch(),locale:(()=>{try{return app.getLocale()}catch{return''}})(),
   memoryMB:Math.round(os.totalmem()/1048576),freeMB:Math.round(os.freemem()/1048576),uptimeMin:Math.round(process.uptime()/60),
-  engine:{running:Boolean(engineRunning),tag:engine&&engine.tag||'',downloadedAt:engine&&engine.downloadedAt||''},
+  engine:{running:Boolean(engineRunning),tag:engine&&engine.tag||'',downloadedAt:engine&&engine.downloadedAt||'',
+   // The permission box of the video sources (electron/engine-box.cjs) and what it refused.
+   box:box?{on:!!box.on,active:!!box.active,available:!!box.available,fellBack:box.fellBack||null,refusals:(box.refusals||[]).slice(0,40)}:null},
   mainLogs:lines.slice(-250).map(x=>x.time.slice(11,19)+' '+x.level.toUpperCase()+' '+x.line),
   engineLogs:(engineLogs||[]).slice(-250).map(x=>String(x.time||'').slice(11,19)+' '+(x.kind==='stderr'?'ERR ':'')+x.line)
  }

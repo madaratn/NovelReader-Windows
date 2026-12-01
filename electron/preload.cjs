@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('novelReader',{
  sourceStatus:()=>ipcRenderer.invoke('sources:status'),
  bookStatus:()=>ipcRenderer.invoke('books:status'),
  takeDeepLink:()=>ipcRenderer.invoke('deeplink:take'),inviteBase:()=>ipcRenderer.invoke('invite:base'),onDeepLink:(cb)=>{const h=(_e,u)=>{try{cb(u)}catch{}};ipcRenderer.on('deep-link',h);return()=>ipcRenderer.removeListener('deep-link',h)},
+ engineBox:()=>ipcRenderer.invoke('engine:box'),engineSetBox:(on)=>ipcRenderer.invoke('engine:setBox',on),onEngineBox:(cb)=>{const h=(_e,s)=>{try{cb(s)}catch{}};ipcRenderer.on('engine:box',h);return()=>ipcRenderer.removeListener('engine:box',h)},
  reportCollect:()=>ipcRenderer.invoke('report:collect'),reportRedact:(t)=>ipcRenderer.invoke('report:redact',t),reportCopy:(t)=>ipcRenderer.invoke('report:copy',t),reportSave:(t)=>ipcRenderer.invoke('report:save',t),
  focusWindow:()=>ipcRenderer.invoke('app:focus'),
  runInBackground:(o)=>ipcRenderer.invoke('app:background',o),

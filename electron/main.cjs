@@ -92,25 +92,36 @@ let miwayomiProcess=null;
 const miwayomiLogs=[];
 function pushMiwayomiLog(kind,data){const lines=String(data||'').split(/\r?\n/).filter(Boolean);for(const line of lines){miwayomiLogs.push({time:new Date().toISOString(),kind,line});if(miwayomiLogs.length>500)miwayomiLogs.shift();console[kind==='stderr'?'error':'log']('[miwayomi]',line)}}
 function engineRoot(){return app.isPackaged?path.join(process.resourcesPath,'engine'):path.join(app.getAppPath(),'engine')}
+// The permission box of the video sources (electron/engine-box.cjs): the policy ships beside the engine.
+const engineBox=require('./engine-box.cjs').createEngineBox({
+ file:path.join(app.getPath('userData'),'engine-box.json'),
+ policy:()=>app.isPackaged?path.join(process.resourcesPath,'engine','engine-sandbox.policy'):path.join(app.getAppPath(),'scripts','engine-sandbox.policy'),
+ log:m=>pushMiwayomiLog('stderr','[box] '+m),
+ onChange:st=>{try{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('engine:box',st)}catch{}}})
+// The engine's output, line by line (a chunk can end in the middle of a line).
+function engineLines(stream,onLine){if(!stream)return;let rest='';stream.setEncoding('utf8');stream.on('data',d=>{rest+=d;let i;while((i=rest.indexOf('\n'))>=0){const l=rest.slice(0,i).replace(/\r$/,'');rest=rest.slice(i+1);if(l)onLine(l)}if(rest.length>65536){onLine(rest);rest=''}});stream.on('end',()=>{if(rest)onLine(rest);rest=''})}
 function startMiwayomi(){
+ if(miwayomiProcess)return true // one engine at a time (same port)
  const root=engineRoot(), jar=path.join(root,'miwayomi-all.jar');
  const java=path.join(root,'jre','bin',process.platform==='win32'?'javaw.exe':'java');
  if(!fs.existsSync(jar)||!fs.existsSync(java)){console.warn('Bundled Anime engine not prepared. Run npm run prepare:anime-engine');return false}
  const data=path.join(app.getPath('userData'),'miwayomi'); fs.mkdirSync(data,{recursive:true});
  // A restart keeps the lines of the run that stopped (they say why), for the problem report.
  if(miwayomiLogs.length)pushMiwayomiLog('stderr','---- engine started again ----');
- miwayomiProcess=spawn(java,['-jar',jar,'--host','127.0.0.1','--port','4567','--no-open','--data',data],{windowsHide:true,stdio:['ignore','pipe','pipe']});
- miwayomiProcess.stdout?.on('data',d=>pushMiwayomiLog('stdout',d));
- miwayomiProcess.stderr?.on('data',d=>pushMiwayomiLog('stderr',d));
+ const box=engineBox.start({jar,data});
+ if(box.boxed)pushMiwayomiLog('stdout','[box] video sources run in the permission box');
+ const proc=miwayomiProcess=spawn(java,[...box.args,'-jar',jar,'--host','127.0.0.1','--port','4567','--no-open','--data',data],{windowsHide:true,stdio:['ignore','pipe','pipe']});
+ engineLines(proc.stdout,l=>pushMiwayomiLog('stdout',l));
+ engineLines(proc.stderr,l=>{if(!engineBox.line(l))pushMiwayomiLog('stderr',l)});
  // Surface the runtime compatibility probe prominently in the Electron console.
  const runtimeProbeTimer=setTimeout(()=>{
    const probe=miwayomiLogs.filter(x=>x.line.includes('[novelreader] URLUtil')).map(x=>x.line);
    if(probe.length) console.log('[NovelReader Anime runtime probe]',probe.join(' | '));
    else console.warn('[NovelReader Anime runtime probe] URLUtil probe lines not seen yet');
  },2500);
- miwayomiProcess.once('exit',()=>clearTimeout(runtimeProbeTimer));
- miwayomiProcess.on('error',e=>pushMiwayomiLog('stderr','Process error: '+String(e.message||e)));
- miwayomiProcess.on('exit',(code,signal)=>{pushMiwayomiLog('stderr','Process exited code='+code+' signal='+signal);miwayomiProcess=null}); return true;
+ proc.once('exit',()=>clearTimeout(runtimeProbeTimer));
+ proc.on('error',e=>pushMiwayomiLog('stderr','Process error: '+String(e.message||e)));
+ proc.on('exit',(code,signal)=>{pushMiwayomiLog('stderr','Process exited code='+code+' signal='+signal);if(miwayomiProcess===proc)miwayomiProcess=null;engineBox.exited(box.id,{code,signal,lines:miwayomiLogs.slice(-4).map(x=>x.line)})}); return true;
 }
 // Video extraction walks several hoster servers and can take far longer than a
 // catalogue call; a short timeout made slow sources (e.g. Mapple) look broken.
@@ -127,6 +138,7 @@ async function miwayomiRequest(pathname, init={}) {
   const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try {
     const r=await fetch(MIWAYOMI_BASE+pathname,{...init,signal:controller.signal,headers:{'Content-Type':'application/json',...(init.headers||{})}});
+    engineBox.answered();
     const ct=r.headers.get('content-type')||'';
     if(!r.ok) {
       let detail='';
@@ -166,7 +178,9 @@ ipcMain.handle('book:take',async()=>{const p=pendingBook;pendingBook='';if(!p)re
 // The web invitation page (docs/party, GitHub Pages) when it is online, so links are clickable everywhere.
 let inviteBase=null
 ipcMain.handle('invite:base',async()=>{if(inviteBase!==null)return inviteBase;try{const r=await fetch('https://madaratn.github.io/NovelReader-Windows/party/',{method:'HEAD'});inviteBase=r.ok?'https://madaratn.github.io/NovelReader-Windows/party/#':''}catch{inviteBase=''}return inviteBase})
-ipcMain.handle('report:collect',()=>diagnostics.collect({app,engineRoot:engineRoot(),engineLogs:miwayomiLogs,engineRunning:Boolean(miwayomiProcess)}))
+ipcMain.handle('report:collect',()=>diagnostics.collect({app,engineRoot:engineRoot(),engineLogs:miwayomiLogs,engineRunning:Boolean(miwayomiProcess),box:engineBox.status()}))
+ipcMain.handle('engine:box',()=>engineBox.status())
+ipcMain.handle('engine:setBox',async(_e,on)=>{engineBox.setOn(on!==false);await restartEngine();return engineBox.status()})
 ipcMain.handle('report:redact',(_e,text)=>diagnostics.redact(String(text||'')))
 ipcMain.handle('report:copy',(_e,text)=>{clipboard.writeText(String(text||''));return true})
 ipcMain.handle('report:save',async(e,text)=>{const win=BrowserWindow.fromWebContents(e.sender);const r=await dialog.showSaveDialog(win,{title:'NovelReader',defaultPath:path.join(app.getPath('desktop'),'novelreader-report-'+new Date().toISOString().slice(0,10)+'.txt'),filters:[{name:'Text',extensions:['txt']}]});if(r.canceled||!r.filePath)return '';fs.writeFileSync(r.filePath,String(text||''),'utf8');return r.filePath})
@@ -411,7 +425,10 @@ async function runSmokeTest(win){
 app.whenReady().then(()=>{try{bookWeb=createBookWeb({session,BrowserWindow,log:m=>console.log(m)});runner.configure(bookWeb)}catch(e){console.warn('[books] web',e)}registerLocalProtocol();if(SMOKE_TEST){runSmokeTest(createWindow());return}if(!bg.startedInBackground)splash.start();try{flareApi().start()}catch{}startMiwayomi();createWindow();updater.start()})
 // The video engine (Java) must really be gone before an update replaces the files:
 // on Windows it is closed with its whole process tree, and waited for.
-function stopEngineNow(){engineSupervisor.stop();const p=miwayomiProcess;if(!p)return;miwayomiProcess=null;try{if(process.platform==='win32'&&p.pid)require('child_process').spawnSync('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true,timeout:5000});else p.kill()}catch{try{p.kill()}catch{}}}
+function killEngine(p){try{if(process.platform==='win32'&&p.pid)require('child_process').spawnSync('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true,timeout:5000});else p.kill()}catch{try{p.kill()}catch{}}}
+function stopEngineNow(){engineSupervisor.stop();const p=miwayomiProcess;if(!p)return;miwayomiProcess=null;engineBox.forget();killEngine(p)}
+// The box was switched: the engine starts again, once the old one is gone (same port).
+async function restartEngine(){const p=miwayomiProcess;engineBox.forget();if(p){const gone=new Promise(r=>{p.once('exit',r);setTimeout(r,8000)});killEngine(p);await gone}if(!miwayomiProcess)startMiwayomi()}
 // The downloads stop first: stopping the engine under them would count as a failure of each.
 app.on('before-quit',()=>{try{videoDl&&videoDl.close()}catch{}stopEngineNow();try{flare&&flare.stop()}catch{}})
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()})
