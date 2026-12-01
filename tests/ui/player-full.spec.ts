@@ -112,8 +112,10 @@ test('a stream that cannot be decoded: two repairs, then another stream is tried
   await fatal()
   expect(await page.evaluate(() => (window as any).__hlsCalls)).toEqual(['recoverMediaError', 'swapAudioCodec', 'recoverMediaError'])
   await expect(page.locator('.media-player-top')).not.toContainText('cannot be decoded')
+  // Third time within 20 s: said, and the next stream takes over. (The words show for a
+  // moment only, as the next stream starts: watched as they come, not polled.)
+  await page.evaluate(() => { const w = window as any; w.__said = false; new MutationObserver(() => { if (document.querySelector('.media-player-top')?.textContent?.includes('cannot be decoded on this device')) w.__said = true }).observe(document.body, { subtree: true, childList: true, characterData: true }) })
   await fatal()
-  // Third time within 20 s: said, and the next stream takes over.
-  await expect(page.locator('.media-player-top')).toContainText('cannot be decoded on this device')
+  await expect.poll(() => page.evaluate(() => (window as any).__said)).toBe(true)
   await expect(page.locator('.player-trackbar label', { hasText: 'Quality' }).locator('select option:checked')).toHaveText('Hermes - 720p', { timeout: 10_000 })
 })

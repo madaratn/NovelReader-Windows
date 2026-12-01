@@ -1592,6 +1592,14 @@ const FR: Record<string, string> = {
   'Keep video sources in a box (recommended)': 'Garder les sources vidéo dans une boîte (recommandé)',
   'Video sources are programs from the repositories you added. In the box, a source keeps the internet, its own folder and the temporary folder, but cannot read your files or start other programs. Switching it restarts the video engine. If a source works only with the box off, send a problem report.': 'Les sources vidéo sont des programmes qui viennent des dépôts que tu as ajoutés. Dans la boîte, une source garde internet, son propre dossier et le dossier temporaire, mais ne peut ni lire tes fichiers ni lancer d’autres programmes. Changer ce réglage redémarre le moteur vidéo. Si une source ne marche qu’avec la boîte désactivée, envoie un rapport de problème.',
   'The video engine could not start in the box that protects your PC from video sources: it runs without it until NovelReader restarts.': 'Le moteur vidéo n’a pas pu démarrer dans la boîte qui protège ton PC des sources vidéo : il tourne sans elle jusqu’au prochain démarrage de NovelReader.',
+  'On mobile data': 'Sur données mobiles',
+  '480p at most (saves data)': '480p au plus (économise les données)',
+  '720p at most': '720p au plus',
+  'Same as on Wi-Fi': 'Comme en Wi‑Fi',
+  'On mobile data, videos also keep less in advance, and the next episode is not prepared ahead.': 'Sur données mobiles, les vidéos chargent aussi moins d’avance, et l’épisode suivant n’est pas préparé à l’avance.',
+  'Now: mobile data.': 'En ce moment : données mobiles.',
+  'Now: Wi-Fi.': 'En ce moment : Wi‑Fi.',
+  'Still watching? The next episode waits for you.': 'Tu regardes toujours ? L’épisode suivant t’attend.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
