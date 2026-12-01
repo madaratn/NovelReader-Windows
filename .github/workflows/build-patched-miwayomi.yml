@@ -888,6 +888,27 @@ jobs:
                "    // NovelReader updates the engine itself (with its patches): no self-update.\n"
                "    runCatching { java.io.File(config.dataDir, \"update/miwayomi-all.jar.new\").delete() }\n", "no self-update")
           p.write_text(s)
+
+          # An extension in the box still reaches the engine's HTTP API (it has the network):
+          # no route may do for it what the box refuses.
+          # - No relaunch: the engine would start again outside NovelReader, without the box
+          #   (and any web page could ask for it with a plain form, the route takes no body).
+          p = Path("miwayomi/server/src/main/kotlin/miwayomi/api/UpdateRoutes.kt")
+          s = p.read_text()
+          swap(s[s.index("        // Asks the server to relaunch itself"):s.index("        }\n    }\n}")+len("        }\n")],
+               "        // NovelReader starts and updates the engine itself: no relaunch from the API (the\n"
+               "        // engine would start again outside NovelReader, without the permission box).\n", "no relaunch route")
+          p.write_text(s)
+          # - An installed file keeps a plain name: on Windows a "\" in the name of the APK was a
+          #   folder, so a repo could write an APK, and a .jar beside it, anywhere on the PC.
+          p = Path("miwayomi/server/src/main/kotlin/miwayomi/api/ExtensionRoutes.kt")
+          s = p.read_text()
+          swap("            val destName = url.substringAfterLast('/')\n",
+               "            val destName = url.substringAfterLast('/')\n"
+               "            if (!Regex(\"[A-Za-z0-9][A-Za-z0-9._+-]*\").matches(destName)) {\n"
+               "                return@post call.respond(HttpStatusCode.BadRequest, InstallResultDto(ok = false, error = \"invalid apk name\"))\n"
+               "            }\n", "plain apk name")
+          p.write_text(s)
       - name: Compatibility with newer extensions (scripts/engine-patches/v16_compat.py)
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi
