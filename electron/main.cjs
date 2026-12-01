@@ -112,7 +112,8 @@ function startMiwayomi(){
  if(box.boxed)pushMiwayomiLog('stdout','[box] video sources run in the permission box');
  const proc=miwayomiProcess=spawn(java,[...box.args,'-jar',jar,'--host','127.0.0.1','--port','4567','--no-open','--data',data],{windowsHide:true,stdio:['ignore','pipe','pipe']});
  engineLines(proc.stdout,l=>pushMiwayomiLog('stdout',l));
- engineLines(proc.stderr,l=>{if(!engineBox.line(l))pushMiwayomiLog('stderr',l)});
+ const tail=[] // its last error lines: why it stopped, if it stops in the box
+ engineLines(proc.stderr,l=>{if(engineBox.line(l))return;pushMiwayomiLog('stderr',l);tail.push(l);if(tail.length>6)tail.shift()});
  // Surface the runtime compatibility probe prominently in the Electron console.
  const runtimeProbeTimer=setTimeout(()=>{
    const probe=miwayomiLogs.filter(x=>x.line.includes('[novelreader] URLUtil')).map(x=>x.line);
@@ -121,7 +122,7 @@ function startMiwayomi(){
  },2500);
  proc.once('exit',()=>clearTimeout(runtimeProbeTimer));
  proc.on('error',e=>pushMiwayomiLog('stderr','Process error: '+String(e.message||e)));
- proc.on('exit',(code,signal)=>{pushMiwayomiLog('stderr','Process exited code='+code+' signal='+signal);if(miwayomiProcess===proc)miwayomiProcess=null;engineBox.exited(box.id,{code,signal,lines:miwayomiLogs.slice(-4).map(x=>x.line)})}); return true;
+ proc.on('exit',(code,signal)=>{pushMiwayomiLog('stderr','Process exited code='+code+' signal='+signal);if(miwayomiProcess===proc)miwayomiProcess=null;engineBox.exited(box.id,{code,signal,lines:tail})}); return true;
 }
 // Video extraction walks several hoster servers and can take far longer than a
 // catalogue call; a short timeout made slow sources (e.g. Mapple) look broken.

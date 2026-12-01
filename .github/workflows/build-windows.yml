@@ -70,6 +70,12 @@ jobs:
         run: npm run dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The packaged video engine starts in the permission box, as the app starts it: the
+      # bundled Java 21, the engine's jar and the policy beside it (electron/engine-box.cjs).
+      - name: Video engine in the box (packaged app)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
+        timeout-minutes: 5
+        run: node scripts/engine-box-smoke.cjs release/win-unpacked/resources
       # Create the release (with its notes) before electron-builder uploads the
       # files: otherwise it creates it twice in parallel and one upload fails.
       - name: Create the GitHub Release with its notes

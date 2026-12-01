@@ -21,7 +21,8 @@ function useEngineBox():[EngineBoxStatus|null,(s:EngineBoxStatus)=>void]{
 export function EngineBoxSettings(){
  const[st,setSt]=useEngineBox(),[busy,setBusy]=useState(false)
  if(!st||!st.available)return null
- const toggle=async(on:boolean)=>{setBusy(true);try{setSt(await window.novelReader.engineSetBox!(on))}catch{}finally{setBusy(false)}}
+ // The switch moves at once; the engine restarts behind it (a few seconds).
+ const toggle=async(on:boolean)=>{const was=st;setSt({...st,on});setBusy(true);try{setSt(await window.novelReader.engineSetBox!(on))}catch{setSt(was)}finally{setBusy(false)}}
  const n=st.refusals.reduce((a,r)=>a+r.count,0)
  const state=busy?t('The video engine is restarting…')
   :st.fellBack?t('The video engine stopped when it started in the box, so it runs without it until NovelReader restarts. If it happens again, send a problem report (Settings › About).')

@@ -17,7 +17,7 @@ const DEBUG = '-Djava.security.debug=access:failure,codebase=file:/nowhere/'
 const MAX_KINDS = 60
 
 function createEngineBox({ file, policy, log = () => {}, now = Date.now, onChange = () => {} }) {
-  let fellBack = null // {at, why}: this run of NovelReader starts the engine without the box
+  let fellBack = null // {at, exit, lines}: this run of NovelReader starts the engine without the box
   let run = null      // the engine's current start: {id, boxed, answered}
   let seq = 0
   const refusals = new Map()
@@ -38,15 +38,20 @@ function createEngineBox({ file, policy, log = () => {}, now = Date.now, onChang
   function answered() { if (run) run.answered = true }
   // Stopped on purpose (closing, switching the box): not a failure of the box.
   function forget() { run = null }
+  // The engine's process exited. `lines`: its last lines of error output, an array that may
+  // still fill (the output closes after the exit), read when the reason is shown.
   function exited(id, { code, signal, lines = [] } = {}) {
     if (!run || run.id !== id) return
     const r = run
     run = null
     if (!r.boxed || r.answered) return
-    const last = lines.filter(Boolean).slice(-3).join(' | ').slice(0, 400)
-    fellBack = { at: now(), why: 'exit ' + (code ?? signal) + (last ? ': ' + last : '') }
-    log('the engine stopped before it answered in the box; it starts without it until NovelReader restarts (' + fellBack.why + ')')
+    fellBack = { at: now(), exit: code ?? signal, lines }
+    log('the engine stopped before it answered in the box (exit ' + fellBack.exit + '); it starts without it until NovelReader restarts')
     onChange(status())
+  }
+  function why(f) {
+    const last = f.lines.filter(Boolean).slice(-3).join(' | ').slice(0, 400)
+    return 'exit ' + f.exit + (last ? ': ' + last : '')
   }
 
   function finish() {
@@ -90,7 +95,7 @@ function createEngineBox({ file, policy, log = () => {}, now = Date.now, onChang
 
   function status() {
     return {
-      available: available(), on: !off(), active: !!(run && run.boxed), fellBack,
+      available: available(), on: !off(), active: !!(run && run.boxed), fellBack: fellBack && { at: fellBack.at, why: why(fellBack) },
       refusals: [...refusals.values()].sort((a, b) => b.count - a.count).map(({ right, at, ext, count }) => ({ right, at, ext, count })),
     }
   }

@@ -47,6 +47,15 @@ test('the engine stops before it answered in the box: the next start goes withou
  assert.ok(box.start({jar:JAR,data:DATA}).boxed)
 })
 
+test('why it stopped: the last lines of its output, also those read after the exit',()=>{
+ const{policy,file}=tmp(),box=createEngineBox({file,policy})
+ const tail=[],a=box.start({jar:JAR,data:DATA})
+ box.exited(a.id,{code:1,lines:tail})
+ assert.strictEqual(box.status().fellBack.why,'exit 1')
+ tail.push('Error: Could not find or load main class x','Caused by: java.lang.ClassNotFoundException: x')
+ assert.strictEqual(box.status().fellBack.why,'exit 1: Error: Could not find or load main class x | Caused by: java.lang.ClassNotFoundException: x')
+})
+
 test('not a failure of the box: it had answered, it was stopped on purpose, or an older engine exits',()=>{
  const{policy,file}=tmp(),box=createEngineBox({file,policy})
  const a=box.start({jar:JAR,data:DATA});box.answered();box.exited(a.id,{code:137})
