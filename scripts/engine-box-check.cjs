@@ -2,7 +2,8 @@
 // CI): a stand-in "engine" jar and "extension" jar, in folders whose names have a space and an
 // accent, as on a real PC ("Program Files", "C:\Users\Ali Bén"). The extension must keep its
 // data folder, the temporary folder, the network and the engine's jar, and must not reach a
-// personal file or start a program; the engine keeps every right, even on a thread the
+// personal file, start a program or reach the PC's own services (the engine's API, its share,
+// FlareSolverr); the engine keeps every right, even on a thread the
 // extension created, for the steps it runs as its own (doPrivileged).
 // Usage: node scripts/engine-box-check.cjs   (needs a JDK 21: JAVA_HOME or javac on the PATH)
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process')
@@ -51,6 +52,7 @@ public class Ext implements Runnable {
     System.out.println("ext-tmp=" + tryIt(() -> { File f = File.createTempFile("nrbox", ".tmp"); f.delete(); return new File(tmp).isDirectory(); }));
     System.out.println("ext-engine-jar=" + tryIt(() -> { new java.util.zip.ZipFile(System.getProperty("nr.engine.jar")).close(); return null; }));
     System.out.println("ext-network=" + tryIt(() -> { new java.net.Socket("127.0.0.1", port).close(); return null; }));
+    for (int p : new int[]{4567, 4580, 8191}) System.out.println("ext-port-" + p + "=" + tryIt(() -> { new java.net.Socket("127.0.0.1", p).close(); return null; }));
     System.out.println("ext-personal=" + tryIt(() -> { new FileInputStream(personal).close(); return null; }));
     System.out.println("ext-list-home=" + tryIt(() -> new File(System.getProperty("user.home")).list()));
     System.out.println("ext-program=" + tryIt(() -> new ProcessBuilder(System.getProperty("os.name").startsWith("Windows") ? new String[]{"cmd", "/c", "echo"} : new String[]{"true"}).start().waitFor()));
@@ -62,6 +64,8 @@ public class Ext implements Runnable {
 const expected = {
   'engine-personal': 'ok', 'ext-data': 'ok', 'ext-tmp': 'ok', 'ext-engine-jar': 'ok', 'ext-network': 'ok',
   'ext-personal': 'denied', 'ext-list-home': 'denied', 'ext-program': 'denied', 'ext-class-loader': 'denied',
+  // The PC's own services: the engine's API, its share for the phone, FlareSolverr.
+  'ext-port-4567': 'denied', 'ext-port-4580': 'denied', 'ext-port-8191': 'denied',
   'engine-marked-thread': 'denied', 'engine-marked-thread-privileged': 'ok',
 }
 

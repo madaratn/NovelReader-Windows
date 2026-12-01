@@ -23,7 +23,9 @@ dangereux, et ce qui ne peut être obtenu que par le propriétaire du projet.
 - **Android** : même clé de signature à chaque version, peu de permissions (caméra
   pour le QR code, notifications, installation des mises à jour).
 - **Sécurité interne** : fenêtres isolées, sources de livres limitées aux sites web,
-  chapitres nettoyés, serveurs locaux protégés par un code.
+  chapitres nettoyés, serveurs locaux protégés par un code. Sur PC, les sources vidéo
+  tournent dans une boîte (`docs/PLUGIN-SECURITY.md`) : internet, leur dossier et le
+  dossier temporaire, mais pas tes fichiers ni d'autres programmes.
 
 ## Ce qui demande une action du propriétaire
 
