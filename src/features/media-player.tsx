@@ -18,6 +18,7 @@ let Hls:any=null
 export const loadHls=():Promise<any>=>Hls?Promise.resolve(Hls):import('hls.js').then(m=>(Hls=m.default))
 import{t,plural}from'../i18n'
 import{lsGet,lsSet}from'../lib/util'
+import{onMobileData,watchMobileData,mobileQuality,firstBytes}from'../lib/data-saver'
 import{Help,NoticeText,Icon,MoreMenu}from'../ui/common'
 import{ReportButton}from'./report'
 import{playerKeys,rememberVolume,restoreVolume,useVideoShortcuts}from'./videos'
@@ -36,8 +37,15 @@ export function remoteMode(v:any):RemoteMediaMode{return v==='series'?'series':v
 // Episode video lists are cached for 10 minutes and the next episode is fetched in
 // the background, so "Next" and episode re-clicks start without re-extracting.
 export const videoListCache=new Map<string,{at:number,p:Promise<any>}>()
+// "Still watching?": episodes started by the countdown in a row while nobody touched the app.
+// From the third, the next one waits for a click: a season would otherwise play, and
+// download, for a viewer who fell asleep.
+let autoChain=0
+const AUTO_CHAIN=3
+if(typeof window!=='undefined'){for(const ev of['pointerdown','keydown','touchstart','wheel'])window.addEventListener(ev,()=>{autoChain=0},{capture:true,passive:true});(window as any).__autoChainForTest=(n:number)=>{autoChain=n}}
 export function fetchVideosCached(sourceId:string,episodeUrl:string,fresh=false,name=''){const key=sourceId+'|'+episodeUrl;const hit=fresh?undefined:videoListCache.get(key);if(hit&&Date.now()-hit.at<10*60e3)return hit.p;const p=engineFetch('/api/v1/anime/'+encodeURIComponent(sourceId)+'/videos?url='+encodeURIComponent(episodeUrl)+(name?'&name='+encodeURIComponent(name):''));videoListCache.set(key,{at:Date.now(),p});p.then((d:any)=>{const n=Array.isArray(d)?d.length:(d?.videos||[]).length;if(!n)videoListCache.delete(key)},()=>videoListCache.delete(key));return p}
-export function prefetchNextEpisode(media:any,ep:any,sourceId:string){try{const list=orderedEpisodes(media?.episodes||[]);const cur=String(ep?.url||ep?.path||'');const i=list.findIndex((x:any)=>String(x?.url||x?.path||'')===cur);const next=i>=0?list[i+1]:null;const url=next&&(next.url||next.path);if(!url||!sourceId)return;setTimeout(()=>{fetchVideosCached(sourceId,String(url),false,String(next.name||'')).catch(()=>{})},4000)}catch{}}
+// (Not on mobile data: the next episode may never be watched.)
+export function prefetchNextEpisode(media:any,ep:any,sourceId:string){if(onMobileData())return;try{const list=orderedEpisodes(media?.episodes||[]);const cur=String(ep?.url||ep?.path||'');const i=list.findIndex((x:any)=>String(x?.url||x?.path||'')===cur);const next=i>=0?list[i+1]:null;const url=next&&(next.url||next.path);if(!url||!sourceId)return;setTimeout(()=>{fetchVideosCached(sourceId,String(url),false,String(next.name||'')).catch(()=>{})},4000)}catch{}}
 // ---- The servers of an episode as they answer ------------------------------------------
 // The engine (NovelReader 0.52 and later) gives the list of servers of an episode (/hosters),
 // then each server's videos alone (POST /hosterVideos), six at a time: the player can start
@@ -87,15 +95,22 @@ export function streamParts(title:string){
 // "auto": 720p, then 1080p, then 480p (480p first when the phone asks to save data).
 export type VideoQuality='auto'|'1080'|'720'|'480'
 export const videoQuality=():VideoQuality=>{const q=String(lsGet('videoQuality')||'auto');return(q==='1080'||q==='720'||q==='480')?q:'auto'}
+// The quality used now: the preferred one, or on mobile data the one chosen for it (the lower
+// of the two; src/lib/data-saver.ts).
+export function effectiveQuality():VideoQuality{const q=videoQuality();if(!onMobileData())return q;const m=mobileQuality();if(m==='same')return q;return q==='auto'||Number(q)>Number(m)?m:q}
+// The highest picture of a stream that offers several (HLS): "auto" is 720p, as the setting says.
+export const qualityCapHeight=()=>{const q=effectiveQuality();return q==='auto'?720:Number(q)}
+// Of a stream's levels (lowest first), the index of the highest one allowed: -1 = all of them.
+export function capLevelIndex(levels:{height?:number}[],height:number){if(levels.length<2)return-1;let i=0;levels.forEach((l,k)=>{if(!l?.height||l.height<=height)i=k});return i>=levels.length-1?-1:i}
 const QUALITY_ORDER:Record<VideoQuality,number[]>={auto:[720,1080,480],'1080':[1080,720,480],'720':[720,480,1080],'480':[480,360,720]}
 export function qualityScore(title:string):number{
- const q=videoQuality(),order=q==='auto'&&(navigator as any).connection?.saveData?[480,720,1080]:QUALITY_ORDER[q]
+ const order=QUALITY_ORDER[effectiveQuality()]
  const res=streamParts(title).res;const i=order.indexOf(res);return i<0?0:40-i*10}
 export function preferRemembered(list:any[],media:any){
  if(list.length<2)return list
  const own=String(lsGet(serverKey(media))||''),want=own||String(lsGet('novelreader:player:quality')||'');if(!want)return list
  // A quality chosen in the settings wins over the one remembered (the server is still remembered).
- const chosen=videoQuality(),w0=streamParts(want),w=chosen==='auto'?w0:{...w0,res:Number(chosen)},name=(v:any)=>String(v?.videoTitle||v?.title||v?.quality||'')
+ const chosen=effectiveQuality(),w0=streamParts(want),w=chosen==='auto'?w0:{...w0,res:Number(chosen)},name=(v:any)=>String(v?.videoTitle||v?.title||v?.quality||'')
  const score=(v:any)=>{const tt=name(v);if(tt===want&&(chosen==='auto'||streamParts(tt).res===w.res||!streamParts(tt).res))return 1000;const p=streamParts(tt);let sc=0
   if(own&&w.server&&p.server===w.server)sc+=400            // same server first (only for this title's own choice)
   if(w.res&&p.res)sc+=p.res===w.res?200:Math.max(0,150-Math.abs(p.res-w.res)/8)   // then the same quality, or the nearest
@@ -106,7 +121,7 @@ export function preferRemembered(list:any[],media:any){
 // Then the player starts with it without waiting for the other servers.
 export function hasRemembered(list:any[],media:any){
  const own=String(lsGet(serverKey(media))||'');if(!own||!list.length)return false
- const w=streamParts(own),chosen=videoQuality(),res=chosen==='auto'?w.res:Number(chosen)
+ const w=streamParts(own),chosen=effectiveQuality(),res=chosen==='auto'?w.res:Number(chosen)
  return list.some((v:any)=>{const p=streamParts(String(v?.videoTitle||v?.title||v?.quality||''));return!!w.server&&p.server===w.server&&(!res||!p.res||p.res===res)})}
 // The video source a title played from last (when its own source failed and another one worked).
 export const sourceKey=(media:any)=>'prefSource:'+String(media?.id||media?.url||media?.name||'')
@@ -223,10 +238,14 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  useEffect(()=>{handled.current=new Set();setSkipped(null)},[video?.streamUrl])
  useEffect(()=>{if(!seg)return;const k=String(seg.start)+'-'+String(seg.end);if(handled.current.has(k))return;handled.current.add(k);const el=ref.current;if(!el)return
   if(isOpening(seg)&&autoSkip){const from=el.currentTime;el.currentTime=Number(seg.end);setSkipped({from,to:Number(seg.end)});setTimeout(()=>setSkipped(x=>x&&x.to===Number(seg.end)?null:x),6000)}
-  else if(isEnding(seg)&&autoNext&&onNext&&nextIn==null)setNextIn(10)},[seg?.start,seg?.end])
+  else if(isEnding(seg)&&autoNext&&onNext&&nextIn==null)countDown(10)},[seg?.start,seg?.end])
  const nearEnd=!!onNext&&nextIn==null&&!stamps.some(isEnding)&&dur>120&&dur-nowT<60&&dur-nowT>1
- // Auto-play the next episode after a short, cancellable countdown.
- useEffect(()=>{if(nextIn==null)return;if(nextIn<=0){setNextIn(null);onNext?.();return}const id=setTimeout(()=>setNextIn(n=>n==null?null:n-1),1000);return()=>clearTimeout(id)},[nextIn])
+ // Auto-play the next episode after a short, cancellable countdown (or, after AUTO_CHAIN
+ // episodes started this way with nobody touching the app, the question "Still watching?").
+ const[askStill,setAskStill]=useState(false)
+ useEffect(()=>{setAskStill(false)},[video?.streamUrl])
+ const countDown=(n:number)=>{if(autoChain>=AUTO_CHAIN){setAskStill(true);return}setNextIn(n)}
+ useEffect(()=>{if(nextIn==null)return;if(nextIn<=0){setNextIn(null);autoChain++;onNext?.();return}const id=setTimeout(()=>setNextIn(n=>n==null?null:n-1),1000);return()=>clearTimeout(id)},[nextIn])
  useEffect(()=>()=>{if(watchTick.current.acc>=1)bumpWatch({s:watchTick.current.acc});watchTick.current.acc=0},[video?.streamUrl])
  // Subtitle style (size / colour / background) and timing offset.
  const updSub=(patch:any)=>setSubStyle(x=>{const n={...x,...patch};try{localStorage.setItem('subStyle',JSON.stringify({...n,offset:0}))}catch{}return n})
@@ -289,7 +308,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const[asHls,setAsHls]=useState('')
  const hlsProbe=useRef('')
  const refused=useRef('')
- const sniffHls=async()=>{const u=String(video?.streamUrl||'');refused.current='';if(!u.includes('/api/v1/proxy?')||hlsProbe.current===u)return false;hlsProbe.current=u;try{const r=await fetch(u,{headers:{Range:'bytes=0-1023'}});const text=(await r.text()).replace(/^\uFEFF/,'').trimStart();if(text.startsWith('#EXTM3U')){console.log('[novelreader] stream is an HLS playlist without .m3u8, switching');setAsHls(u);return true}if(r.status>=400||/^<(!doctype|html)/i.test(text))refused.current=r.status>=400?String(r.status):'HTML'}catch{}return false}
+ const sniffHls=async()=>{const u=String(video?.streamUrl||'');refused.current='';if(!u.includes('/api/v1/proxy?')||hlsProbe.current===u)return false;hlsProbe.current=u;try{const r=await fetch(u,{headers:{Range:'bytes=0-1023'}});const text=new TextDecoder().decode(await firstBytes(r,1024)).replace(/^\uFEFF/,'').trimStart();if(text.startsWith('#EXTM3U')){console.log('[novelreader] stream is an HLS playlist without .m3u8, switching');setAsHls(u);return true}if(r.status>=400||/^<(!doctype|html)/i.test(text))refused.current=r.status>=400?String(r.status):'HTML'}catch{}return false}
  // Watch party, "send my video": a video loaded without permission to capture it is loaded
  // again with it, at the same position (the party says so with 'nr-party-capture').
  const[capture,setCapture]=useState(0)
@@ -298,11 +317,15 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const[hlsWaited,setHlsWaited]=useState(0)
  useEffect(()=>{loadHls().catch(()=>{})},[])
  useEffect(()=>{const el=ref.current;if(!el||!video?.streamUrl)return;{const u=String(video.streamUrl).toLowerCase(),r=String(video.videoUrl||video.url||video.link||'').toLowerCase();if(!Hls&&(r.includes('.m3u8')||r.includes('/playlist')||u.includes('/api/v1/hls?')||asHls)){loadHls().then(()=>setHlsWaited(n=>n+1)).catch(()=>{});return}}window.dispatchEvent(new Event('nr-player-reload'));externalAudioStarted.current=false;setPlayError('');setNowT(0);setNextIn(null);setHlsAudios([]);setElAudios([]);setHlsSubs([]);setAudioIndex(0);setSubIndex(-1);const url0=String(video.streamUrl),url=asHls===url0?url0.replace('/api/v1/proxy?','/api/v1/hls?'):url0;const raw=String(video.videoUrl||video.url||video.link||'').toLowerCase();const streamRaw=url.toLowerCase();let hls:HlsT|null=null;let netFails=0,mediaFails=0,mediaAt=0
+  // The highest level allowed (Settings › Video, or the quality for mobile data), and lower
+  // when the connection proved too slow for it (lowerQuality).
+  let slowCap=-1
+  const capQuality=()=>{if(!hls)return;const lv:any[]=(hls as any).levels||[];let cap=capLevelIndex(lv,qualityCapHeight());if(slowCap>=0)cap=cap<0?slowCap:Math.min(cap,slowCap);if(lv.length>1&&hls.autoLevelCapping!==cap){hls.autoLevelCapping=cap;console.log('[novelreader] quality-cap',{height:qualityCapHeight(),level:cap,levels:lv.map((l:any)=>l?.height||0)})}}
   const ready=()=>{restoreVolume(el);syncElementAudio(el);const p=readMediaPos(key);if(p&&!p.done&&p.t>5&&p.t<(el.duration||Infinity)-10)el.currentTime=p.t;if(!externalAudioStarted.current&&sourceAudios.some((x:any)=>x?.streamUrl)){const preferred=Math.max(0,sourceAudios.findIndex((x:any)=>/english/i.test(String(x?.lang||x?.language||x?.name||x?.label||''))));externalAudioStarted.current=true;console.log('[novelreader] external-audio-autostart',{preferred,lang:sourceAudios[preferred]?.lang||sourceAudios[preferred]?.language||''});setTimeout(()=>setAudio(preferred),0)}}
   const syncTracks=()=>{if(!hls)return;const aa=[...(hls.audioTracks||[])],ss=[...(hls.subtitleTracks||[])];setHlsAudios(aa);setHlsSubs(ss);const ai=hls.audioTrack>=0?hls.audioTrack:(aa.length?0:-1);if(ai>=0&&hls.audioTrack!==ai)hls.audioTrack=ai;setAudioIndex(ai>=0?ai:0);setSubIndex(hls.subtitleTrack??-1);console.log('[novelreader] hls-tracks',{audioTrack:hls.audioTrack,audioTracks:aa.map((x:any,i:number)=>({i,name:x?.name,lang:x?.lang,default:x?.default,groupId:x?.groupId,url:x?.url})),subtitleTrack:hls.subtitleTrack,subtitleTracks:ss.map((x:any,i:number)=>({i,name:x?.name,lang:x?.lang,default:x?.default,groupId:x?.groupId,url:x?.url}))})}
   const logHlsManifest=async()=>{if(!import.meta.env.DEV)return;try{const r=await fetch(url);const body=await r.text();const all=body.split(/\r?\n/).filter(Boolean),lines=all.slice(0,80);const tags=lines.filter(x=>x.startsWith('#EXT-X-STREAM-INF')||x.startsWith('#EXT-X-MEDIA')||x.startsWith('#EXT-X-MAP')||x.startsWith('#EXT-X-KEY'));const media=all.filter(x=>!x.startsWith('#')).slice(0,3);console.log('[novelreader] hls-manifest',{status:r.status,type:r.headers.get('content-type'),tags,media,preview:lines.slice(0,30)});const codecs=tags.flatMap(x=>Array.from(x.matchAll(/CODECS="([^"]+)"/g)).map(m=>m[1]));console.log('[novelreader] hls-codecs',{codecs:[...new Set(codecs)]});console.log('[novelreader] media-capabilities',{aac:el.canPlayType('audio/mp4; codecs="mp4a.40.2"'),ac3:el.canPlayType('audio/mp4; codecs="ac-3"'),eac3:el.canPlayType('audio/mp4; codecs="ec-3"'),mp3:el.canPlayType('audio/mpeg')})}catch(e:any){console.warn('[novelreader] hls-manifest probe failed',e?.message||String(e))}}
   el.addEventListener('loadedmetadata',ready)
-  if((raw.includes('.m3u8')||raw.includes('/playlist')||streamRaw.includes('/api/v1/hls?'))&&Hls.isSupported()){hls=new Hls({maxBufferLength:60,maxMaxBufferLength:120,fragLoadPolicy:{default:{maxTimeToFirstByteMs:20000,maxLoadTimeMs:90000,timeoutRetry:{maxNumRetry:4,retryDelayMs:500,maxRetryDelayMs:4000},errorRetry:{maxNumRetry:6,retryDelayMs:1000,maxRetryDelayMs:8000}}}});hlsRef.current=hls;(window as any).__hlsForTest?.(hls);hls.on(Hls.Events.FRAG_LOADED,()=>{netFails=0});hls.loadSource(url);hls.attachMedia(el);hls.on(Hls.Events.MANIFEST_PARSED,()=>{syncTracks();logHlsManifest();el.muted=false;if(el.volume===0)el.volume=.8;el.play().catch(()=>{})});hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,syncTracks);hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,syncTracks);hls.on(Hls.Events.BUFFER_CODECS,(_e,data:any)=>{const audio=data?.audio,videoTrack=data?.video;console.log('[novelreader] hls-buffer-codecs',{audio:audio?{codec:audio.codec,container:audio.container,levelCodec:audio.levelCodec,metadata:audio.metadata}:null,video:videoTrack?{codec:videoTrack.codec,container:videoTrack.container,levelCodec:videoTrack.levelCodec}:null});if(!audio){console.warn('[novelreader] hls-no-audio',{message:'No audio elementary stream was found in the HLS media segments.',videoCodec:videoTrack?.codec||null,sourceAudioMetadata:sourceAudios});setPlayError(t('This stream contains video but no audio stream. Trying another quality/source may provide audio.'))}if(audio?.codec){const c=String(audio.codec).toLowerCase();const unsupported=(c.includes('ac-3')||c.includes('ac3')||c.includes('ec-3')||c.includes('eac3'))&&!el.canPlayType('audio/mp4; codecs="'+audio.codec+'"');if(unsupported)setPlayError('Audio codec '+audio.codec+' is not supported by this Electron build. Video can play, but this stream needs local audio transcoding.') }});
+  if((raw.includes('.m3u8')||raw.includes('/playlist')||streamRaw.includes('/api/v1/hls?'))&&Hls.isSupported()){hls=new Hls({maxBufferLength:onMobileData()?30:60,maxMaxBufferLength:onMobileData()?60:120,fragLoadPolicy:{default:{maxTimeToFirstByteMs:20000,maxLoadTimeMs:90000,timeoutRetry:{maxNumRetry:4,retryDelayMs:500,maxRetryDelayMs:4000},errorRetry:{maxNumRetry:6,retryDelayMs:1000,maxRetryDelayMs:8000}}}});hlsRef.current=hls;(window as any).__hlsForTest?.(hls);hls.on(Hls.Events.FRAG_LOADED,()=>{netFails=0});hls.loadSource(url);hls.attachMedia(el);hls.on(Hls.Events.MANIFEST_PARSED,()=>{capQuality();syncTracks();logHlsManifest();el.muted=false;if(el.volume===0)el.volume=.8;el.play().catch(()=>{})});hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,syncTracks);hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,syncTracks);hls.on(Hls.Events.BUFFER_CODECS,(_e,data:any)=>{const audio=data?.audio,videoTrack=data?.video;console.log('[novelreader] hls-buffer-codecs',{audio:audio?{codec:audio.codec,container:audio.container,levelCodec:audio.levelCodec,metadata:audio.metadata}:null,video:videoTrack?{codec:videoTrack.codec,container:videoTrack.container,levelCodec:videoTrack.levelCodec}:null});if(!audio){console.warn('[novelreader] hls-no-audio',{message:'No audio elementary stream was found in the HLS media segments.',videoCodec:videoTrack?.codec||null,sourceAudioMetadata:sourceAudios});setPlayError(t('This stream contains video but no audio stream. Trying another quality/source may provide audio.'))}if(audio?.codec){const c=String(audio.codec).toLowerCase();const unsupported=(c.includes('ac-3')||c.includes('ac3')||c.includes('ec-3')||c.includes('eac3'))&&!el.canPlayType('audio/mp4; codecs="'+audio.codec+'"');if(unsupported)setPlayError('Audio codec '+audio.codec+' is not supported by this Electron build. Video can play, but this stream needs local audio transcoding.') }});
   hls.on(Hls.Events.AUDIO_TRACK_SWITCHED,(_e,d:any)=>{setAudioIndex(Number(d?.id??hls?.audioTrack??0))});hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH,(_e,d:any)=>{setSubIndex(Number(d?.id??hls?.subtitleTrack??-1))});hls.on(Hls.Events.ERROR,(_evt,data:any)=>{if(!data.fatal)return;if(data.type===Hls.ErrorTypes.NETWORK_ERROR){netFails++;const code=data?.response?.code;console.warn('[novelreader] hls-network-error',{details:data?.details,code,attempt:netFails});if(netFails>=2&&onUnsupported){setPlayError(t('This video server is not responding{code}. Trying another stream…',{code:code?' (HTTP '+code+')':''}));hls?.destroy();setTimeout(()=>onUnsupported(),250);return}if(netFails>=2){setPlayError(t('This video server is not responding{code}. Pick another quality or server.',{code:code?' (HTTP '+code+')':''}));hls?.destroy();return}hls?.startLoad()}else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){
      // A decoding error is repaired in steps: reset the decoder; if it comes back within 20 s,
      // reset it with the other audio format; a third time, this stream is given up (another
@@ -335,7 +358,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   // server. A lower quality and some patience (up to a minute) instead of another server.
   let lastT=-1,stalled=0,lastBuf=-1,dataAt=Date.now(),slowWaits=0
   const bufEnd=()=>{const b=el.buffered;let end=0;for(let i=0;i<b.length;i++)end=Math.max(end,b.end(i));return end}
-  const lowerQuality=()=>{const lv:any[]=(hls as any)?.levels||[];if(!hls||lv.length<2)return;const cur=hls.currentLevel>=0?hls.currentLevel:lv.length-1;if(cur>0){hls.nextLevel=cur-1;hls.autoLevelCapping=cur-1;console.warn('[novelreader] playback-slow: lower quality',{level:cur-1})}}
+  const lowerQuality=()=>{const lv:any[]=(hls as any)?.levels||[];if(!hls||lv.length<2)return;const cur=hls.currentLevel>=0?hls.currentLevel:lv.length-1;if(cur>0){slowCap=cur-1;hls.nextLevel=cur-1;hls.autoLevelCapping=cur-1;console.warn('[novelreader] playback-slow: lower quality',{level:cur-1})}}
   const watch=window.setInterval(()=>{const be=bufEnd();if(be>lastBuf+0.05){lastBuf=be;dataAt=Date.now()}
    if(el.paused||el.ended||el.seeking){stalled=0;lastT=el.currentTime;return}if(el.readyState>=3&&el.currentTime!==lastT){stalled=0;slowWaits=0;setSlow(false);lastT=el.currentTime;return}if(el.currentTime!==lastT){lastT=el.currentTime;stalled=0;return}stalled++
    if(stalled===3){console.warn('[novelreader] playback-stall: restarting segment loader',{t:el.currentTime});hls?.startLoad(el.currentTime)}
@@ -346,9 +369,11 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
     if(onUnsupported){console.warn('[novelreader] playback-stall: switching server');setPlayError(t('This server stopped sending the video. Switching to another server at the same position…'));setTimeout(()=>{if(onUnsupported('stall')===false)setPlayError(t('The video is stuck. Pick another quality or server.'))},250)}
     else{setPlayError(t('The video is stuck. Pick another quality or server.'))}}},2000)
   const kick=()=>{if(el.readyState<3)hls?.startLoad(el.currentTime)};el.addEventListener('play',kick)
+  // Mobile data comes or goes while it plays: the highest quality and what is kept in advance follow.
+  const offData=watchMobileData(m=>{if(!hls)return;hls.config.maxBufferLength=m?30:60;hls.config.maxMaxBufferLength=m?60:120;capQuality()})
   // The app is closed while it plays: the position is kept to the second.
   const bye=()=>save(el);window.addEventListener('pagehide',bye)
-  return()=>{window.clearInterval(watch);window.clearInterval(npWatch);el.removeEventListener('play',kick);window.removeEventListener('pagehide',bye);save(el);el.removeEventListener('loadedmetadata',ready);hls?.destroy();hlsRef.current=null;el.removeAttribute('src');el.load()}
+  return()=>{offData();window.clearInterval(watch);window.clearInterval(npWatch);el.removeEventListener('play',kick);window.removeEventListener('pagehide',bye);save(el);el.removeEventListener('loadedmetadata',ready);hls?.destroy();hlsRef.current=null;el.removeAttribute('src');el.load()}
  },[video?.streamUrl,key,asHls,hlsWaited,capture])
  const choices=(variants||[]).filter(Boolean),label=(v:any,i:number)=>String(v.videoTitle||v.title||v.quality||v.resolution||('Stream '+(i+1)))
  // Sources like Anichi publish sub and dub as separate streams ("HD-1 - Sub - 1080p" /
@@ -391,12 +416,13 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
   onLoadedMetadata={e=>{e.currentTarget.playbackRate=rate;if(audioRef.current)audioRef.current.playbackRate=rate}} onVolumeChange={e=>{rememberVolume(e.currentTarget);if(audioRef.current)audioRef.current.volume=e.currentTarget.volume}}
   onTimeUpdate={e=>{setNowT(e.currentTarget.currentTime);{const el=e.currentTarget,now=el.currentTime,dt=now-watchTick.current.t;watchTick.current.t=now;if(!el.paused&&!el.seeking&&dt>0&&dt<2.5){watchTick.current.acc+=dt/(el.playbackRate||1);if(watchTick.current.acc>=15){bumpWatch({s:watchTick.current.acc});watchTick.current.acc=0}}}const ae=audioRef.current;if(ae&&audioHlsRef.current&&Math.abs(ae.currentTime-e.currentTarget.currentTime)>.5)ae.currentTime=e.currentTarget.currentTime;const now=Date.now();if(now-lastSave.current>4000){lastSave.current=now;save(e.currentTarget)}}}
   onPlaying={()=>onPlaying?.()} onPlay={()=>{const ae=audioRef.current;if(ae&&audioHlsRef.current){ae.currentTime=ref.current?.currentTime||0;ae.play().catch(()=>{})}}} onPause={e=>{audioRef.current?.pause();save(e.currentTarget)}}
-  onEnded={e=>{save(e.currentTarget,true);if(onNext&&autoNext&&nextIn==null)setNextIn(5)}} onDurationChange={e=>setDur(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
+  onEnded={e=>{save(e.currentTarget,true);if(onNext&&autoNext&&nextIn==null)countDown(5)}} onDurationChange={e=>setDur(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
   onError={async e=>{const c=e.currentTarget.error?.code;if((c===4||c===3)&&await sniffHls())return;if(c===4&&onUnsupported){tryAnother(refused.current?'refused ('+refused.current+')':'not supported',refused.current?t('The server of this quality refused to send the video ({code}). Trying another stream…',{code:refused.current}):t('This quality is not supported by the built-in player. Trying another stream…'),e.currentTarget);return}setPlayError(c===4?t('This stream uses a video or audio format that the built-in player cannot decode.'):t('The video stream could not be played. Try another source or quality.'))}}>{extSubs.map((t:any)=><track key={t.src} kind="subtitles" src={t.src} label={t.label} srcLang={t.lang}/>)}</video>
   {seg&&nextIn==null&&<button className="player-skip" title={seg.from==='aniskip'?t('Times from AniSkip'):undefined} onClick={()=>{const el=ref.current;if(el)el.currentTime=Number(seg.end)}}>{segLabel+' ⏭'}</button>}
   {skipped&&<div className="player-skipped" role="status"><span>{t('Intro skipped')}</span><button onClick={()=>{const el=ref.current;if(el)el.currentTime=skipped.from;setSkipped(null)}}>{t('Watch it')}</button></div>}
   {nearEnd&&!seg&&<button className="player-skip" onClick={()=>onNext?.()}>{t('Next episode')+' ⏭'}</button>}
-  {nextIn!=null&&<div className="player-next" role="status"><span>{t('Next episode in {n} s',{n:nextIn})}</span><button className="primary" onClick={()=>{setNextIn(null);onNext?.()}}>{t('Play now')}</button><button onClick={()=>setNextIn(null)}>{t('Cancel')}</button></div>}</div>
+  {nextIn!=null&&<div className="player-next" role="status"><span>{t('Next episode in {n} s',{n:nextIn})}</span><button className="primary" onClick={()=>{setNextIn(null);onNext?.()}}>{t('Play now')}</button><button onClick={()=>setNextIn(null)}>{t('Cancel')}</button></div>}
+  {askStill&&nextIn==null&&<div className="player-next player-still" role="status"><span>{t('Still watching? The next episode waits for you.')}</span><button className="primary" onClick={()=>{autoChain=0;setAskStill(false);onNext?.()}}>{t('Next episode')}</button><button onClick={()=>setAskStill(false)}>{t('Close')}</button></div>}</div>
   {playError&&<div className="anime-toast error player-error"><NoticeText text={playError}/><ReportButton context={playError}/><button aria-label={t('Dismiss')} onClick={()=>setPlayError('')}>×</button></div>}{slow&&!playError&&<div className="anime-toast player-slow" role="status"><span className="spinner" aria-hidden="true"/><span>{t('Slow connection: the video is still loading, in a lighter quality if there is one…')}</span></div>}
   {adNotice&&<div className="anime-toast error" role="status"><NoticeText text={adNotice}/><button aria-label={t('Dismiss')} onClick={()=>setAdNotice('')}>×</button></div>}
   <div className="player-row"><div className="libraryactions"><button disabled={!onPrev} onClick={()=>onPrev?.()}>{'← '+t('Previous')}</button><button disabled={!onNext} onClick={()=>onNext?.()}>{t('Next')+' →'}</button><button onClick={reportAdvertisement} title={t('If an ad replaces the episode, try the next stream')}><><Icon name="alert" inline/>{t('Ad instead of episode?')}</></button></div><small className="player-hint">{playerKeys()} · {t('N/P next/previous')}</small></div>

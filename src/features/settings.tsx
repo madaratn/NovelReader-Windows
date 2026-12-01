@@ -1,5 +1,6 @@
 import{SubtitleSettings}from'./sub-finder'
 import{EngineBoxSettings}from'./engine-box'
+import{mobileQuality,onMobileData,tellsMobileData,watchMobileData}from'../lib/data-saver'
 import{PcShareSettings}from'./pc-link'
 import{deviceNotify,askNotifications,showDeviceNotification}from'../platform/android-notify'
 import{party}from'./watch-party'
@@ -197,9 +198,15 @@ export function applyBackground(){const nr:any=window.novelReader;if(typeof nr?.
 function PlaybackSettings(){
  const[next,setNext]=useState(()=>lsGet('autoNext')!=='0'),[skip,setSkip]=useState(()=>lsGet('autoSkip')==='1'),[ani,setAni]=useState(()=>lsGet('aniSkip')!=='0')
  const[quality,setQuality]=useState(()=>{const q=String(lsGet('videoQuality')||'auto');return['1080','720','480'].includes(q)?q:'auto'})
+ // Phone: the quality on mobile data (src/lib/data-saver.ts), and which connection it is now.
+ const[mobile,setMobile]=useState<string>(()=>mobileQuality()),[onData,setOnData]=useState(()=>onMobileData())
+ useEffect(()=>watchMobileData(setOnData),[])
  return <section className="panel settings-block"><h2>{t('Playback')}</h2>
   <label className="settings-row video-quality"><span>{t('Preferred quality')}</span><select value={quality} onChange={e=>{setQuality(e.target.value);lsSet('videoQuality',e.target.value)}}>
    <option value="auto">{t('Automatic (720p, lighter when the video stalls)')}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">{t('480p (saves data)')}</option></select></label>
+  {tellsMobileData()&&<><label className="settings-row mobile-quality"><span>{t('On mobile data')}</span><select value={mobile} onChange={e=>{setMobile(e.target.value);lsSet('mobileDataQuality',e.target.value)}}>
+   <option value="480">{t('480p at most (saves data)')}</option><option value="720">{t('720p at most')}</option><option value="same">{t('Same as on Wi-Fi')}</option></select></label>
+   <p className="settings-help mobile-data-now">{t('On mobile data, videos also keep less in advance, and the next episode is not prepared ahead.')} {onData?t('Now: mobile data.'):t('Now: Wi-Fi.')}</p></>}
   <label className="settings-check"><input type="checkbox" checked={next} onChange={e=>{setNext(e.target.checked);lsSet('autoNext',e.target.checked?'1':'0')}}/> {t('Play the next episode by itself (a 10 s countdown when the credits start, which you can cancel)')}</label>
   <label className="settings-check"><input type="checkbox" checked={skip} onChange={e=>{setSkip(e.target.checked);lsSet('autoSkip',e.target.checked?'1':'0')}}/> {t('Skip intros by themselves (when they are marked; “Watch it” brings it back)')}</label>
   <label className="settings-check"><input type="checkbox" checked={ani} onChange={e=>{setAni(e.target.checked);lsSet('aniSkip',e.target.checked?'1':'0')}}/> {t('Anime: intro, credits and recap times from AniSkip when the source has none')}<Help text={t('AniSkip is a free database where viewers mark these times. NovelReader sends it the anime (its MyAnimeList number) and the episode, nothing about you.')}/></label>

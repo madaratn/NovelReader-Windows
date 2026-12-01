@@ -4,7 +4,14 @@
 // local HTTP server bound to 127.0.0.1, with HTTP Range support so the
 // Chromium <video> element can start early and seek. Pieces needed by the
 // current range are fetched first (WebTorrent's file stream selects them at
-// high priority); the rest of the chosen file downloads in the background.
+// high priority).
+//
+// Internet use (0.60): the download follows the playback instead of fetching
+// the whole file in the background (gigabytes for a few minutes watched). Each
+// answer to the player covers at most WINDOW bytes (it asks for the next part
+// as it plays), and the READAHEAD bytes after the position asked download in
+// the background at low priority; the rest of the file is not fetched. What is
+// sent to the other peers is limited to UPLOAD_LIMIT.
 //
 // Supports trusted Internet Archive torrents plus magnet URIs supplied by the
 // main process for streams already extracted by the local Miwayomi engine.
@@ -21,8 +28,29 @@ const VIDEO_RE = /\.(mp4|m4v|webm|mkv|ogv|mov)$/i
 const TORRENT_FETCH_TIMEOUT = 20000
 const READY_TIMEOUT = 30000
 const STALL_AFTER = 45000
+const WINDOW = 16 * 1024 * 1024
+const READAHEAD = 96 * 1024 * 1024
+const UPLOAD_LIMIT = 128 * 1024 // bytes per second
 
 function friendly(message, detail) { const e = new Error(message); if (detail) e.detail = detail; return e }
+
+// The part of the file to answer for a Range header: at most `window` bytes (206), the whole
+// file without a Range (200), or 416 outside the file.
+function answerRange(header, size, window = WINDOW) {
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim())
+  if (!range) return { status: 200, start: 0, end: size - 1 }
+  let start = 0, end = size - 1
+  if (range[1]) { start = Number(range[1]); if (range[2]) end = Math.min(Number(range[2]), size - 1) }
+  else if (range[2]) start = Math.max(0, size - Number(range[2]))
+  if (start > end || start >= size) return { status: 416 }
+  return { status: 206, start, end: Math.min(end, start + window - 1) }
+}
+
+// The pieces of the torrent to keep downloading after a position in the file: [first, last].
+function aheadPieces(file, pieceLength, from, readahead = READAHEAD) {
+  const a = file.offset + from, b = file.offset + Math.min(file.length - 1, from + readahead - 1)
+  return [Math.floor(a / pieceLength), Math.floor(b / pieceLength)]
+}
 
 function pickFile(torrent, wanted, index) {
   const videos = torrent.files.filter(f => VIDEO_RE.test(f.name))
@@ -36,7 +64,8 @@ function pickFile(torrent, wanted, index) {
   const rank = f => (/\.mp4$/i.test(f.name) ? 3 : /\.webm$/i.test(f.name) ? 2 : 1)
   return videos.sort((a, b) => rank(b) - rank(a) || b.length - a.length)[0] || null
 }
-function createTorrentManager({ cacheRoot, log = () => {} }) {
+// (window, readahead and client options: smaller in the tests.)
+function createTorrentManager({ cacheRoot, log = () => {}, window = WINDOW, readahead = READAHEAD, clientOptions = {} }) {
   let client = null
   let server = null
   let port = 0
@@ -49,7 +78,7 @@ function createTorrentManager({ cacheRoot, log = () => {} }) {
     const { default: WebTorrent } = await import('webtorrent')
     // uTP needs a native module built for the exact runtime; TCP + web seeds
     // are enough for archive.org torrents, so keep it off for reliability.
-    client = new WebTorrent({ utp: false, maxConns: 55 })
+    client = new WebTorrent({ utp: false, maxConns: 55, uploadLimit: UPLOAD_LIMIT, ...clientOptions })
     client.on('error', e => log('torrent client error', e))
     return client
   }
@@ -121,8 +150,8 @@ function createTorrentManager({ cacheRoot, log = () => {} }) {
       if (hasMagnet) { const raw = new URLSearchParams(magnet.slice(magnet.indexOf('?') + 1)).get('index'); if (raw != null && /^\d+$/.test(raw)) index = Number(raw) }
       const file = pickFile(torrent, fileName, index)
       if (!file) throw friendly('This torrent does not contain a video file.')
-      file.select() // background download of the chosen file only (low priority)
       session.file = file
+      readAhead(session, 0) // the start, before the player asks for it
       session.state = 'connecting'
       session.lastChange = Date.now()
 
@@ -180,6 +209,19 @@ function createTorrentManager({ cacheRoot, log = () => {} }) {
     try { fs.rmSync(cacheRoot, { recursive: true, force: true }) } catch {}
   }
 
+  // The background download moves to the position the player asks for (low priority).
+  function readAhead(s, from) {
+    const t = s.torrent, f = s.file
+    if (!t || t.destroyed || !f || !t.pieceLength) return
+    const [first, last] = aheadPieces(f, t.pieceLength, from, readahead)
+    if (s.ahead && s.ahead[0] === first && s.ahead[1] === last) return
+    try {
+      if (s.ahead) t.deselect(s.ahead[0], s.ahead[1])
+      t.select(first, last, 0)
+      s.ahead = [first, last]
+    } catch (e) { log('torrent read-ahead error', e) }
+  }
+
   function handleRequest(req, res) {
     try {
       // Reject requests not addressed to our loopback origin (DNS rebinding).
@@ -191,19 +233,14 @@ function createTorrentManager({ cacheRoot, log = () => {} }) {
       const file = s.file
       const size = file.length
       const type = MIME[path.extname(file.name).toLowerCase()] || 'application/octet-stream'
-      const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim())
-      let start = 0, end = size - 1, status = 200
-      if (range) {
-        if (range[1]) { start = Number(range[1]); if (range[2]) end = Math.min(Number(range[2]), size - 1) }
-        else if (range[2]) { start = Math.max(0, size - Number(range[2])) }
-        if (start > end || start >= size) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end() }
-        status = 206
-      }
+      const { status, start, end } = answerRange(req.headers.range, size, window)
+      if (status === 416) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end() }
       // (Access-Control-Allow-Origin: the player may capture this video to send it to a watch party.)
       const headers = { 'Content-Type': type, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
       if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
       res.writeHead(status, headers)
       if (req.method === 'HEAD') return res.end()
+      if (status === 206) readAhead(s, start)
       const stream = file.createReadStream({ start, end })
       stream.on('error', e => { log('torrent stream error', e); res.destroy() })
       res.on('close', () => stream.destroy())
@@ -218,4 +255,4 @@ function createTorrentManager({ cacheRoot, log = () => {} }) {
   return { start, status, stop, stopAll, shutdown }
 }
 
-module.exports = { pickFile, createTorrentManager }
+module.exports = { pickFile, answerRange, aheadPieces, createTorrentManager, WINDOW, READAHEAD, UPLOAD_LIMIT }

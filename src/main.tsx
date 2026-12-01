@@ -51,6 +51,9 @@ import{ExtUpdateBanner,ExtensionUpdates,backgroundExtensionCheck}from'./features
 import{applyDownloadSettings,BatchDownload,DownloadsPage,EpisodeDownload,flushAutoDeletes,noteWatched,offlineVideoFor,useDownloads}from'./features/downloads'
 import{SettingsPage,UpdateBanner,applyBackground,collectBackup,notifyNewChapters,notifyNewEpisodes,useUpdateStatus}from'./features/settings'
 import{EngineBoxNotice}from'./features/engine-box'
+import{startDataWatch}from'./lib/data-saver'
+// Mobile data or not, known before the first video (src/lib/data-saver.ts).
+startDataWatch()
 import type{ImportResult}from'./features/settings'
 import{bumpStats,lastActivity,markActivity}from'./features/stats'
 import{ArchivePage,LocalVideos,playerKeys,rememberVolume,restoreVolume,useVideoShortcuts}from'./features/videos'
