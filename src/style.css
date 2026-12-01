@@ -440,6 +440,9 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 /* ---- Update banner ------------------------------------------------------------------ */
 .update-banner{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:-8px 0 18px;padding:10px 14px;border:1px solid var(--line-accent-dim);border-radius:var(--radius-md);background:linear-gradient(120deg,#1d1840,#151824);color:var(--text-accent);font-size:var(--fs-md)}
 .update-banner>div{display:flex;gap:8px}
+/* The engine could not start in the box of the video sources (src/features/engine-box.tsx). */
+.update-banner.engine-box-notice{background:var(--bg-warn);border-color:var(--line-warn);color:var(--text)}
+.engine-box-state.warn{color:var(--text-warn)}
 .update-banner button{min-height:34px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-md);cursor:pointer}
 .update-banner button.primary{background:var(--bg-accent);border-color:var(--line-accent-solid);color:var(--on-accent);font-weight:600}
 

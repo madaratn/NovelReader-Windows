@@ -1,3 +1,11 @@
+## NovelReader 0.59.0
+
+- **Sur PC, les sources vidéo tournent dans une boîte.** Une source vidéo, c'est un petit programme qui vient d'un dépôt. Avant, il tournait avec tous tes droits sur le PC. Maintenant, il garde seulement internet, son propre dossier et le dossier temporaire : il ne peut plus lire tes fichiers ni lancer d'autres programmes. Au test de toutes les sources, la boîte n'en casse aucune. Sur le téléphone, rien ne change : Android isole déjà l'app, et une source n'y voit pas tes fichiers.
+- **Un interrupteur, au cas où.** La boîte se coupe dans Réglages › Vidéo. Si une source ne marche plus qu'avec la boîte coupée, envoie un rapport de problème : il liste ce que la boîte a refusé. Et si un jour la boîte empêche le moteur vidéo de démarrer, NovelReader le relance sans elle jusqu'au prochain lancement, et te le dit.
+- **Le moteur vidéo ne se met plus à jour tout seul.** Il pouvait télécharger sa version d'origine, sans les corrections de NovelReader. C'est l'app qui le met à jour, avec elles.
+
+---
+
 ## NovelReader 0.58.0
 
 - **L'app est construite à partir de versions vérifiées.** NovelReader utilise environ 700 morceaux de code d'autres projets. Avant, chaque construction de l'app prenait toute seule leurs dernières versions : c'est comme ça qu'une version cassée est arrivée aujourd'hui (bloquée à temps). Maintenant, chaque morceau est figé avec son empreinte, et une nouvelle version n'entre que si on la change exprès.

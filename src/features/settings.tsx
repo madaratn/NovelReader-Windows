@@ -1,4 +1,5 @@
 import{SubtitleSettings}from'./sub-finder'
+import{EngineBoxSettings}from'./engine-box'
 import{PcShareSettings}from'./pc-link'
 import{deviceNotify,askNotifications,showDeviceNotification}from'../platform/android-notify'
 import{party}from'./watch-party'
@@ -127,7 +128,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
     <label className="settings-check"><input type="checkbox" checked={atLogin} disabled={!keepOn} onChange={e=>{setAtLogin(e.target.checked);lsSet('startWithWindows',e.target.checked?'1':'0');applyBackground()}}/> {t('Start with Windows, in the background, to be told about new episodes even before opening NovelReader')}</label>
    </>}
   </section>}
-  {on('video')&&<><PlaybackSettings/><SubtitleSettings/></>}
+  {on('video')&&<><PlaybackSettings/><SubtitleSettings/><EngineBoxSettings/></>}
   {on('about')&&<>
   <section className="panel settings-block"><h2>{t('About')}</h2><p className="settings-help">NovelReader · {android?(document.documentElement.classList.contains('ios')?'iPhone':'Android'):'Windows'} · {version?'v'+version:''}</p><div className="libraryactions"><button onClick={onWelcome}>{t('Show the welcome guide again')}</button>{onShortcuts&&!android&&<button onClick={onShortcuts}>{t('Keyboard shortcuts')+' (?)'}</button>}</div></section>
   <ReportPanel/>

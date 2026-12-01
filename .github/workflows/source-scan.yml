@@ -89,7 +89,9 @@ jobs:
         run: |
           mkdir -p data
           BOX=""
-          if [ "$SANDBOX" = "true" ]; then BOX="-Djava.security.manager -Djava.security.policy=$PWD/scripts/engine-sandbox.policy -Dnr.engine.jar=$PWD/miwayomi-all.jar -Dnr.data=$PWD/data"; fi
+          # Every refusal is written down, also the ones a library catches and turns into "not found"
+          # (the codebase filter that matches nothing keeps the log to refusals only).
+          if [ "$SANDBOX" = "true" ]; then BOX="-Djava.security.manager -Djava.security.policy=$PWD/scripts/engine-sandbox.policy -Dnr.engine.jar=$PWD/miwayomi-all.jar -Dnr.data=$PWD/data -Djava.security.debug=access:failure,codebase=file:/nowhere/"; fi
           nohup java ${{ inputs.java_opts || '-Dcom.sun.security.enableAIAcaIssuers=true' }} $BOX -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
           for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
       - name: Episode names
@@ -126,8 +128,10 @@ jobs:
           grep -E "\[miwayomi\] video hoster |\[miwayomi\] hosterVideos " engine.log | clean | sed -E 's/^.*\[miwayomi\] //' | sort | uniq -c | sort -rn | head -150
           echo "== the same, by cause"
           grep -E "\[miwayomi\] video hoster .*: [A-Za-z.]+(Exception|Error)" engine.log | grep -oE "[A-Za-z.]+(Exception|Error)[A-Za-z]*: .{0,90}" | clean | sort | uniq -c | sort -rn | head -60
-          echo "== refused by the box (study)"
-          grep -oE "AccessControlException: access denied \([^)]*\)" engine.log | clean | sort | uniq -c | sort -rn | head -60
+          echo "== refused by the box (study): right / first code outside Java / extension"
+          awk '/^access: access denied /{perm=substr($0,23);at="";next}
+               perm!="" && at=="" && /^\tat / && !/^\tat (java\.base|jdk\.)/{at=$2;sub(/\(.*/,"",at)}
+               perm!="" && /^access: domain that failed /{jar=$0;sub(/^.*\//,"",jar);sub(/ .*/,"",jar);print perm"  |  "at"  |  "jar;perm=""}' engine.log | clean | sort | uniq -c | sort -rn | head -80
           echo "== servers listed but no video at all"
           grep -E "video-probe .*videos=0" engine.log | clean | sed -E 's/^.*video-probe //' | sort | uniq -c | sort -rn | head -80
       - uses: actions/upload-artifact@v4
@@ -143,7 +147,7 @@ jobs:
   # Publishing: the scan's result only (no checkout, no extension), with the right to write.
   publish:
     needs: scan
-    if: ${{ !inputs.names && (github.event_name == 'schedule' || inputs.publish) }}
+    if: ${{ !inputs.names && !inputs.sandbox && (github.event_name == 'schedule' || inputs.publish) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

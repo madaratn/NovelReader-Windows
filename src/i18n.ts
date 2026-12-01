@@ -1582,6 +1582,16 @@ const FR: Record<string, string> = {
   'Tested automatically {when}': 'Test automatique {when}',
   'Test them automatically every week, from this connection (on the phone: on Wi-Fi only)': 'Les tester automatiquement chaque semaine, depuis cette connexion (sur le téléphone : en Wi-Fi seulement)',
   'The weekly check of NovelReader runs from servers that many sites turn away. This test, from here, says what works for you: the sources that work are tried first, and are never set aside. It runs when the app is open and no video plays, every {n} days.': 'Le test de la semaine de NovelReader passe par des serveurs que beaucoup de sites refusent. Ce test-ci, fait d’ici, dit ce qui marche pour toi : les sources qui marchent sont essayées en premier et ne sont jamais mises de côté. Il se lance quand l’app est ouverte et qu’aucune vidéo ne joue, tous les {n} jours.',
+  'The video engine is restarting…': 'Le moteur vidéo redémarre…',
+  'The video engine stopped when it started in the box, so it runs without it until NovelReader restarts. If it happens again, send a problem report (Settings › About).': 'Le moteur vidéo s’est arrêté en démarrant dans la boîte : il tourne sans elle jusqu’au prochain démarrage de NovelReader. Si ça recommence, envoie un rapport de problème (Réglages › À propos).',
+  'Off: video sources have the same rights as NovelReader on this PC.': 'Désactivée : les sources vidéo ont les mêmes droits que NovelReader sur ce PC.',
+  'On: the box applies when the video engine starts.': 'Activée : la boîte s’applique au démarrage du moteur vidéo.',
+  'On. The box refused {n} request of a source since NovelReader started (listed in the problem report).': 'Activée. La boîte a refusé {n} demande d’une source depuis le démarrage de NovelReader (détails dans le rapport de problème).',
+  'On. The box refused {n} requests of sources since NovelReader started (listed in the problem report).': 'Activée. La boîte a refusé {n} demandes de sources depuis le démarrage de NovelReader (détails dans le rapport de problème).',
+  'On: the video sources run in the box.': 'Activée : les sources vidéo tournent dans la boîte.',
+  'Keep video sources in a box (recommended)': 'Garder les sources vidéo dans une boîte (recommandé)',
+  'Video sources are programs from the repositories you added. In the box, a source keeps the internet, its own folder and the temporary folder, but cannot read your files or start other programs. Switching it restarts the video engine. If a source works only with the box off, send a problem report.': 'Les sources vidéo sont des programmes qui viennent des dépôts que tu as ajoutés. Dans la boîte, une source garde internet, son propre dossier et le dossier temporaire, mais ne peut ni lire tes fichiers ni lancer d’autres programmes. Changer ce réglage redémarre le moteur vidéo. Si une source ne marche qu’avec la boîte désactivée, envoie un rapport de problème.',
+  'The video engine could not start in the box that protects your PC from video sources: it runs without it until NovelReader restarts.': 'Le moteur vidéo n’a pas pu démarrer dans la boîte qui protège ton PC des sources vidéo : il tourne sans elle jusqu’au prochain démarrage de NovelReader.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

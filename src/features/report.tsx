@@ -30,6 +30,8 @@ export function redactSecrets(text:string){
  return s}
 
 const LIB_KEYS=['library','animeLibrary','seriesLibrary','movieLibrary']
+// PC: the permission box of the video sources (electron/engine-box.cjs).
+function boxState(b:any){if(!b)return'';if(b.fellBack)return' · box: failed at start, running without it ('+String(b.fellBack.why||'').slice(0,200)+')';if(!b.available)return' · box: missing';return b.on?(b.active?' · box: on':' · box: on (engine not started)'):' · box: off'}
 export async function buildReport(context=''){
  const nr:any=window.novelReader
  const main:any=await nr.reportCollect?.().catch((e:any)=>({error:String(e?.message||e)}))||{}
@@ -43,8 +45,9 @@ export async function buildReport(context=''){
   context?'What happened: '+context:'',
   'App: '+(main.app||'?')+(main.electron?' · Electron '+main.electron:'')+(main.webview?' · WebView '+main.webview:'')+' · '+(main.os||navigator.userAgent),
   'Memory: '+(main.memoryMB||'?')+' MB ('+(main.freeMB||'?')+' MB free'+(main.lowMemory?', low':'')+') · up '+(main.uptimeMin??'?')+' min · locale '+(main.locale||navigator.language),
-  'Video engine: '+(main.engine?.running?'running':'stopped')+(main.engine?.tag?' · '+main.engine.tag:'')+(main.engine?.downloadedAt?' · '+main.engine.downloadedAt:''),
+  'Video engine: '+(main.engine?.running?'running':'stopped')+(main.engine?.tag?' · '+main.engine.tag:'')+(main.engine?.downloadedAt?' · '+main.engine.downloadedAt:'')+boxState(main.engine?.box),
   'Page: '+(localStorage.getItem('mode')||'?')+' / '+(location.hash||'-')+' · libraries: '+counts,
+  ...(main.engine?.box?.refusals?.length?['','--- Refused by the box of the video sources ---',...main.engine.box.refusals.map((r:any)=>r.count+'× '+r.right+(r.at?' · '+r.at:'')+(r.ext?' · '+r.ext:''))]:[]),
   '','--- Installed video sources ('+sources.length+') ---',...sources,
   ...(health.length?['','--- Last source check ---',...health]:[]),
   '','--- Window (last '+uiLines.length+') ---',...uiLines,

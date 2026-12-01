@@ -46,6 +46,15 @@ jobs:
       - name: Book sources sandbox (Electron)
         timeout-minutes: 4
         run: npx electron tests/electron/plugin-sandbox.test.cjs
+      # Video sources: the permission box of the engine (scripts/engine-sandbox.policy), checked
+      # by Java on Windows itself, in folders with a space and an accent like a real PC's.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Video sources box (Windows paths)
+        timeout-minutes: 3
+        run: node scripts/engine-box-check.cjs
       - name: Check that the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -61,6 +70,12 @@ jobs:
         run: npm run dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The packaged video engine starts in the permission box, as the app starts it: the
+      # bundled Java 21, the engine's jar and the policy beside it (electron/engine-box.cjs).
+      - name: Video engine in the box (packaged app)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
+        timeout-minutes: 5
+        run: node scripts/engine-box-smoke.cjs release/win-unpacked/resources
       # Create the release (with its notes) before electron-builder uploads the
       # files: otherwise it creates it twice in parallel and one upload fails.
       - name: Create the GitHub Release with its notes
