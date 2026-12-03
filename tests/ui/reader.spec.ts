@@ -112,7 +112,7 @@ test('translate a chapter, back to the original, always translate this novel', a
   await expect(page.locator('.readercontent p').first()).toHaveText(first)
   // Always translate, into French: applies now and to the next chapter
   await page.locator('.translate-more').click()
-  await page.locator('.translate-menu select').selectOption('fr')
+  await page.locator('.translate-menu select[name=to]').selectOption('fr')
   await page.locator('.translate-menu input[type=checkbox]').check()
   await expect(page.locator('.readercontent p').first()).toHaveText('[fr] ' + first.toUpperCase())
   await page.locator('.translate-more').click()

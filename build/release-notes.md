@@ -1,3 +1,12 @@
+## NovelReader 0.63.0
+
+- **Un traducteur hors ligne, sur ton appareil.** Dans le menu 文A, choisis « Sur cet appareil ». C'est le traducteur de Firefox (le même moteur et les mêmes modèles de langue) : il tourne directement sur ton PC ou ton téléphone. Il n'a pas de limite, et il n'a plus besoin d'internet une fois la langue téléchargée. Une langue fait environ 25 Mo, téléchargés une seule fois ; l'application elle-même ne grossit pas.
+- **Quand Google refuse, il prend le relais.** Si Google limite ta connexion, l'appli te propose de traduire hors ligne et t'indique la taille à télécharger. Une fois la langue sur l'appareil, elle bascule toute seule quand Google refuse, et te le dit la première fois. Ça marche aussi pour la traduction d'un passage et pour les sous-titres.
+- **Chaque fichier est vérifié.** Avant de garder un fichier, l'appli le compare à l'empreinte publiée par Mozilla : un fichier abîmé est refusé. Le menu 文A montre la place prise sur l'appareil, avec un bouton pour tout supprimer.
+- La traduction hors ligne est un peu moins fine que celle de Google, mais elle suffit largement pour lire un roman. Un chapitre prend quelques secondes sur PC, un peu plus sur un téléphone.
+
+---
+
 ## NovelReader 0.62.0
 
 - **Quand la traduction échoue, le message dit la vraie raison.** Avant, l'appli pouvait afficher « Ce site n'existe plus ou a déménagé. Utilise une autre source. », comme pour une source cassée. C'était faux pour une traduction. Maintenant, elle dit si Google limite les traductions depuis ta connexion, ou s'il est injoignable depuis ton réseau. « Détails techniques » montre ce que chaque adresse de Google a répondu. C'est pareil pour la traduction d'un passage et pour les sous-titres.

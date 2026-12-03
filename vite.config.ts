@@ -9,9 +9,11 @@ import { lightTheme } from './scripts/light-theme.cjs'
 // Content Security Policy for the packaged app (not added in dev, where Vite
 // needs inline scripts for hot reload). Chapters are third-party HTML: no
 // script may run except the app bundle, and nothing can be framed or posted.
+// 'wasm-unsafe-eval' lets the page compile WebAssembly (the offline translator,
+// src/workers/offline-translate.worker.ts) without allowing eval for scripts.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https: http:",
   "media-src 'self' blob: nrlocal: http://127.0.0.1:* http://localhost:*",
@@ -34,7 +36,7 @@ const light = (): Plugin => ({
 
 // The Android app (Capacitor) runs book sources in the page: they are evaluated
 // with new Function, and requests go through the native layer.
-const ANDROID_CSP = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'").replace(/connect-src [^;]+/, 'connect-src * data: blob:').replace(/media-src [^;]+/, 'media-src * blob: data:')
+const ANDROID_CSP = CSP.replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, 'connect-src * data: blob:').replace(/media-src [^;]+/, 'media-src * blob: data:')
 const cspFor = (mode: string): Plugin => ({
   name: 'novelreader-csp',
   apply: 'build',

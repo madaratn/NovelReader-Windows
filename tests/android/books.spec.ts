@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
+import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
@@ -20,6 +21,9 @@ const MANIFEST = [{ id: 'testsrc', name: 'Test Source', lang: 'English', version
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
+  // The offline translator's addresses (Mozilla): unavailable unless a test answers them.
+  await page.route('https://firefox.settings.services.mozilla.com/**', r => r.fulfill({ status: 503, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }))
+  await page.route('https://firefox-settings-attachments.cdn.mozilla.net/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
   await page.route('https://novels.test/popular', r => r.fulfill({ contentType: 'text/html', body: '<a class="n" href="/novel/shadow">Shadow Slave</a><a class="n" href="/novel/lotm">Lord of the Mysteries</a>' }))
   await page.route('https://novels.test/novel/shadow', r => r.fulfill({ contentType: 'text/html', body: '<h1>Shadow Slave</h1><p class="s">A boy and his shadow.</p><a class="c" href="/c/1">Chapter 1</a><a class="c" href="/c/2">Chapter 2</a>' }))
@@ -1240,4 +1244,42 @@ test('Android: Google refuses everywhere and one address is not found (a DNS fil
   // Two rounds over the addresses, no more (a refusing Google is not hammered).
   expect(hits).toEqual({ googleapis: 2, web: 2, clients5: 2 })
   await expect(page.locator('.readercontent p').first()).toHaveText('Text of /c/1')
+})
+
+test('Android: Google refuses: the phone offers its offline translator, picks the files meant for phones, and translates on the phone', async ({ page }) => {
+  const cors = { 'Access-Control-Allow-Origin': '*' }
+  await page.route('https://translate.googleapis.com/**', r => r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }))
+  await page.route('https://translate.google.com/**', r => r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }))
+  await page.route('https://clients5.google.com/**', r => r.abort('namenotresolved'))
+  // Mozilla's records: a model for phones ("tiny", Android only) and one for the PC.
+  const files: Record<string, Buffer> = { 'w.zst': Buffer.alloc(50_000, 1), 'phone-model.zst': Buffer.alloc(400_000, 2), 'phone-vocab.zst': Buffer.alloc(30_000, 3), 'pc-model.zst': Buffer.alloc(900_000, 4), 'pc-vocab.zst': Buffer.alloc(30_000, 5) }
+  const att = (loc: string) => ({ hash: crypto.createHash('sha256').update(files[loc]).digest('hex'), size: files[loc].length, location: loc })
+  const rec = (name: string, fileType: string, loc: string, architecture: string, filter: string) => ({ name, fileType, version: '3.0', architecture, sourceLanguage: 'en', targetLanguage: 'fr', attachment: att(loc), filter_expression: filter })
+  const models = [rec('model.enfr.intgemm.alphas.bin', 'model', 'phone-model.zst', 'tiny', "env.appinfo.OS == 'Android'"), rec('vocab.enfr.spm', 'vocab', 'phone-vocab.zst', 'tiny', "env.appinfo.OS == 'Android'"), rec('model.enfr.intgemm.alphas.bin', 'model', 'pc-model.zst', 'base', "env.appinfo.OS != 'Android'"), rec('vocab.enfr.spm', 'vocab', 'pc-vocab.zst', 'base', "env.appinfo.OS != 'Android'")]
+  const fetched: string[] = []
+  await page.route('https://firefox.settings.services.mozilla.com/**', r => r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ data: r.request().url().includes('translations-wasm-v2') ? [{ name: 'bergamot-translator', version: '4.0', attachment: att('w.zst'), filter_expression: '' }] : models }) }))
+  await page.route('https://firefox-settings-attachments.cdn.mozilla.net/**', r => { const loc = r.request().url().split('/').pop()!; fetched.push(loc); return r.fulfill({ headers: cors, body: files[loc] }) })
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const w = window as any
+    w.__nrOfflineEngine = () => {
+      const port: any = { onmessage: null, terminate() {}, postMessage(m: any) {
+        const reply = (d: any) => setTimeout(() => port.onmessage?.({ data: { id: m.id, ...d } }), 5)
+        if (m.type === 'translate') return reply({ ok: true, texts: m.texts.map((t: string) => 'PHONE ' + t.toUpperCase()) })
+        if (m.type === 'load' && !m.files && !w.__loaded) return reply({ error: 'need-files' })
+        if (m.type === 'load') w.__loaded = true
+        reply({ ok: true })
+      } }
+      return port
+    }
+  })
+  await addShadowSlave(page)
+  await page.evaluate(() => localStorage.setItem('translateTo', 'fr'))
+  await openChapter(page)
+  await page.locator('.translate-toggle').tap()
+  const offer = page.locator('.search-toast').getByRole('button', { name: 'Translate offline (downloads 1 MB, once)' })
+  await expect(offer).toBeVisible({ timeout: 15_000 })
+  await offer.tap()
+  await expect(page.locator('.readercontent p').first()).toHaveText('PHONE TEXT OF /C/1')
+  expect(fetched.sort()).toEqual(['phone-model.zst', 'phone-vocab.zst', 'w.zst'])
 })

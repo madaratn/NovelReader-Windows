@@ -438,6 +438,23 @@ async function connect() {
   console.log('downloads:', JSON.stringify(dl))
   if (!(dl.item && dl.item.state === 'done' && dl.full && dl.full.same && dl.outside && dl.outside.status === 206 && dl.outside.got === dl.wantPart && dl.part && dl.part.status === 206 && dl.part.same && dl.fresh && dl.fresh.got === dl.wantPart && dl.meta === 404 && dl.left === 0)) { console.error('Offline video downloads failed on Android'); process.exit(1) }
 
+  // ---- Firefox's offline translator in the WebView: the real engine (WebAssembly in a
+  // worker, the page's content policy) and the real English → French files from Mozilla,
+  // downloaded the way the reader does. A download that fails is only reported (Mozilla's
+  // network); an engine that fails stops the release. ----
+  const ot = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'offline-failed — no answer in 240 s' })), evaluate(async () => {
+    const t0 = Date.now(), steps = []
+    try {
+      const out = await window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.', 'He gripped the hilt of his sword and took a step forward.'], 'fr', { from: 'en', onProgress: p => { if (p.phase === 'translate' && !steps.includes('translate')) steps.push('translate', Math.round((Date.now() - t0) / 1000) + ' s') } })
+      const t1 = Date.now()
+      const again = await window.__nrOfflineTranslate(['The war was over, but nobody believed it yet.'], 'fr', { from: 'en' })
+      return { ok: true, out, again: again[0], seconds: Math.round((t1 - t0) / 100) / 10, secondsAgain: Math.round((Date.now() - t1) / 100) / 10, steps }
+    } catch (e) { return { ok: false, error: String(e && e.message || e), seconds: Math.round((Date.now() - t0) / 100) / 10, steps } }
+  })])
+  console.log('offline translation:', JSON.stringify(ot))
+  if (!ot.ok && /^offline-download/.test(ot.error || '')) console.log('::warning::Offline translator files could not be downloaded on the emulator: ' + ot.error)
+  else if (!(ot.ok && /<i>[^<]+<\/i>/.test(ot.out[0]) && ot.out[0] !== 'Sunny looked at the <i>dark</i> sky and sighed.' && /[a-zà-ÿ]/i.test(ot.again))) { console.error('Offline translation failed on Android'); process.exit(1) }
+
   // ---- The process that draws the page is taken away. Android does it when memory runs
   // short, and Chromium then closes the whole app unless every page of the app says it
   // copes. The app must stay (same process: the engine and the downloads go on) and the

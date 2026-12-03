@@ -413,10 +413,14 @@ async function runSmokeTest(win){
     const el=document.createElement('video');el.muted=true;el.src=v.url;document.body.append(el);await new Promise((ok,ko)=>{el.onloadedmetadata=ok;el.onerror=()=>ko(new Error('video error '+(el.error&&el.error.code)))});
     const at=el.audioTracks;const n=at?at.length:0;if(n>1)at[1].enabled=true;const r={subs:t.subtitles.length,vtt:vtt.includes('Hello, world'),audio:n,labels:at?[...at].map(x=>x.label):[],switched:n>1&&at[1].enabled&&!at[0].enabled};el.remove();return r})()`)
   }
+  // Firefox's offline translator in the packaged page (file://, its content policy, the worker),
+  // with the real English → French files from Mozilla. A failed download is only reported.
+  result.offline=await win.webContents.executeJavaScript(`(async()=>{const t0=Date.now();try{const out=await window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.'],'fr',{from:'en'});return{ok:true,out:out[0],seconds:(Date.now()-t0)/1000}}catch(e){return{ok:false,error:String(e&&e.message||e),seconds:(Date.now()-t0)/1000}}})()`)
+  result.offlineOk=result.offline.ok?(/<i>[^<]+<\/i>/.test(result.offline.out)&&result.offline.out!=='Sunny looked at the <i>dark</i> sky and sighed.'):/^offline-download/.test(result.offline.error||'')
   result.security=await win.webContents.executeJavaScript("(async()=>{const csp=!!document.querySelector('meta[http-equiv=Content-Security-Policy]');const before=location.href;const w=window.open('https://example.com');try{location.href='https://example.com/'}catch{}await new Promise(r=>setTimeout(r,800));return{csp,popupBlocked:w===null,stayed:location.href===before}})()")
   // The process that draws the window is taken away: the window loads again by itself.
   result.reborn=await new Promise(res=>{const tm=setTimeout(()=>res(false),20000);win.webContents.once('did-finish-load',()=>{clearTimeout(tm);win.webContents.executeJavaScript("typeof window.novelReader.appVersion==='function'&&!!document.querySelector('#root')").then(v=>res(v===true),()=>res(false))});win.webContents.forcefullyCrashRenderer()})
-  result.ok=result.bridge===true&&result.reborn===true&&result.security&&result.security.csp&&result.security.popupBlocked&&result.security.stayed&&result.backup&&result.backup.first===true&&result.backup.second===false&&result.backup.same===true&&(!id||(result.stream.status===206&&result.stream.bytes===1048576))&&(!vdir||(result.tracks.subs===2&&result.tracks.vtt&&result.tracks.audio===2&&result.tracks.switched))
+  result.ok=result.offlineOk===true&&result.bridge===true&&result.reborn===true&&result.security&&result.security.csp&&result.security.popupBlocked&&result.security.stayed&&result.backup&&result.backup.first===true&&result.backup.second===false&&result.backup.same===true&&(!id||(result.stream.status===206&&result.stream.bytes===1048576))&&(!vdir||(result.tracks.subs===2&&result.tracks.vtt&&result.tracks.audio===2&&result.tracks.switched))
  }catch(e){result.ok=false;result.error=String(e&&e.message||e)}
  console.log('SMOKE_RESULT '+JSON.stringify(result))
  if(torrents)await torrents.shutdown().catch(()=>{})

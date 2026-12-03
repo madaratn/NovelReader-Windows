@@ -45,7 +45,7 @@ import{PartyTheater}from'./features/party-theater'
 import{anilistOnWatched}from'./features/anilist'
 import{malOnWatched}from'./features/mal'
 import{useTvAndGamepad}from'./features/tv'
-import{TranslateControl,autoTranslateFor,translateChapterHtml,translateTarget,isRateLimited,translationMessage}from'./features/translate'
+import{TranslateControl,autoTranslateFor,translateChapterHtml,translateTarget,isRateLimited,translationMessage,lastTranslation,megabytes}from'./features/translate'
 import{QuickSearch,type QuickKind}from'./features/quick-search'
 import{ExtUpdateBanner,ExtensionUpdates,backgroundExtensionCheck}from'./features/ext-updates'
 import{applyDownloadSettings,BatchDownload,DownloadsPage,EpisodeDownload,flushAutoDeletes,noteWatched,offlineVideoFor,useDownloads}from'./features/downloads'
@@ -464,11 +464,17 @@ const trKey=reader?reader.novel.id+':'+reader.index:''
 // minute later, twice at most, while it stays open.
 const trKeyRef=useRef(''),trRetry=useRef<{key:string,n:number,timer:any}>({key:'',n:0,timer:0})
 trKeyRef.current=trKey
-const doTranslate=async(lang:string)=>{if(!reader)return;const key=trKey;clearTimeout(trRetry.current.timer);setTransBusy(true);try{const html=await translateChapterHtml(chapterHtml(reader.content).__html,lang);setTrans({key,html});if(trRetry.current.key===key)setError('');trRetry.current={key:'',n:0,timer:0}}catch(e:any){
+// The offline translator: its progress (download, then the chapter), the offer to download it
+// when Google refuses, and a word the first time it takes over by itself.
+const[trProgress,setTrProgress]=useState<{phase:'download'|'translate',done:number,total:number}|null>(null),[trOffer,setTrOffer]=useState<{size:number,lang:string}|null>(null),[trNote,setTrNote]=useState(''),trTold=useRef(false)
+useEffect(()=>{if(!trNote)return;const id=setTimeout(()=>setTrNote(''),9000);return()=>clearTimeout(id)},[trNote])
+const doTranslate=async(lang:string,opts:{offline?:boolean}={})=>{if(!reader)return;const key=trKey;clearTimeout(trRetry.current.timer);setTrOffer(null);if(opts.offline)setError('');setTransBusy(true);try{const html=await translateChapterHtml(chapterHtml(reader.content).__html,lang,{offline:opts.offline,onProgress:p=>{if(trKeyRef.current===key)setTrProgress(p)}});setTrans({key,html});if(trRetry.current.key===key||opts.offline)setError('');trRetry.current={key:'',n:0,timer:0}
+ if(lastTranslation().fellBack&&!trTold.current){trTold.current=true;setTrNote(t('Google refused, so this chapter was translated by the offline translator on this device.'))}}catch(e:any){
+ if(e?.offline?.size>0)setTrOffer({size:e.offline.size,lang})
  if(isRateLimited(e)){const r=trRetry.current,n=r.key===key?r.n+1:1,again=n<=2
   setError(translationMessage(e,again))
   trRetry.current={key,n,timer:again?setTimeout(()=>{if(trKeyRef.current===key)doTranslate(lang)},60000):0}}
- else setError(translationMessage(e))}finally{setTransBusy(false)}}
+ else setError(translationMessage(e))}finally{setTransBusy(false);setTrProgress(null)}}
 useEffect(()=>()=>clearTimeout(trRetry.current.timer),[])
 useEffect(()=>{if(!reader)return;const lang=autoTranslateFor(reader.novel.id);if(lang)doTranslate(lang)},[trKey])
 // A novel page by page (features/paged.tsx): its place is the same ratio as when it scrolls.
@@ -654,7 +660,9 @@ useEffect(()=>{const W=(window as any).Capacitor?.Plugins?.Widget;if(!W?.update)
  {page==='seriesSearch'&&<MediaSearch kind="Series" onWatch={(a:any)=>watchMedia('series',a)} query={seriesQuery} setQuery={setSeriesQuery} library={seriesLibrary} onAdd={addSeries} onSources={()=>setPage('seriesSources')}/>}
  {page==='library'&&<NovelLibrary library={library} updates={updateState} onCheckUpdates={checkUpdates} onShelf={setShelfOf} onMove={(n:any)=>setMoveOf(n)} onOpen={(n:any)=>{clearNew(n);if(n.shelf==='plan')setShelfOf(n,'reading');if(!readingOf(n.id)&&n.chapters?.length){setSelectedNovel(n);setChapterFilter('');openChapter(n,n.chapters[0],0)}else resumeNovel(n)}} onDetails={(n:any)=>{clearNew(n);setSelectedNovel(n);setChapterFilter('');setPage('novel')}} onRemove={removeFromLibrary} onRestore={restoreToLibrary} onSearch={()=>setPage('search')} onImport={bookImport.pick}/>}
  {sharedOpening&&<div className="anime-toast search-toast shared-opening" role="status"><span className="spinner" aria-hidden="true"/><span>{t('Opening “{name}”…',{name:sharedOpening})}</span></div>}
- {(page==='novel'||page==='reader'||page==='library')&&error&&<div className="anime-toast error search-toast" role="alert"><NoticeText text={error}/><button aria-label={t('Dismiss')} onClick={()=>setError('')}>×</button></div>}
+ {page==='reader'&&trProgress&&<div className="anime-toast search-toast translate-progress" role="status"><span>{trProgress.phase==='download'?t('Downloading the offline translator… {done} / {total}',{done:megabytes(trProgress.done),total:megabytes(trProgress.total)}):t('Translating on this device… {n}%',{n:Math.round(100*trProgress.done/Math.max(1,trProgress.total))})}</span><progress max={trProgress.total} value={trProgress.done}/></div>}
+ {page==='reader'&&trNote&&!error&&<div className="anime-toast ok search-toast translate-note" role="status"><span>{trNote}</span><button aria-label={t('Dismiss')} onClick={()=>setTrNote('')}>×</button></div>}
+ {(page==='novel'||page==='reader'||page==='library')&&error&&<div className="anime-toast error search-toast" role="alert"><NoticeText text={error}/>{page==='reader'&&trOffer&&<button className="translate-offline-offer" onClick={()=>{clearTimeout(trRetry.current.timer);doTranslate(trOffer.lang,{offline:true})}}>{t('Translate offline (downloads {size}, once)',{size:megabytes(trOffer.size)})}</button>}<button aria-label={t('Dismiss')} onClick={()=>{setError('');setTrOffer(null)}}>×</button></div>}
  {moved&&<div className="anime-toast ok search-toast move-toast" role="status"><span>{moved.text}</span><div><button className="undo-btn" onClick={()=>{moved.undo();setMoved(null)}}>{t('Undo')}</button><button aria-label={t('Dismiss')} onClick={()=>{moved.done();setMoved(null)}}>×</button></div></div>}
  {moveOf&&<MoveSource novel={moveOf} plugins={activePlugins} ensurePlugins={ensureActivePlugins} onCheck={checkMove} onMove={(h,d)=>moveNovel(moveOf,h,d)} onClose={()=>setMoveOf(null)}/>}
 {page==='novel'&&selectedNovel&&<NovelDetail onShowNotes={()=>{setNotesNovel(selectedNovel.id);setPage('notes')}} novel={selectedNovel} filter={chapterFilter} setFilter={setChapterFilter} loading={readerLoading} onAdd={library.some(x=>x.id===selectedNovel.id)?undefined:addPreviewNovel} onOpenAt={(c:any,i:number,at:{q:string,n:number})=>{pendingFind.current=at;pendingScrollRef.current=0;pendingAnchorRef.current=null;openChapter(selectedNovel,c,i)}} onMove={library.some(x=>x.id===selectedNovel.id)&&!isLocalBook(selectedNovel)?()=>setMoveOf(library.find(x=>x.id===selectedNovel.id)):undefined} onOpenFile={bookImport.pick} backLabel={library.some(x=>x.id===selectedNovel.id)?undefined:t('Back')} onBack={()=>{const prev=navStack.current[navStack.current.length-1];if(library.some(x=>x.id===selectedNovel.id)){if(prev?.page==='library')goBack();else setPage('library')}else if(!goBack())setPage('library')}} onOpenChapter={(c,i)=>openChapter(selectedNovel,c,i)} onContinue={()=>resumeNovel(selectedNovel)}/>}
