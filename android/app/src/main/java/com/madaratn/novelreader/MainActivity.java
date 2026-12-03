@@ -55,6 +55,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NetPlugin.class);
         registerPlugin(LinkPlugin.class);
         registerPlugin(DiagnosticsPlugin.class);
+        registerPlugin(LocalTranslatePlugin.class);
         current = this;
         super.onCreate(savedInstanceState);
         // The page can be inspected from a computer (Chrome's remote debugging) only on an
