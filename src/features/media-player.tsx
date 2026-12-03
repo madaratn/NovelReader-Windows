@@ -23,7 +23,7 @@ import{Help,NoticeText,Icon,MoreMenu}from'../ui/common'
 import{ReportButton}from'./report'
 import{playerKeys,rememberVolume,restoreVolume,useVideoShortcuts}from'./videos'
 import{translateVtt}from'../lib/subtitles'
-import{TRANSLATE_LANGS,translateTarget,translationMessage}from'./translate'
+import{TRANSLATE_LANGS,translateTarget,translationMessage,translateTexts}from'./translate'
 import{mediaPosKey,readMediaPos,orderedEpisodes,bumpWatch}from'../lib/media'
 import{engineFetch,engineBase}from'../lib/engine'
 import{aniSkipTimes,type SkipTime}from'../lib/aniskip'
@@ -203,7 +203,7 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const[subTr,setSubTr]=useState<{busy:boolean,auto:boolean,error:string}>(()=>({busy:false,auto:localStorage.getItem('subAutoTranslate')==='1',error:''}))
  const subLang=useSubtitleLang(),trLang=()=>subLang,trLangName=()=>(TRANSLATE_LANGS.find(([c])=>c===trLang())||['',trLang()])[1]
  const translateSubs=async(i:number)=>{const src=extSubs[i];if(!src||subTr.busy)return;setSubTr(x=>({...x,busy:true,error:''}))
-  try{const vtt=String(src.srcText||src.text||'');if(!vtt)throw new Error(t('No subtitle text'));const out=await translateVtt(vtt,trLang(),window.novelReader.translate!);const url=URL.createObjectURL(new Blob([out],{type:'text/vtt'}));const name=trLangName()+' ('+t('translated')+')'
+  try{const vtt=String(src.srcText||src.text||'');if(!vtt)throw new Error(t('No subtitle text'));const out=await translateVtt(vtt,trLang(),(o:{texts:string[],to:string})=>translateTexts(o.texts,o.to));const url=URL.createObjectURL(new Blob([out],{type:'text/vtt'}));const name=trLangName()+' ('+t('translated')+')'
    // (The translation keeps the times of the lines it comes from, and so their timing.)
    const entry={src:url,name,label:name+' #auto',lang:trLang().slice(0,2),auto:true,text:out,srcText:vtt,base:src.base||src.id||('#'+i)}
    setExtSubs(list=>{const next=[...list.filter((x:any)=>!x.auto),entry];setTimeout(()=>setSubIndex(next.length-1),0);return next})}

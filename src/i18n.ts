@@ -579,7 +579,6 @@ const FR: Record<string, string> = {
   'Translation settings': 'Réglages de traduction',
   'Translate into': 'Traduire en',
   'Always translate this novel': 'Toujours traduire ce roman',
-  'Machine translation by Google Translate. Bookmarks and highlights stay on the original text.': 'Traduction automatique par Google Traduction. Les signets et surlignages restent sur le texte original.',
   'Main profile': 'Profil principal',
   'Profile: {name}': 'Profil : {name}',
   'Profiles': 'Profils',
@@ -1604,6 +1603,20 @@ const FR: Record<string, string> = {
   'Google Translate cannot be reached from your network. Check your internet connection. A DNS filter or an ad blocker can also block it.': 'Google Traduction est injoignable depuis ton réseau. Vérifie ta connexion internet. Un filtre DNS ou un bloqueur de pubs peut aussi le bloquer.',
   'Translation failed. Try again in a moment.': 'La traduction a échoué. Réessaie dans un instant.',
   'Google is still limiting translations from your connection. Try again in a few minutes, or switch between Wi-Fi and mobile data.': 'Google limite encore les traductions depuis ta connexion. Réessaie dans quelques minutes, ou passe du Wi-Fi aux données mobiles (ou l’inverse).',
+  '{n} MB': '{n} Mo',
+  'The offline translator does not have these languages.': 'Le traducteur hors ligne n’a pas ces langues.',
+  'The offline translator could not be downloaded. Check your internet connection, then try again.': 'Le traducteur hors ligne n’a pas pu être téléchargé. Vérifie ta connexion internet, puis réessaie.',
+  'The offline translator failed on this chapter. Try again, or use Google Translate.': 'Le traducteur hors ligne a échoué sur ce chapitre. Réessaie, ou utilise Google Traduction.',
+  'Translator': 'Traducteur',
+  'Google Translate (online)': 'Google Traduction (en ligne)',
+  'On this device (offline, no limit)': 'Sur cet appareil (hors ligne, sans limite)',
+  'Firefox’s offline translator, on this device: no limit, and no internet once a language is downloaded (about 25 MB per language, once). Bookmarks and highlights stay on the original text.': 'Le traducteur hors ligne de Firefox, sur cet appareil : sans limite, et sans internet une fois la langue téléchargée (environ 25 Mo par langue, une seule fois). Les marque-pages et surlignages restent sur le texte original.',
+  'Machine translation by Google Translate. If Google refuses, the offline translator takes over when its languages are on this device. Bookmarks and highlights stay on the original text.': 'Traduction automatique par Google Traduction. Si Google refuse, le traducteur hors ligne prend le relais quand ses langues sont sur cet appareil. Les marque-pages et surlignages restent sur le texte original.',
+  'Offline translator on this device: {size}': 'Traducteur hors ligne sur cet appareil : {size}',
+  'Google refused, so this chapter was translated by the offline translator on this device.': 'Google a refusé, alors ce chapitre a été traduit par le traducteur hors ligne de cet appareil.',
+  'Downloading the offline translator… {done} / {total}': 'Téléchargement du traducteur hors ligne… {done} / {total}',
+  'Translating on this device… {n}%': 'Traduction sur cet appareil… {n} %',
+  'Translate offline (downloads {size}, once)': 'Traduire hors ligne (télécharge {size}, une seule fois)',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

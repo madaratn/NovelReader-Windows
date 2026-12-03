@@ -1,0 +1,46 @@
+name: Offline translator files
+# Copies Firefox's offline translator (engine + language models, MPL-2.0) from Mozilla into the
+# "offline-translator" release, which the app downloads from (scripts/offline-translator-mirror.mjs
+# says why). Only new files are uploaded; index.json is replaced each time.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+  push:
+    paths:
+      - scripts/offline-translator-mirror.mjs
+      - src/lib/offline-plan.ts
+      - .github/workflows/offline-translator.yml
+permissions:
+  contents: write
+concurrency:
+  group: offline-translator
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Release (a data release, not an app version)
+        run: |
+          gh release view offline-translator -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create offline-translator -R "$GITHUB_REPOSITORY" --target main --title "Offline translator files" --notes "Firefox's offline translator (Bergamot engine and language models) for NovelReader's offline translation, copied from Mozilla's Remote Settings. License: MPL-2.0 (LICENSE-MPL-2.0.txt); source and training: https://github.com/mozilla/translations. Not an app release." --latest=false --prerelease
+          gh release view offline-translator -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > have.txt
+          wc -l < have.txt
+      - name: Copy the new files from Mozilla
+        run: node --experimental-strip-types scripts/offline-translator-mirror.mjs mirror have.txt
+      - name: License
+        run: grep -qx 'LICENSE-MPL-2.0.txt' have.txt || curl -sSfL -A 'NovelReader-mirror' -o mirror/LICENSE-MPL-2.0.txt https://www.mozilla.org/media/MPL/2.0/index.txt
+      - name: Upload
+        run: |
+          cd mirror
+          ls | grep -v '^index.json$' | xargs -r -n 20 gh release upload offline-translator -R "$GITHUB_REPOSITORY"
+          gh release upload offline-translator index.json -R "$GITHUB_REPOSITORY" --clobber
+          gh release view offline-translator -R "$GITHUB_REPOSITORY" --json assets --jq '"\(.assets|length) files in the release"'
