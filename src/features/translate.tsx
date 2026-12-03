@@ -3,6 +3,7 @@
 import React,{useEffect,useState}from'react'
 import{t,getLang}from'../i18n'
 import{lsGet,lsSet}from'../lib/util'
+import{translationKey,savedTranslation,saveTranslation}from'../lib/translation-store'
 
 export const TRANSLATE_LANGS:[string,string][]=[['fr','Français'],['en','English'],['es','Español'],['de','Deutsch'],['it','Italiano'],['pt','Português'],['ar','العربية'],['ja','日本語'],['ko','한국어'],['zh-CN','中文'],['ru','Русский'],['tr','Türkçe']]
 export const translateTarget=()=>lsGet('translateTo')||getLang()
@@ -11,8 +12,11 @@ export const autoTranslateFor=(novelId:string)=>autoMap()[novelId]||''
 export const setAutoTranslate=(novelId:string,lang:string)=>{const m=autoMap();if(lang)m[novelId]=lang;else delete m[novelId];lsSet('translateNovels',JSON.stringify(m))}
 
 const BLOCKS='h1,h2,h3,h4,h5,p,li,blockquote,td,figcaption,div'
-// Translate the safe chapter HTML; returns new HTML with the same structure.
+// Translate the safe chapter HTML; returns new HTML with the same structure. A chapter already
+// translated into that language comes from the device (src/lib/translation-store.ts).
 export async function translateChapterHtml(html:string,to:string){
+ const key=translationKey(to,html),saved=await savedTranslation(key)
+ if(saved!=null)return saved
  const doc=new DOMParser().parseFromString('<body>'+html+'</body>','text/html')
  let blocks=[...doc.body.querySelectorAll<HTMLElement>(BLOCKS)].filter(e=>!e.querySelector(BLOCKS)&&(e.textContent||'').trim())
  if(!blocks.length){ // plain text chapter: one paragraph per line
@@ -22,8 +26,12 @@ export async function translateChapterHtml(html:string,to:string){
  }
  const out=await window.novelReader.translate!({texts:blocks.map(b=>b.innerHTML),to})
  blocks.forEach((b,i)=>{b.innerHTML=out[i]??b.innerHTML})
- return doc.body.innerHTML
+ const result=doc.body.innerHTML
+ saveTranslation(key,result)
+ return result
 }
+// Google refused, after several tries (electron/translate.cjs, src/lib/translate-service.ts).
+export const isRateLimited=(e:any)=>e?.code==='rate-limited'||/rate-limited/.test(String(e?.message||e))
 
 // Toolbar button + small menu (target language, always translate this novel).
 export function TranslateControl({active,busy,onTranslate,onOriginal,novelId}:{active:boolean,busy:boolean,onTranslate:(lang:string)=>void,onOriginal:()=>void,novelId:string}){

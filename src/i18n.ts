@@ -1600,6 +1600,8 @@ const FR: Record<string, string> = {
   'Now: mobile data.': 'En ce moment : données mobiles.',
   'Now: Wi-Fi.': 'En ce moment : Wi‑Fi.',
   'Still watching? The next episode waits for you.': 'Tu regardes toujours ? L’épisode suivant t’attend.',
+  'Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.': 'Google limite pour l’instant les traductions depuis ta connexion. NovelReader réessaiera ce chapitre dans une minute.',
+  'Google is still limiting translations from your connection. Try again in a few minutes with the 文A button.': 'Google limite toujours les traductions depuis ta connexion. Réessaie dans quelques minutes avec le bouton 文A.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')
