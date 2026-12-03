@@ -439,9 +439,9 @@ async function connect() {
   if (!(dl.item && dl.item.state === 'done' && dl.full && dl.full.same && dl.outside && dl.outside.status === 206 && dl.outside.got === dl.wantPart && dl.part && dl.part.status === 206 && dl.part.same && dl.fresh && dl.fresh.got === dl.wantPart && dl.meta === 404 && dl.left === 0)) { console.error('Offline video downloads failed on Android'); process.exit(1) }
 
   // ---- Firefox's offline translator in the WebView: the real engine (WebAssembly in a
-  // worker, the page's content policy) and the real English → French files from Mozilla,
-  // downloaded the way the reader does. A download that fails is only reported (Mozilla's
-  // network); an engine that fails stops the release. ----
+  // worker, the page's content policy) and the real English → French files (the
+  // "offline-translator" release), downloaded the way the reader does. A download that fails
+  // is only reported (the network); an engine that fails stops the release. ----
   const ot = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'offline-failed — no answer in 240 s' })), evaluate(async () => {
     const t0 = Date.now(), steps = []
     try {

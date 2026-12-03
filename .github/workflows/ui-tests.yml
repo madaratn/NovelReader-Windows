@@ -32,8 +32,8 @@ jobs:
         run: npx playwright install --with-deps chromium || { echo "::warning::retrying (package mirror)"; sleep 30; sudo apt-get update || true; npx playwright install --with-deps chromium; }
       - name: Run UI tests
         run: npm run test:ui
-      # Firefox's offline translator for real: its engine and Mozilla's English → French files.
-      - name: Offline translator (real engine, Mozilla's files)
+      # Firefox's offline translator for real: its engine and the English → French files.
+      - name: Offline translator (real engine and files)
         env:
           NR_REAL_TRANSLATOR: '1'
         run: npx playwright test tests/ui/offline-engine-real.spec.ts --reporter=line

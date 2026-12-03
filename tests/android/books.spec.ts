@@ -21,9 +21,8 @@ const MANIFEST = [{ id: 'testsrc', name: 'Test Source', lang: 'English', version
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
-  // The offline translator's addresses (Mozilla): unavailable unless a test answers them.
-  await page.route('https://firefox.settings.services.mozilla.com/**', r => r.fulfill({ status: 503, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }))
-  await page.route('https://firefox-settings-attachments.cdn.mozilla.net/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
+  // The offline translator's files (this repo's release): unavailable unless a test answers them.
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
   await page.route('https://novels.test/popular', r => r.fulfill({ contentType: 'text/html', body: '<a class="n" href="/novel/shadow">Shadow Slave</a><a class="n" href="/novel/lotm">Lord of the Mysteries</a>' }))
   await page.route('https://novels.test/novel/shadow', r => r.fulfill({ contentType: 'text/html', body: '<h1>Shadow Slave</h1><p class="s">A boy and his shadow.</p><a class="c" href="/c/1">Chapter 1</a><a class="c" href="/c/2">Chapter 2</a>' }))
@@ -1251,14 +1250,18 @@ test('Android: Google refuses: the phone offers its offline translator, picks th
   await page.route('https://translate.googleapis.com/**', r => r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }))
   await page.route('https://translate.google.com/**', r => r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }))
   await page.route('https://clients5.google.com/**', r => r.abort('namenotresolved'))
-  // Mozilla's records: a model for phones ("tiny", Android only) and one for the PC.
+  // The release's records (copied from Mozilla): a model for phones ("tiny", Android only) and one for the PC.
   const files: Record<string, Buffer> = { 'w.zst': Buffer.alloc(50_000, 1), 'phone-model.zst': Buffer.alloc(400_000, 2), 'phone-vocab.zst': Buffer.alloc(30_000, 3), 'pc-model.zst': Buffer.alloc(900_000, 4), 'pc-vocab.zst': Buffer.alloc(30_000, 5) }
   const att = (loc: string) => ({ hash: crypto.createHash('sha256').update(files[loc]).digest('hex'), size: files[loc].length, location: loc })
   const rec = (name: string, fileType: string, loc: string, architecture: string, filter: string) => ({ name, fileType, version: '3.0', architecture, sourceLanguage: 'en', targetLanguage: 'fr', attachment: att(loc), filter_expression: filter })
   const models = [rec('model.enfr.intgemm.alphas.bin', 'model', 'phone-model.zst', 'tiny', "env.appinfo.OS == 'Android'"), rec('vocab.enfr.spm', 'vocab', 'phone-vocab.zst', 'tiny', "env.appinfo.OS == 'Android'"), rec('model.enfr.intgemm.alphas.bin', 'model', 'pc-model.zst', 'base', "env.appinfo.OS != 'Android'"), rec('vocab.enfr.spm', 'vocab', 'pc-vocab.zst', 'base', "env.appinfo.OS != 'Android'")]
   const fetched: string[] = []
-  await page.route('https://firefox.settings.services.mozilla.com/**', r => r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ data: r.request().url().includes('translations-wasm-v2') ? [{ name: 'bergamot-translator', version: '4.0', attachment: att('w.zst'), filter_expression: '' }] : models }) }))
-  await page.route('https://firefox-settings-attachments.cdn.mozilla.net/**', r => { const loc = r.request().url().split('/').pop()!; fetched.push(loc); return r.fulfill({ headers: cors, body: files[loc] }) })
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => {
+    const name = r.request().url().split('/').pop()!
+    if (name === 'index.json') return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ wasm: [{ name: 'bergamot-translator', version: '4.0', attachment: att('w.zst'), filter_expression: '' }], models }) })
+    fetched.push(name)
+    return r.fulfill({ headers: cors, body: files[name] })
+  })
   await page.addInitScript(() => {
     if (window !== window.top) return
     const w = window as any

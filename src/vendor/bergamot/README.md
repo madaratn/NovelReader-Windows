@@ -11,7 +11,9 @@ It is under the Mozilla Public License 2.0 (header at the top of the file).
 It matches the engine major version 4 that Firefox downloads from Remote Settings
 (`translations-wasm-v2`, record `bergamot-translator` 4.x, also MPL-2.0); the
 models come from `translations-models-v2` (version 3.x). The app downloads both
-the same way Firefox does (`src/lib/offline-translate.ts`).
+from this repo's `offline-translator` release, a copy of Mozilla's files made by
+`.github/workflows/offline-translator.yml` (Mozilla's file server answers 406 to
+browsers other than Firefox, so the app does not download from it).
 To update: copy the file again from the Firefox branch whose
 `TranslationsParent.BERGAMOT_MAJOR_VERSION` matches, and change `ENGINE_MAJOR` /
 `MODEL_MAJOR` in `src/lib/offline-translate.ts` if they moved.

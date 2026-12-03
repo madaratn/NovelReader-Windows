@@ -1,4 +1,4 @@
-// The offline translator in the reader (src/lib/offline-translate.ts): Mozilla's addresses are
+// The offline translator in the reader (src/lib/offline-translate.ts): the release's files are
 // answered by the test, and a stand-in replaces Firefox's engine (window.__nrOfflineEngine); the
 // real engine runs in tests/ui/offline-engine-real.spec.ts. What is checked here: the download
 // (progress, SHA-256), what is kept, the choice in the menu, and Google refusing.
@@ -6,8 +6,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { open, novel } from './helpers'
 
-const RS = 'https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/'
-const CDN = 'https://firefox-settings-attachments.cdn.mozilla.net/'
+const MIRROR = 'https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/'
 const cors = { 'Access-Control-Allow-Origin': '*' }
 const bytes = (seed: number, size: number) => Buffer.from(Array.from({ length: size }, (_, i) => (i * 31 + seed) & 255))
 const FILES: Record<string, Buffer> = {
@@ -24,22 +23,21 @@ const MODELS = [
   { id: 'm3', name: 'vocab.enfr.spm', fileType: 'vocab', version: '3.0', architecture: 'base-memory', sourceLanguage: 'en', targetLanguage: 'fr', attachment: att('m/vocab.enfr.zst'), filter_expression: '' },
 ]
 
-// Mozilla's two addresses, counted; "slow" holds the model file back a moment (to see progress),
-// "damaged" sends other bytes than announced. Called after open(): the last route registered
-// wins over the helpers' (which answer 503).
-async function mozilla(page: Page, o: { slow?: boolean, damaged?: boolean } = {}) {
+// The release's files (index.json and the files it names), counted; "slow" holds the model file
+// back a moment (to see progress), "damaged" sends other bytes than announced. Called after
+// open(): the last route registered wins over the helpers' (which answer 503).
+const asset = (loc: string) => loc.replace('/', '-')
+async function mirror(page: Page, o: { slow?: boolean, damaged?: boolean } = {}) {
   const hits = { records: 0, files: [] as string[] }
-  await page.route(RS + '**', r => {
-    hits.records++
-    const data = r.request().url().includes('translations-wasm-v2') ? WASM : MODELS
-    return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ data }) })
-  })
-  await page.route(CDN + '**', async r => {
-    const loc = r.request().url().slice(CDN.length)
+  const named = (list: any[]) => list.map(r => ({ ...r, attachment: { ...r.attachment, location: asset(r.attachment.location) } }))
+  await page.route(MIRROR + '**', async r => {
+    const name = r.request().url().slice(MIRROR.length)
+    if (name === 'index.json') { hits.records++; return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ wasm: named(WASM), models: named(MODELS) }) }) }
+    const loc = Object.keys(FILES).find(k => asset(k) === name)!
     hits.files.push(loc)
     if (o.slow && loc.startsWith('m/model')) await new Promise(res => setTimeout(res, 1200))
     const body = o.damaged && loc.startsWith('m/model') ? bytes(9, FILES[loc].length) : FILES[loc]
-    return r.fulfill({ contentType: 'application/zstd', headers: cors, body })
+    return r.fulfill({ contentType: 'application/octet-stream', headers: cors, body })
   })
   return hits
 }
@@ -83,7 +81,7 @@ const googleRefuses = (page: Page) => page.evaluate(() => {
 test('choosing the offline translator: the language downloads once (with progress), then the chapter is translated on the device', async ({ page }) => {
   await standIn(page)
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)] })
-  const hits = await mozilla(page, { slow: true })
+  const hits = await mirror(page, { slow: true })
   await page.locator('.libcard .primary').click()
   const first = (await page.locator('.readercontent p').first().innerText()).trim()
   await page.locator('.translate-more').click()
@@ -112,13 +110,13 @@ test('choosing the offline translator: the language downloads once (with progres
   await page.locator('.translate-toggle').click()
   await expect(page.locator('.readercontent p').first()).toContainText('[offline en>fr] ')
   expect(hits.files.length).toBe(4)
-  expect(hits.records).toBe(2)
+  expect(hits.records).toBe(1)
 })
 
 test('Google refuses: the reader offers the offline translator with its size, then takes it by itself', async ({ page }) => {
   await standIn(page)
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)], storage: { translateTo: 'fr' } })
-  await mozilla(page)
+  await mirror(page)
   await page.locator('.libcard .primary').click()
   await googleRefuses(page)
   await page.locator('.translate-toggle').click()
@@ -140,7 +138,7 @@ test('Google refuses: the reader offers the offline translator with its size, th
 test('a file that arrives damaged is not kept (SHA-256), and the message says so', async ({ page }) => {
   await standIn(page)
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)], storage: { translateTo: 'fr', translateEngine: 'offline' } })
-  const hits = await mozilla(page, { damaged: true })
+  const hits = await mirror(page, { damaged: true })
   await page.locator('.libcard .primary').click()
   await page.locator('.translate-toggle').click()
   const toast = page.locator('.search-toast.error')
@@ -149,8 +147,8 @@ test('a file that arrives damaged is not kept (SHA-256), and the message says so
   expect(await page.evaluate(() => (window as any).__offline.translated)).toBe(0)
   // Nothing damaged was kept: the next try downloads the model again.
   const before = hits.files.filter(f => f.startsWith('m/model')).length
-  await page.unroute(CDN + '**')
-  await mozilla(page)
+  await page.unroute(MIRROR + '**')
+  await mirror(page)
   await page.locator('.translate-toggle').click()
   await expect(page.locator('.readercontent p').first()).toContainText('[offline en>fr] ')
   expect(before).toBe(1)
@@ -159,7 +157,7 @@ test('a file that arrives damaged is not kept (SHA-256), and the message says so
 test('the kept files can be deleted from the menu', async ({ page }) => {
   await standIn(page)
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)], storage: { translateTo: 'fr', translateEngine: 'offline' } })
-  const hits = await mozilla(page)
+  const hits = await mirror(page)
   await page.locator('.libcard .primary').click()
   await page.locator('.translate-toggle').click()
   await expect(page.locator('.readercontent p').first()).toContainText('[offline en>fr] ')

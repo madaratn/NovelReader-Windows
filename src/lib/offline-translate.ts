@@ -1,6 +1,8 @@
 // Offline translation on this device, with Firefox's translator: its engine (Bergamot, compiled
-// to WebAssembly) and its language models, downloaded from where Firefox gets them (Mozilla's
-// Remote Settings) the first time a language is used, then kept on the device.
+// to WebAssembly) and its language models (MPL-2.0), downloaded the first time a language is
+// used, then kept on the device. They come from this repo's "offline-translator" release, a copy
+// of Mozilla's Remote Settings files (Mozilla's file server refuses browsers other than Firefox:
+// scripts/offline-translator-mirror.mjs, .github/workflows/offline-translator.yml).
 // - About 1.2 MB for the engine, about 25 MB per language direction (en→fr, ko→en…).
 //   Models go through English: ko→fr is ko→en then en→fr (two models), as in Firefox.
 // - Each file is checked against the SHA-256 Mozilla publishes before it is kept.
@@ -14,8 +16,7 @@ import{offlineFail,type OfflinePlan,type OfflineRecords,planOffline,offlineCode,
 export{guessLanguage,offlineCode}
 export type OfflineProgress={phase:'download'|'translate',done:number,total:number}
 
-const RS='https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/'
-const CDN='https://firefox-settings-attachments.cdn.mozilla.net/'
+export const MIRROR='https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/'
 const RECORDS_FOR=24*3600*1000
 
 const android=()=>{const C=(window as any).Capacitor;return C?.isNativePlatform?.()&&C.getPlatform?.()==='android'}
@@ -29,13 +30,36 @@ async function idb<T>(store:string,mode:IDBTransactionMode,fn:(s:IDBObjectStore)
 }
 type Kept={bytes:ArrayBuffer,name:string,size:number,at:number,from:string,to:string}
 
+// A file of the release, with its size as it comes. On the PC the main process downloads it (the
+// page may not read GitHub's downloads: no CORS); on the phone the page does, through the app.
+async function fetchBytes(url:string,size:number,onBytes?:(n:number)=>void):Promise<ArrayBuffer>{
+ const nr:any=(window as any).novelReader
+ if(nr?.translatorFetch){
+  const off=nr.onTranslatorProgress?.((p:{url:string,done:number})=>{if(p.url===url)onBytes?.(p.done)})
+  try{
+   const r=await nr.translatorFetch(url)
+   if(r?.status!==200||!r.bytes)throw new Error('HTTP '+(r?.status??'?'))
+   const b=r.bytes as Uint8Array
+   if(size&&b.byteLength>size)throw new Error('larger than announced')
+   onBytes?.(b.byteLength)
+   return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer
+  }finally{try{off?.()}catch{}}
+ }
+ const res=await fetch(url)
+ if(!res.ok)throw new Error('HTTP '+res.status)
+ const reader=size?res.body?.getReader():null
+ if(!reader){const b=await res.arrayBuffer();if(size&&b.byteLength>size)throw new Error('larger than announced');onBytes?.(b.byteLength);return b}
+ const buf=new Uint8Array(size);let at=0
+ for(;;){const{done,value}=await reader.read();if(done)break;if(at+value.length>size)throw new Error('larger than announced');buf.set(value,at);at+=value.length;onBytes?.(at)}
+ return buf.buffer.slice(0,at)
+}
+
 async function records():Promise<OfflineRecords>{
  const saved=await idb<{at:number}&OfflineRecords|undefined>('meta','readonly',s=>s.get('records')).catch(()=>undefined)
  if(saved&&Date.now()-saved.at<RECORDS_FOR)return saved
  try{
-  const get=async(c:string)=>{const r=await fetch(RS+c+'/records');if(!r.ok)throw new Error(c+' HTTP '+r.status);return(await r.json()).data||[]}
-  const[wasm,models]=await Promise.all([get('translations-wasm-v2'),get('translations-models-v2')])
-  const fresh={at:Date.now(),wasm,models}
+  const index=JSON.parse(new TextDecoder().decode(await fetchBytes(MIRROR+'index.json',0)))
+  const fresh={at:Date.now(),wasm:index.wasm||[],models:index.models||[]}
   idb('meta','readwrite',s=>s.put(fresh,'records')).catch(()=>{})
   return fresh
  }catch(e:any){
@@ -75,17 +99,12 @@ async function downloadNow(plan:OfflinePlan,onProgress?:(p:OfflineProgress)=>voi
  const have=await keptKeys(),todo=filesOf(plan).filter(r=>!have.has(r.attachment.hash))
  const total=todo.reduce((n,r)=>n+r.attachment.size,0);let done=0
  for(const r of todo){
-  let res:Response
-  try{res=await fetch(CDN+r.attachment.location)}catch(e:any){throw offlineFail('offline-download',r.name+' '+String(e?.message||e))}
-  if(!res.ok)throw offlineFail('offline-download',r.name+' HTTP '+res.status)
-  const size=r.attachment.size,buf=new Uint8Array(size);let at=0
-  const reader=res.body?.getReader()
-  if(reader){for(;;){const{done:end,value}=await reader.read();if(end)break;if(at+value.length>size)throw offlineFail('offline-download',r.name+' is larger than announced');buf.set(value,at);at+=value.length;onProgress?.({phase:'download',done:done+at,total})}}
-  else{const b=new Uint8Array(await res.arrayBuffer());if(b.length>size)throw offlineFail('offline-download',r.name+' is larger than announced');buf.set(b);at=b.length}
-  const bytes=buf.buffer.slice(0,at)
+  let bytes:ArrayBuffer
+  try{bytes=await fetchBytes(MIRROR+r.attachment.location,r.attachment.size,n=>onProgress?.({phase:'download',done:done+n,total}))}
+  catch(e:any){throw offlineFail('offline-download',r.name+' '+String(e?.message||e))}
   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==r.attachment.hash)throw offlineFail('offline-download',r.name+' arrived damaged (SHA-256 differs)')
-  await idb('files','readwrite',s=>s.put({bytes,name:r.name,size:at,at:Date.now(),from:r.sourceLanguage||'',to:r.targetLanguage||''} as Kept,r.attachment.hash))
-  done+=size;onProgress?.({phase:'download',done,total})
+  await idb('files','readwrite',s=>s.put({bytes,name:r.name,size:bytes.byteLength,at:Date.now(),from:r.sourceLanguage||'',to:r.targetLanguage||''} as Kept,r.attachment.hash))
+  done+=r.attachment.size;onProgress?.({phase:'download',done,total})
  }
 }
 const kept=async(hash:string)=>{const k=await idb<Kept|undefined>('files','readonly',s=>s.get(hash));if(!k)throw offlineFail('offline-download','a file is missing, download it again');return k}

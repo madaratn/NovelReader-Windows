@@ -1,18 +1,17 @@
 // The real offline translator: Firefox's engine (WebAssembly, in its worker) with the
-// English → French files from Mozilla (about 26 MB, downloaded by the test). Runs where the
-// network reaches Mozilla: in CI (NR_REAL_TRANSLATOR=1, .github/workflows/ui-tests.yml).
-// A download that fails is reported as skipped (Mozilla's network); anything else fails.
+// English → French files (about 26 MB, from this repo's "offline-translator" release, a copy of
+// Mozilla's). Runs where the network is open: in CI (NR_REAL_TRANSLATOR=1, ui-tests.yml).
+// A download that fails is reported as skipped (the network); anything else fails.
 import { test, expect } from '@playwright/test'
 import { open, novel } from './helpers'
 
-test.skip(!process.env.NR_REAL_TRANSLATOR, 'needs the network to Mozilla (CI)')
+test.skip(!process.env.NR_REAL_TRANSLATOR, 'needs the network (CI)')
 
 test('the real offline translator translates a chapter on the device, italics kept', async ({ page }) => {
   test.setTimeout(300_000)
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)], storage: { translateTo: 'fr', translateEngine: 'offline' } })
-  // The helpers answer Mozilla's addresses with 503: here, the real ones.
-  await page.unroute('https://firefox.settings.services.mozilla.com/**')
-  await page.unroute('https://firefox-settings-attachments.cdn.mozilla.net/**')
+  // The helpers answer the release's addresses with 503: here, the real ones.
+  await page.unroute('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**')
   await page.locator('.libcard .primary').click()
   const first = (await page.locator('.readercontent p').first().innerText()).trim()
   const t0 = Date.now()
@@ -21,7 +20,7 @@ test('the real offline translator translates a chapter on the device, italics ke
   await expect(done.or(failed)).toBeVisible({ timeout: 240_000 })
   if (await failed.count()) {
     const text = await failed.innerText()
-    test.skip(/could not be downloaded/.test(text), 'Mozilla could not be reached: ' + text)
+    test.skip(/could not be downloaded/.test(text), 'the files could not be downloaded: ' + text)
     throw new Error('offline translation failed: ' + text)
   }
   const out = (await page.locator('.readercontent p').first().innerText()).trim()
