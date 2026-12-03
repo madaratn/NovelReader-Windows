@@ -1,3 +1,11 @@
+## NovelReader 0.62.0
+
+- **Quand la traduction échoue, le message dit la vraie raison.** Avant, l'appli pouvait afficher « Ce site n'existe plus ou a déménagé. Utilise une autre source. », comme pour une source cassée. C'était faux pour une traduction. Maintenant, elle dit si Google limite les traductions depuis ta connexion, ou s'il est injoignable depuis ton réseau. « Détails techniques » montre ce que chaque adresse de Google a répondu. C'est pareil pour la traduction d'un passage et pour les sous-titres.
+- **Une troisième adresse de Google.** En plus des deux d'avant, l'appli essaie maintenant translate.google.com, l'adresse du site de Google Traduction. Ton réseau ne trouve peut-être pas une des adresses (à cause d'un filtre DNS ou d'un bloqueur de pubs). Dans ce cas, elle est mise de côté pendant 10 minutes au lieu d'être redemandée à chaque chapitre.
+- **L'appli insiste moins quand Google refuse.** Si on redemande sans arrêt à Google alors qu'il refuse, il refuse plus longtemps. L'appli essaie maintenant les trois adresses une première fois, puis une deuxième 4 secondes plus tard, et s'arrête là. Ensuite, elle réessaie le chapitre une minute plus tard. Google limite chaque connexion à part : si ça bloque encore, passe du Wi-Fi aux données mobiles (ou l'inverse).
+
+---
+
 ## NovelReader 0.61.0
 
 - **La traduction des chapitres tient mieux face à « trop de requêtes ».** Google limite les traductions depuis chaque connexion. NovelReader lui demande maintenant un chapitre en une seule fois, au lieu de 2 à 8 demandes. S'il refuse, l'appli réessaie toute seule (après 2, 6 puis 15 secondes), en passant par une deuxième adresse de Google. S'il refuse encore, elle te le dit et réessaie le chapitre une minute plus tard.

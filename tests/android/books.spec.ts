@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
@@ -1185,33 +1185,59 @@ test('Android: report a problem: the phone\'s versions and logs, copied or share
   expect(await page.evaluate(() => (window as any).__shared.text)).toContain('What happened: Servers keep changing')
 })
 
-test('Android: Google refuses the translation: the second address answers, and the chapter stays translated on the phone', async ({ page }) => {
-  const hits = { googleapis: 0, clients5: 0 }
-  await page.route('https://translate.googleapis.com/**', r => { hits.googleapis++; return r.fulfill({ status: 429, body: 'Too Many Requests' }) })
-  await page.route('https://clients5.google.com/**', r => {
-    hits.clients5++
-    const qs = new URLSearchParams(r.request().postData() || '').getAll('q')
-    return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(qs.map(q => [q.toUpperCase(), 'en'])) })
-  })
-  const openChapter = async () => {
-    await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
-    await page.locator('main').getByText('Shadow Slave').first().click()
-    await page.locator('main').getByText('Chapter 1', { exact: false }).first().click()
-    await expect(page.locator('main')).toContainText('Text of /c/1')
-  }
+// Shadow Slave in the library from the global search, then its first chapter.
+async function addShadowSlave(page: Page) {
   await page.goto('/')
   await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
   await page.locator('main input').first().fill('shadow')
   await page.locator('main').getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('button', { name: '＋ Add', exact: true }).click()
-  await openChapter()
+}
+async function openChapter(page: Page) {
+  await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
+  await page.locator('main').getByText('Shadow Slave').first().click()
+  await page.locator('main').getByText('Chapter 1', { exact: false }).first().click()
+  await expect(page.locator('main')).toContainText('Text of /c/1')
+}
+
+test('Android: Google refuses the translation: translate.google.com answers, and the chapter stays translated on the phone', async ({ page }) => {
+  const hits = { googleapis: 0, web: 0, clients5: 0 }
+  const cors = { 'Access-Control-Allow-Origin': '*' }
+  await page.route('https://translate.googleapis.com/**', r => { hits.googleapis++; return r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }) })
+  await page.route('https://translate.google.com/**', r => {
+    hits.web++
+    expect(r.request().url()).toMatch(/^https:\/\/translate\.google\.com\/translate_a\/t\?client=gtx&/)
+    const qs = new URLSearchParams(r.request().postData() || '').getAll('q')
+    return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(qs.map(q => [q.toUpperCase(), 'en'])) })
+  })
+  await page.route('https://clients5.google.com/**', r => { hits.clients5++; return r.abort('namenotresolved') })
+  await addShadowSlave(page)
+  await openChapter(page)
   await page.locator('.translate-toggle').tap()
   await expect(page.locator('.readercontent p').first()).toHaveText('TEXT OF /C/1', { timeout: 10_000 })
-  expect(hits).toEqual({ googleapis: 1, clients5: 1 })
+  expect(hits).toEqual({ googleapis: 1, web: 1, clients5: 0 })
   // The app again: the translation comes from the phone.
   await page.reload()
-  await openChapter()
+  await openChapter(page)
   await page.locator('.translate-toggle').tap()
   await expect(page.locator('.readercontent p').first()).toHaveText('TEXT OF /C/1')
-  expect(hits).toEqual({ googleapis: 1, clients5: 1 })
+  expect(hits).toEqual({ googleapis: 1, web: 1, clients5: 0 })
+})
+
+test('Android: Google refuses everywhere and one address is not found (a DNS filter): the message is about Google, with each address in the details', async ({ page }) => {
+  const hits = { googleapis: 0, web: 0, clients5: 0 }
+  const cors = { 'Access-Control-Allow-Origin': '*' }
+  await page.route('https://translate.googleapis.com/**', r => { hits.googleapis++; return r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }) })
+  await page.route('https://translate.google.com/**', r => { hits.web++; return r.fulfill({ status: 429, headers: cors, body: 'Too Many Requests' }) })
+  await page.route('https://clients5.google.com/**', r => { hits.clients5++; return r.abort('namenotresolved') })
+  await addShadowSlave(page)
+  await openChapter(page)
+  await page.locator('.translate-toggle').tap()
+  const toast = page.locator('.search-toast')
+  await expect(toast).toContainText('Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.', { timeout: 15_000 })
+  await expect(toast).not.toContainText('another source')
+  await expect(toast.locator('.notice-details pre')).toContainText('translate.googleapis.com 429 · translate.google.com 429 · clients5.google.com')
+  // Two rounds over the addresses, no more (a refusing Google is not hammered).
+  expect(hits).toEqual({ googleapis: 2, web: 2, clients5: 2 })
+  await expect(page.locator('.readercontent p').first()).toHaveText('Text of /c/1')
 })

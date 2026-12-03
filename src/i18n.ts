@@ -1601,7 +1601,9 @@ const FR: Record<string, string> = {
   'Now: Wi-Fi.': 'En ce moment : Wi‑Fi.',
   'Still watching? The next episode waits for you.': 'Tu regardes toujours ? L’épisode suivant t’attend.',
   'Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.': 'Google limite pour l’instant les traductions depuis ta connexion. NovelReader réessaiera ce chapitre dans une minute.',
-  'Google is still limiting translations from your connection. Try again in a few minutes with the 文A button.': 'Google limite toujours les traductions depuis ta connexion. Réessaie dans quelques minutes avec le bouton 文A.',
+  'Google Translate cannot be reached from your network. Check your internet connection. A DNS filter or an ad blocker can also block it.': 'Google Traduction est injoignable depuis ton réseau. Vérifie ta connexion internet. Un filtre DNS ou un bloqueur de pubs peut aussi le bloquer.',
+  'Translation failed. Try again in a moment.': 'La traduction a échoué. Réessaie dans un instant.',
+  'Google is still limiting translations from your connection. Try again in a few minutes, or switch between Wi-Fi and mobile data.': 'Google limite encore les traductions depuis ta connexion. Réessaie dans quelques minutes, ou passe du Wi-Fi aux données mobiles (ou l’inverse).',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

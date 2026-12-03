@@ -30,8 +30,24 @@ export async function translateChapterHtml(html:string,to:string){
  saveTranslation(key,result)
  return result
 }
-// Google refused, after several tries (electron/translate.cjs, src/lib/translate-service.ts).
-export const isRateLimited=(e:any)=>e?.code==='rate-limited'||/rate-limited/.test(String(e?.message||e))
+// What went wrong, and the technical details (the result of each address), also when the error
+// crossed from the PC's main process (electron/translate.cjs, src/lib/translate-service.ts).
+const CODES=/^(rate-limited|unreachable)(?:\s+—\s+([\s\S]*))?$/
+export function translationError(e:any):{code:string,details:string}{
+ const raw=String(e?.message||e||'').replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/,'').trim()
+ const m=CODES.exec(raw)
+ return m?{code:m[1],details:m[2]||''}:{code:'failed',details:raw}
+}
+export const isRateLimited=(e:any)=>translationError(e).code==='rate-limited'
+// The reader's message: a sentence (no colon, so it is shown as it is and not taken for a source
+// error), then " — " and the details. "again": the reader tries the chapter again in a minute.
+export function translationMessage(e:any,again?:boolean){
+ const{code,details}=translationError(e)
+ const sentence=code==='rate-limited'?(again?t('Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.'):t('Google is still limiting translations from your connection. Try again in a few minutes, or switch between Wi-Fi and mobile data.'))
+  :code==='unreachable'?t('Google Translate cannot be reached from your network. Check your internet connection. A DNS filter or an ad blocker can also block it.')
+  :t('Translation failed. Try again in a moment.')
+ return details?sentence+' — '+details:sentence
+}
 
 // Toolbar button + small menu (target language, always translate this novel).
 export function TranslateControl({active,busy,onTranslate,onOriginal,novelId}:{active:boolean,busy:boolean,onTranslate:(lang:string)=>void,onOriginal:()=>void,novelId:string}){
