@@ -162,7 +162,13 @@ jobs:
           BR="screens/android-${GITHUB_REF_NAME//\//-}"
           cd shots && git init -q && git checkout -q -b "$BR"
           git add . && git -c user.name=ci -c user.email=ci@local commit -qm "android screenshot for $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$BR"
+          # Two builds of main (the push and a release) can push at the same moment ("cannot lock
+          # ref"): try again, and never block the release over a screenshot.
+          for i in 1 2 3; do
+            git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$BR" && exit 0
+            sleep $((i * 7))
+          done
+          echo "::warning::The screenshot could not be published to $BR"
 
   # Only publish the APK once the exact artifact has passed the emulator smoke test.
   # A failed startup blocks distribution instead of uploading a broken release.
