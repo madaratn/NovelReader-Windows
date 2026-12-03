@@ -4,6 +4,7 @@ on:
     branches: [claude/translate-probe]
 permissions:
   contents: read
+  actions: read
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -16,3 +17,11 @@ jobs:
         with:
           node-version: '20'
       - run: node scripts/translate-probe.mjs
+      - name: What takes the space in the phone build with ML Kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 47115413326 -R ${{ github.repository }} -n NovelReader-Android -D apk || exit 0
+          ls -l apk
+          unzip -lv apk/*.apk | sort -k1 -n -r | head -25
+          unzip -l apk/*.apk | awk '{print $4}' | grep '^lib/' | cut -d/ -f2 | sort | uniq -c
