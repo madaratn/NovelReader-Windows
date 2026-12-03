@@ -187,6 +187,23 @@ test('a chapter translated once comes from the device: Google is not asked again
   expect(await page.evaluate(() => (window as any).__translated || 0)).toBe(0)
 })
 
+test('Google cannot be reached (or one address is not found): the message is about Google, not "use another source"', async ({ page }) => {
+  await open(page, { library: [novel('n1', 'The Lantern Road', 3)] })
+  await page.evaluate(() => { const w = window as any; w.novelReader.translate = async () => { throw new Error("Error invoking remote method 'translate:batch': Error: unreachable — translate.googleapis.com fetch failed ENOTFOUND · translate.google.com fetch failed ENOTFOUND · clients5.google.com Unable to resolve host \"clients5.google.com\": No address associated with hostname") } })
+  await page.locator('.libcard .primary').click()
+  await page.locator('.translate-toggle').click()
+  const toast = page.locator('.search-toast')
+  await expect(toast.locator('.notice-text > span')).toHaveText('Google Translate cannot be reached from your network. Check your internet connection. A DNS filter or an ad blocker can also block it.')
+  await expect(toast).not.toContainText('another source')
+  await expect(toast.locator('.notice-details pre')).toContainText('clients5.google.com Unable to resolve host')
+  // Ali's case (0.61): refused by the first address, the other one not found.
+  await toast.getByRole('button', { name: 'Dismiss' }).click()
+  await page.evaluate(() => { const w = window as any; w.novelReader.translate = async () => { throw new Error("Error invoking remote method 'translate:batch': Error: rate-limited — translate.googleapis.com 429 · clients5.google.com Unable to resolve host \"clients5.google.com\": No address associated with hostname") } })
+  await page.locator('.translate-toggle').click()
+  await expect(toast.locator('.notice-text > span')).toHaveText('Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.')
+  await expect(toast).not.toContainText('another source')
+})
+
 test('Google keeps refusing: a word on it, and the chapter is tried again a minute later', async ({ page }) => {
   await page.clock.install()
   await open(page, { library: [novel('n1', 'The Lantern Road', 3)] })
