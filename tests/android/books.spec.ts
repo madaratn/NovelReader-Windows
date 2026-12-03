@@ -1184,3 +1184,34 @@ test('Android: report a problem: the phone\'s versions and logs, copied or share
   await expect.poll(() => page.evaluate(() => (window as any).__shared?.title)).toBe('NovelReader problem report')
   expect(await page.evaluate(() => (window as any).__shared.text)).toContain('What happened: Servers keep changing')
 })
+
+test('Android: Google refuses the translation: the second address answers, and the chapter stays translated on the phone', async ({ page }) => {
+  const hits = { googleapis: 0, clients5: 0 }
+  await page.route('https://translate.googleapis.com/**', r => { hits.googleapis++; return r.fulfill({ status: 429, body: 'Too Many Requests' }) })
+  await page.route('https://clients5.google.com/**', r => {
+    hits.clients5++
+    const qs = new URLSearchParams(r.request().postData() || '').getAll('q')
+    return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(qs.map(q => [q.toUpperCase(), 'en'])) })
+  })
+  const openChapter = async () => {
+    await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
+    await page.locator('main').getByText('Shadow Slave').first().click()
+    await page.locator('main').getByText('Chapter 1', { exact: false }).first().click()
+    await expect(page.locator('main')).toContainText('Text of /c/1')
+  }
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
+  await page.locator('main input').first().fill('shadow')
+  await page.locator('main').getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: '＋ Add', exact: true }).click()
+  await openChapter()
+  await page.locator('.translate-toggle').tap()
+  await expect(page.locator('.readercontent p').first()).toHaveText('TEXT OF /C/1', { timeout: 10_000 })
+  expect(hits).toEqual({ googleapis: 1, clients5: 1 })
+  // The app again: the translation comes from the phone.
+  await page.reload()
+  await openChapter()
+  await page.locator('.translate-toggle').tap()
+  await expect(page.locator('.readercontent p').first()).toHaveText('TEXT OF /C/1')
+  expect(hits).toEqual({ googleapis: 1, clients5: 1 })
+})

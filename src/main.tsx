@@ -45,7 +45,7 @@ import{PartyTheater}from'./features/party-theater'
 import{anilistOnWatched}from'./features/anilist'
 import{malOnWatched}from'./features/mal'
 import{useTvAndGamepad}from'./features/tv'
-import{TranslateControl,autoTranslateFor,translateChapterHtml,translateTarget}from'./features/translate'
+import{TranslateControl,autoTranslateFor,translateChapterHtml,translateTarget,isRateLimited}from'./features/translate'
 import{QuickSearch,type QuickKind}from'./features/quick-search'
 import{ExtUpdateBanner,ExtensionUpdates,backgroundExtensionCheck}from'./features/ext-updates'
 import{applyDownloadSettings,BatchDownload,DownloadsPage,EpisodeDownload,flushAutoDeletes,noteWatched,offlineVideoFor,useDownloads}from'./features/downloads'
@@ -460,7 +460,16 @@ useEffect(()=>{const tm=setTimeout(()=>{backgroundExtensionCheck().catch(()=>{})
 const downloads=useDownloads(),dlError=(msg:string)=>setAnimeNotice({ok:false,scope:'detail',text:t('Could not download:')+' '+msg})
 // Chapter translation: re-done for each chapter when "Always translate this novel" is on.
 const trKey=reader?reader.novel.id+':'+reader.index:''
-const doTranslate=async(lang:string)=>{if(!reader)return;const key=trKey;setTransBusy(true);try{const html=await translateChapterHtml(chapterHtml(reader.content).__html,lang);setTrans({key,html})}catch(e:any){setError(t('Translation failed:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}finally{setTransBusy(false)}}
+// When Google keeps refusing (it limits each connection), the same chapter is tried again a
+// minute later, twice at most, while it stays open.
+const trKeyRef=useRef(''),trRetry=useRef<{key:string,n:number,timer:any}>({key:'',n:0,timer:0})
+trKeyRef.current=trKey
+const doTranslate=async(lang:string)=>{if(!reader)return;const key=trKey;clearTimeout(trRetry.current.timer);setTransBusy(true);try{const html=await translateChapterHtml(chapterHtml(reader.content).__html,lang);setTrans({key,html});if(trRetry.current.key===key)setError('');trRetry.current={key:'',n:0,timer:0}}catch(e:any){
+ if(isRateLimited(e)){const r=trRetry.current,n=r.key===key?r.n+1:1,again=n<=2
+  setError(again?t('Google is limiting translations from your connection for now. NovelReader will try this chapter again in a minute.'):t('Google is still limiting translations from your connection. Try again in a few minutes with the 文A button.'))
+  trRetry.current={key,n,timer:again?setTimeout(()=>{if(trKeyRef.current===key)doTranslate(lang)},60000):0}}
+ else setError(t('Translation failed:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}finally{setTransBusy(false)}}
+useEffect(()=>()=>clearTimeout(trRetry.current.timer),[])
 useEffect(()=>{if(!reader)return;const lang=autoTranslateFor(reader.novel.id);if(lang)doTranslate(lang)},[trKey])
 // A novel page by page (features/paged.tsx): its place is the same ratio as when it scrolls.
 const pagedOn=page==='reader'&&!!reader&&!comic&&readerPrefs.flow==='pages'

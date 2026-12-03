@@ -1,3 +1,10 @@
+## NovelReader 0.61.0
+
+- **La traduction des chapitres tient mieux face à « trop de requêtes ».** Google limite les traductions depuis chaque connexion. NovelReader lui demande maintenant un chapitre en une seule fois, au lieu de 2 à 8 demandes. S'il refuse, l'appli réessaie toute seule (après 2, 6 puis 15 secondes), en passant par une deuxième adresse de Google. S'il refuse encore, elle te le dit et réessaie le chapitre une minute plus tard.
+- **Un chapitre traduit reste traduit sur l'appareil.** Le rouvrir, même après avoir fermé l'appli, ne redemande rien à Google (les 300 dernières traductions sont gardées).
+
+---
+
 ## NovelReader 0.60.0
 
 - **Les vidéos consomment moins d'internet.**

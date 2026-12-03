@@ -2,6 +2,7 @@
 // in for the PC side (electron/preload.cjs). Books (sources, reading, offline
 // chapters, translation) and videos (the engine in android/engine).
 import * as plugins from './plugin-runtime'
+import{translateTexts}from'../lib/translate-service'
 import{t}from'../i18n'
 import{streamBase}from'../lib/pc-link'
 import{androidProfiles}from'./android-profiles'
@@ -13,18 +14,8 @@ import{installAndroidTts}from'./android-tts'
 
 export const isAndroidApp=()=>!!(window as any).Capacitor?.isNativePlatform?.()&&(window as any).Capacitor?.getPlatform?.()==='android'
 
-// Chapter translation (same endpoint as electron/translate.cjs).
-const trCache=new Map<string,string>()
-async function translate({texts,to,from='auto'}:{texts:string[],to:string,from?:string}){
- const list=(texts||[]).map(x=>String(x||'')),target=String(to||'en').slice(0,10),out=list.map(x=>x.trim()?trCache.get(target+'\u0000'+x):x)
- const todo=list.map((_,i)=>i).filter(i=>out[i]===undefined)
- for(let k=0;k<todo.length;k+=40){const idx=todo.slice(k,k+40),body=new URLSearchParams();for(const i of idx)body.append('q',list[i])
-  const r=await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl='+encodeURIComponent(from)+'&tl='+encodeURIComponent(target)+'&format=html',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:body.toString()})
-  if(!r.ok)throw Error(r.status===429?'Too many requests: wait a minute and try again':'HTTP '+r.status)
-  const j=await r.json(),arr=(Array.isArray(j)?j:[j]).map((x:any)=>Array.isArray(x)?String(x[0]??''):String(x??''))
-  idx.forEach((i,n)=>{out[i]=arr[n]??list[i];trCache.set(target+'\u0000'+list[i],out[i]!)})}
- return out as string[]
-}
+// Chapter translation: src/lib/translate-service.ts (the same rules as electron/translate.cjs).
+const translate=(o:{texts:string[],to:string,from?:string})=>translateTexts(o)
 const later=(what:string)=>async()=>{throw Error(what+': not available on Android yet')}
 
 // Video engine: runs inside the app (android/engine), same API and address as on the PC.
