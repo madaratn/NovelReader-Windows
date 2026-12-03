@@ -50,10 +50,19 @@ test('translate a selected word (with its dictionary page) or a sentence, in the
   expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(vw)
 })
 
-test('a translation that fails says why', async ({ page }) => {
+test('a translation that fails says why, with what each address said in its tooltip', async ({ page }) => {
   await chapter(page)
-  await page.evaluate(() => { (window as any).novelReader.translate = async () => { throw new Error("Error invoking remote method 'translate': Error: Too many requests: wait a minute and try again") } })
+  await page.evaluate(() => { (window as any).novelReader.translate = async () => { throw new Error("Error invoking remote method 'translate:batch': Error: rate-limited — translate.googleapis.com 429 · translate.google.com 429") } })
   await select(page, 0, 4, 11)
   await page.locator('.selbar').getByRole('button', { name: 'Translate' }).click()
-  await expect(page.locator('.seltr-err')).toHaveText('Translation failed: Too many requests: wait a minute and try again')
+  const err = page.locator('.seltr-err')
+  await expect(err).toHaveText('Google is still limiting translations from your connection. Try again in a few minutes, or switch between Wi-Fi and mobile data.')
+  await expect(err).toHaveAttribute('title', 'translate.googleapis.com 429 · translate.google.com 429')
+  // Anything else: a plain sentence, the error in the tooltip.
+  await page.evaluate(() => { (window as any).novelReader.translate = async () => { throw new Error('Unexpected translation answer') } })
+  await page.mouse.click(5, 5)
+  await select(page, 1, 0, 6)
+  await page.locator('.selbar').getByRole('button', { name: 'Translate' }).click()
+  await expect(err).toHaveText('Translation failed. Try again in a moment.')
+  await expect(err).toHaveAttribute('title', 'Unexpected translation answer')
 })

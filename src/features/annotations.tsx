@@ -3,7 +3,7 @@ import { t, plural, getLang } from '../i18n'
 import { readableBlocks } from './reader'
 import { lsGet, lsSet, timeAgo } from '../lib/util'
 import { Icon } from '../ui/common'
-import { TRANSLATE_LANGS, translateTarget } from './translate'
+import { TRANSLATE_LANGS, translateTarget, translationMessage } from './translate'
 
 // ---- Bookmarks, highlights and notes -------------------------------------------------
 // Stored in localStorage ('annotations'), so they are included in backups and
@@ -146,7 +146,7 @@ export function SelectionToolbar({ rootRef, ctx }: { rootRef: React.RefObject<HT
     // (The translation service reads HTML: the text goes in escaped and comes back as plain text.)
     const html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     try { const out = await (window as any).novelReader.translate({ texts: [html], to: lang }); const plain = new DOMParser().parseFromString(String(out?.[0] ?? ''), 'text/html').body.textContent || ''; setTr(cur => cur && cur.text === text ? { text, lang, busy: false, out: plain } : cur) }
-    catch (e: any) { setTr(cur => cur && cur.text === text ? { text, lang, busy: false, err: String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') } : cur) }
+    catch (e: any) { setTr(cur => cur && cur.text === text ? { text, lang, busy: false, err: translationMessage(e) } : cur) }
   }
   const word = selText.current, single = !!word && word.length <= 40 && !/\s/.test(word)
   const canTranslate = typeof (window as any).novelReader?.translate === 'function' && word.length > 0
@@ -164,7 +164,7 @@ export function SelectionToolbar({ rootRef, ctx }: { rootRef: React.RefObject<HT
         {canTranslate && <button className="seltr-btn" aria-expanded={!!tr} onClick={() => tr ? setTr(null) : translate(translateTarget())}>{t('Translate')}</button>}
         {tr && <div className="seltr" role="status" aria-live="polite">
           {tr.busy ? <span className="seltr-busy"><span className="spinner" aria-hidden="true" />{t('Translating…')}</span>
-            : tr.err ? <span className="seltr-err">{t('Translation failed:')} {tr.err}</span>
+            : tr.err ? <span className="seltr-err" title={tr.err.split(' — ').slice(1).join(' — ') || undefined}>{tr.err.split(' — ')[0]}</span>
             : <p className="seltr-out" lang={tr.lang} dir="auto">{tr.out}</p>}
           <div className="seltr-tools">
             <label><span>{t('Into')}</span><select value={tr.lang} onChange={e => { lsSet('translateTo', e.target.value); translate(e.target.value) }}>{TRANSLATE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
