@@ -3,7 +3,7 @@ import { t, plural, getLang } from '../i18n'
 import { readableBlocks } from './reader'
 import { lsGet, lsSet, timeAgo } from '../lib/util'
 import { Icon } from '../ui/common'
-import { TRANSLATE_LANGS, translateTarget, translationMessage } from './translate'
+import { TRANSLATE_LANGS, translateTarget, translationMessage, translateTexts } from './translate'
 
 // ---- Bookmarks, highlights and notes -------------------------------------------------
 // Stored in localStorage ('annotations'), so they are included in backups and
@@ -145,7 +145,7 @@ export function SelectionToolbar({ rootRef, ctx }: { rootRef: React.RefObject<HT
     setTr({ text, lang, busy: true })
     // (The translation service reads HTML: the text goes in escaped and comes back as plain text.)
     const html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    try { const out = await (window as any).novelReader.translate({ texts: [html], to: lang }); const plain = new DOMParser().parseFromString(String(out?.[0] ?? ''), 'text/html').body.textContent || ''; setTr(cur => cur && cur.text === text ? { text, lang, busy: false, out: plain } : cur) }
+    try { const out = await translateTexts([html], lang); const plain = new DOMParser().parseFromString(String(out?.[0] ?? ''), 'text/html').body.textContent || ''; setTr(cur => cur && cur.text === text ? { text, lang, busy: false, out: plain } : cur) }
     catch (e: any) { setTr(cur => cur && cur.text === text ? { text, lang, busy: false, err: translationMessage(e) } : cur) }
   }
   const word = selText.current, single = !!word && word.length <= 40 && !/\s/.test(word)

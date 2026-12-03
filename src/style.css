@@ -2132,3 +2132,11 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .repo-note{display:block;font-style:normal;font-size:var(--fs-xs,12px);color:var(--text-3)}
 /* The weekly test of the sources from this connection (features/home-check.ts). */
 .source-health .home-weekly{margin-top:8px;color:var(--text-2);font-size:var(--fs-sm)}
+
+/* Offline translator (src/features/translate.tsx, main.tsx): the progress while it downloads a
+   language or translates, the offer when Google refuses, what it keeps on this device. */
+.translate-progress{background:var(--bg-raised);border:1px solid var(--line-strong);color:var(--text);flex-wrap:wrap}
+.translate-progress progress{flex:1 1 160px;max-width:320px;height:8px;accent-color:var(--bg-accent)}
+.anime-toast .translate-offline-offer{margin-left:auto;font-size:var(--fs-md);font-weight:700;padding:6px 12px;border:1px solid currentColor;border-radius:var(--radius-sm);white-space:nowrap}
+.translate-menu .translate-kept{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.translate-menu .linkish{border:0;background:none;padding:0;color:var(--text-accent,var(--text));font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}

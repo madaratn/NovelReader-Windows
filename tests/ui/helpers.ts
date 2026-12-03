@@ -43,6 +43,9 @@ export async function setup(page: Page, s: Setup = {}) {
   await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
   await page.route('https://www.wikidata.org/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }))
   await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
+  // The offline translator's files (this repo's release): unavailable unless a test answers them
+  // (tests/ui/offline-translate.spec.ts routes them again, which takes precedence).
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(s.plugins ?? PLUGINS) }))
   await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/**', r => r.fulfill({ contentType: 'text/javascript', body: '/* plugin */' + ' '.repeat(80) }))
   const storage: Record<string, string> = { ...(s.storage || {}) }
