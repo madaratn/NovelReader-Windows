@@ -9,9 +9,9 @@ const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.stat
 const info=await (await get(RS+'/')).json()
 const base=info.capabilities.attachments.base_url
 console.log('attachments base',base)
-const wasmRecs=(await (await get(RS+'/buckets/main/collections/translations-wasm/records')).json()).data
+const wasmRecs=(await (await get(RS+'/buckets/main/collections/translations-wasm-v2/records')).json()).data
 for(const r of wasmRecs)console.log('wasm',r.name,r.version,r.attachment?.size,r.attachment?.mimetype,r.attachment?.location,JSON.stringify(r.filter_expression||''))
-const models=(await (await get(RS+'/buckets/main/collections/translations-models/records')).json()).data
+const models=(await (await get(RS+'/buckets/main/collections/translations-models-v2/records')).json()).data
 console.log('model records',models.length,'keys',Object.keys(models[0]).join(','))
 const src=m=>m.sourceLanguage??m.fromLang,dst=m=>m.targetLanguage??m.toLang
 const byVer={};for(const m of models)byVer[m.version]=(byVer[m.version]||0)+1;console.log('versions',JSON.stringify(byVer))

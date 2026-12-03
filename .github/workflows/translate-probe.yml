@@ -17,5 +17,5 @@ jobs:
           node-version: '22'
       - run: |
           npm i --no-save --no-package-lock fzstd@0.1.1
-          curl -sSfLo bergamot-translator.js https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/translations/bergamot-translator/bergamot-translator.js
+          curl -sSfLo bergamot-translator.js https://raw.githubusercontent.com/mozilla-firefox/firefox/release/toolkit/components/translations/bergamot-translator/bergamot-translator.js
           node scripts/translate-probe.mjs
