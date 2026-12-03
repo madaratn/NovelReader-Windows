@@ -770,7 +770,8 @@ function loadBergamot(Module) {
   }
 
   function exportAsmFunctions(asm) {
-    var global_object = this;
+    // NovelReader: the bundle runs this file in strict mode, where `this` is undefined here.
+    var global_object = this || globalThis;
     for (var __exportedFunc in asm) {
       var jsname = asmjsMangle(__exportedFunc);
       global_object[jsname] = Module[jsname] = asm[__exportedFunc];

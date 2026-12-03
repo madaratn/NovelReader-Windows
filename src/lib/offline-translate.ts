@@ -129,10 +129,15 @@ async function engine(plan:OfflinePlan){
  if(!started){
   started=(async()=>{
    port=await makePort()
-   port.onmessage=({data})=>{const w=waiting.get(data?.id);if(!w)return;waiting.delete(data.id);data.error?w.rej(offlineFail('offline-failed',data.error)):w.res(data)}
+   port.onmessage=({data})=>{
+    if(data?.fatal){for(const w of waiting.values())w.rej(offlineFail('offline-failed',data.fatal));waiting.clear();stop();return}
+    const w=waiting.get(data?.id);if(!w)return;waiting.delete(data.id);data.error?w.rej(offlineFail('offline-failed',data.error)):w.res(data)
+   }
    ;(port as any).onerror=(e:any)=>{const m=String(e?.message||'the engine stopped');for(const w of waiting.values())w.rej(offlineFail('offline-failed',m));waiting.clear();stop()}
    const k=await kept(plan.engine.attachment.hash)
-   await call({type:'init',wasm:k.bytes},[k.bytes])
+   // A worker that never starts (a page rule, a broken WebView) must not leave the reader waiting.
+   let timer:any
+   await Promise.race([call({type:'init',wasm:k.bytes},[k.bytes]),new Promise((_,ko)=>{timer=setTimeout(()=>ko(offlineFail('offline-failed','the engine did not start in 60 s')),60000)})]).finally(()=>clearTimeout(timer))
   })()
   started.catch(()=>stop())
  }

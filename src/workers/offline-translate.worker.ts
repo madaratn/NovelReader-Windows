@@ -70,6 +70,10 @@ function translate(pairs:[string,string][],texts:string[],html:boolean){
  }finally{messages.delete();options.delete()}
 }
 
+// An error the engine throws outside a message (its setup is asynchronous) would leave the page
+// waiting: it is passed on, and the page gives up on this engine.
+ctx.addEventListener('unhandledrejection',(e:any)=>ctx.postMessage({fatal:String(e?.reason?.message||e?.reason||'engine error')}))
+ctx.addEventListener('error',(e:any)=>ctx.postMessage({fatal:String(e?.message||'engine error')}))
 ctx.onmessage=async({data}:MessageEvent)=>{
  const{id,type}=data||{}
  try{

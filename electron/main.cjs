@@ -428,7 +428,8 @@ async function runSmokeTest(win){
   // Firefox's offline translator in the packaged page (file://, its content policy, the worker),
   // with the real English → French files (the "offline-translator" release, through the main
   // process). A failed download is only reported.
-  result.offline=await win.webContents.executeJavaScript(`(async()=>{const t0=Date.now();try{const out=await window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.'],'fr',{from:'en'});return{ok:true,out:out[0],seconds:(Date.now()-t0)/1000}}catch(e){return{ok:false,error:String(e&&e.message||e),seconds:(Date.now()-t0)/1000}}})()`)
+  result.offline=await win.webContents.executeJavaScript(`(async()=>{const t0=Date.now();try{const out=await Promise.race([window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.'],'fr',{from:'en'}),new Promise((_,ko)=>setTimeout(()=>ko(new Error('offline-failed — no answer in 90 s')),90000))]);return{ok:true,out:out[0],seconds:(Date.now()-t0)/1000}}catch(e){return{ok:false,error:String(e&&e.message||e),seconds:(Date.now()-t0)/1000}}})()`)
+  console.log('offline translation: '+JSON.stringify(result.offline))
   result.offlineOk=result.offline.ok?(/<i>[^<]+<\/i>/.test(result.offline.out)&&result.offline.out!=='Sunny looked at the <i>dark</i> sky and sighed.'):/^offline-download/.test(result.offline.error||'')
   result.security=await win.webContents.executeJavaScript("(async()=>{const csp=!!document.querySelector('meta[http-equiv=Content-Security-Policy]');const before=location.href;const w=window.open('https://example.com');try{location.href='https://example.com/'}catch{}await new Promise(r=>setTimeout(r,800));return{csp,popupBlocked:w===null,stayed:location.href===before}})()")
   // The process that draws the window is taken away: the window loads again by itself.

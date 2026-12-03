@@ -4,7 +4,10 @@
 copied unchanged from
 `toolkit/components/translations/bergamot-translator/bergamot-translator.js`
 on the `release` branch of https://github.com/mozilla-firefox/firefox
-(engine `v0.6.0+eea6e5a8`), with one line added at the end to export `loadBergamot`.
+(engine `v0.6.0+eea6e5a8`), with two changes marked "NovelReader": an export of
+`loadBergamot` at the end, and `this || globalThis` in `exportAsmFunctions` (the app's
+bundle runs the file in strict mode, where `this` is undefined there; Firefox loads it
+as a classic script).
 
 It is under the Mozilla Public License 2.0 (header at the top of the file).
 
