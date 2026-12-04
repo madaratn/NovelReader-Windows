@@ -78,6 +78,14 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Music playing with the screen off or another app in front (MediaPlugin.java). Its sound is
+             in the app's page: closing the app (swiping it away) ends it too. -->
+        <service
+            android:name=".MediaPlugin$PlaybackService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Home-screen widget "Continue" -->
         <receiver
             android:name=".ContinueWidget"

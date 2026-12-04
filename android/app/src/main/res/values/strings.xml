@@ -18,7 +18,7 @@
     <string name="reading_channel">Reading aloud</string>
     <string name="reading_running">Reading aloud</string>
     <string name="reading_stop">Stop</string>
-    <string name="playback_channel">Video playing</string>
+    <string name="playback_channel">Video or music playing</string>
     <string name="media_prev">Previous</string>
     <string name="media_play">Play</string>
     <string name="media_pause">Pause</string>

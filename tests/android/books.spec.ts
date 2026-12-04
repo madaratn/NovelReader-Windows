@@ -300,7 +300,8 @@ test('Android: phone navigation fits the screen and gets out of the way to read'
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto('/')
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
-  await expect(page.locator('.m-top [role=tab]')).toHaveText(['Books', 'Anime', 'Series', 'Movies'])
+  await expect(page.locator('.m-top [role=tab]')).toHaveText(['Books', 'Anime', 'Series', 'Movies', 'Music'])
+  for (const tab of await page.locator('.m-top [role=tab]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44)
   await expect(page.locator('.m-bottom button')).toHaveCount(5)
   expect(await fits()).toBe(true)
   for (const b of await page.locator('.m-bottom button').all()) { const box = (await b.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(48); expect(box.x + box.width).toBeLessThanOrEqual(360) }
