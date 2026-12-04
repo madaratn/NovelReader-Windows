@@ -2140,3 +2140,195 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .anime-toast .translate-offline-offer{margin-left:auto;font-size:var(--fs-md);font-weight:700;padding:6px 12px;border:1px solid currentColor;border-radius:var(--radius-sm);white-space:nowrap}
 .translate-menu .translate-kept{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .translate-menu .linkish{border:0;background:none;padding:0;color:var(--text-accent,var(--text));font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}
+
+/* ---- Music (src/features/music.tsx): stations, my music, playlists, the small players ---- */
+/* Five sections: on the PC the fifth one takes the whole row; on a phone, Music is an icon. */
+.sidebar .mode-switch button:nth-child(5):last-child{grid-column:1/-1}
+@media (min-width:601px){.welcome-choices button:nth-child(5):last-child{grid-column:1/-1}}
+@media (max-width:600px){
+ .m-modes{grid-template-columns:repeat(4,minmax(0,1fr)) 44px}
+ .m-modes button.m-mode-music{padding:0}
+ .m-modes button.m-mode-music span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .m-modes button.m-mode-music .icon{display:block;width:18px;height:18px}
+}
+/* Small phones: four words and the icon still get 44 px each; the columns follow the words
+   (Movies is the longest), with a little less room around them. */
+@media (max-width:380px){
+ .m-top{padding-left:8px;padding-right:8px}
+ .m-modes{gap:2px;padding:3px;grid-template-columns:repeat(4,minmax(44px,auto)) 44px}
+ .m-modes button{padding:0 1px}
+}
+.mu-page>header{flex-wrap:wrap}
+.mu-page>header>div:first-child{flex:1 1 320px;min-width:0}
+.mu-note{margin:22px 0 0;color:var(--text-3);font-size:var(--fs-sm);max-width:70ch}
+.mu-none{color:var(--text-3);margin:18px 0}
+.mu-count{margin:0 0 6px;color:var(--text-3);font-size:var(--fs-sm)}
+.mu-spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:mu-spin .8s linear infinite}
+.mu-spin.big{width:26px;height:26px;border-width:3px}
+@keyframes mu-spin{to{transform:rotate(360deg)}}
+.mu-fill .icon path,.mu-st-go .icon path,.mu-cov-on .icon path,.mu-play .icon path,.mu-cov-liked .icon path,.mu-like[aria-pressed=true] .icon path,.mu-mini-ctl .icon path,.mu-bar-phone>.iconbtn .icon path,.mu-np-ctl>.iconbtn:not(.mu-tog) .icon path{fill:currentColor}
+/* Stations */
+.mu-stations{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px}
+.mu-st{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0;border:0;border-radius:var(--radius-md);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.mu-st:focus-visible{outline:none}
+.mu-st:focus-visible .mu-st-art{outline:2px solid var(--focus);outline-offset:2px}
+.mu-st-art{position:relative;display:block;aspect-ratio:1;margin-bottom:7px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised) center/cover no-repeat;overflow:hidden}
+.mu-st:hover .mu-st-art{border-color:var(--line-accent-dim)}
+.mu-st.on .mu-st-art{border-color:var(--line-accent-strong);box-shadow:0 0 0 2px var(--line-accent-solid)}
+.mu-st-go{position:absolute;left:10px;bottom:10px;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius-pill);background:var(--bg-raised);color:var(--text-strong);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.mu-st-go .icon{width:20px;height:20px}
+.mu-st.on .mu-st-go{background:var(--bg-accent);color:var(--on-accent)}
+.mu-st-tag{position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:var(--radius-pill);background:var(--bg-accent);color:var(--on-accent);font-size:var(--fs-2xs);font-weight:700}
+.mu-st b{font-size:var(--fs-lg);font-weight:700;color:var(--text-strong)}
+.mu-st small{color:var(--text-3);font-size:var(--fs-sm);line-height:1.35}
+/* Lists of pieces */
+.mu-rows{display:flex;flex-direction:column}
+.mu-row{display:flex;align-items:center;gap:2px;min-height:61px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 61px}
+.mu-row-main,.mu-group{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 6px 8px 2px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mu-row-main:hover,.mu-group:hover{background:var(--bg-active)}
+.mu-group{width:100%;min-height:68px;border-bottom:1px solid var(--line);border-radius:0}
+.mu-cov{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius-sm);background:var(--bg-strong) center/cover no-repeat;color:var(--text-2);overflow:hidden}
+.mu-group .mu-cov{width:52px;height:52px}
+.mu-cov-on{position:absolute;inset:0;display:grid;place-items:center;background:rgba(9,10,13,.55);color:#fff}
+.mu-cov-on .icon{width:18px;height:18px}
+.mu-cov-liked{background:var(--bg-accent);color:var(--on-accent)}
+.mu-cov-empty{background:var(--bg-raised);border:1px solid var(--line)}
+.mu-meta{min-width:0;display:flex;flex-direction:column;gap:2px}
+.mu-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);font-weight:600;line-height:1.3}
+.mu-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3);font-size:var(--fs-sm);line-height:1.3}
+.mu-row.cur .mu-t{color:var(--text-accent-strong)}
+.mu-row.gone .mu-row-main{opacity:.55}
+.mu-num{flex:none;width:22px;text-align:right;color:var(--text-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.mu-dur{flex:none;padding:0 6px;color:var(--text-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.mu-like[aria-pressed=true]{color:var(--text-accent-strong)}
+/* My music */
+.mu-import{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised)}
+.mu-import>div{flex:1;min-width:0;display:grid;gap:4px}
+.mu-import span[dir]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3);font-size:var(--fs-sm)}
+.mu-import button{min-height:36px;padding:0 14px}
+.mu-bar{display:block;height:4px;border-radius:2px;background:var(--bg-strong);overflow:hidden}
+.mu-bar span{display:block;height:100%;background:var(--bg-accent-bright)}
+.mu-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.mu-tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised)}
+.mu-tabs button{display:inline-flex;align-items:center;min-height:var(--h-sm);padding:0 14px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-sm);font-weight:600;white-space:nowrap;cursor:pointer}
+.mu-tabs button:hover{background:var(--bg-active);color:var(--text)}
+.mu-tabs button.active{background:var(--bg-accent);color:var(--on-accent)}
+.mu-filter{flex:1 1 220px;min-width:0}
+.mu-albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 14px}
+.mu-album{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mu-album .mu-cov{width:100%;height:auto;aspect-ratio:1;margin-bottom:7px;border-radius:var(--radius-md)}
+.mu-album b,.mu-album small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mu-album small{color:var(--text-3);font-size:var(--fs-sm)}
+.mu-album:hover .mu-cov{outline:1px solid var(--line-accent-dim)}
+.mu-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:24px;padding-top:14px;border-top:1px solid var(--line);color:var(--text-3);font-size:var(--fs-sm)}
+.mu-foot .removebtn{padding:8px 14px}
+/* An album, an artist, a playlist */
+.mu-head{display:flex;align-items:flex-end;gap:20px;margin:4px 0 18px}
+.mu-head>div{min-width:0;flex:1}
+.mu-cov.mu-cov-big{width:168px;height:168px;border-radius:var(--radius-lg)}
+.mu-cov-big .icon{width:56px;height:56px}
+.mu-head h1{margin:0 0 6px;font-size:var(--fs-4xl);font-weight:800;line-height:1.1;letter-spacing:-.015em;overflow-wrap:anywhere}
+.mu-head p{margin:0 0 14px;color:var(--text-3)}
+.primary.mu-danger{background:var(--bg-danger-solid)!important}
+/* The small player in the sidebar (PC) */
+.mu-mini{position:relative;flex:none;display:flex;align-items:center;gap:4px;margin:4px 0 8px;padding:6px 4px 8px 6px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised);overflow:hidden}
+.mu-mini-open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mu-mini .mu-cov{width:36px;height:36px}
+.mu-mini-text{min-width:0;display:flex;flex-direction:column}
+.mu-mini-text b,.mu-mini-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mu-mini-text b{font-size:var(--fs-sm)}
+.mu-mini-text small{color:var(--text-3);font-size:var(--fs-xs)}
+.mu-mini-ctl{flex:none;display:flex;gap:2px}
+.mu-mini .iconbtn{width:32px;height:32px;color:var(--text)}
+.mu-mini .iconbtn .icon{width:18px;height:18px}
+.mu-mini-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--bg-strong)}
+.mu-mini-bar span{display:block;height:100%;background:var(--bg-accent-bright)}
+.app.collapsed .mu-mini{flex-direction:column;padding:6px 0 8px;gap:4px}
+/* Narrow sidebar: only the cover shows; the title and the artist stay the button's name (read aloud). */
+.app.collapsed .mu-mini-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media (max-width:980px){.sidebar .mu-mini-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}}
+.app.collapsed .mu-mini-open{flex:none}
+@media (max-width:980px){.mu-mini{flex-direction:column;padding:6px 0 8px;gap:4px}.mu-mini-open{flex:none}}
+/* The player window */
+.mu-np-backdrop,.mu-sheet-backdrop{position:fixed;inset:0;z-index:160;display:grid;place-items:center;padding:16px;background:rgba(5,6,9,.6)}
+.mu-sheet-backdrop{z-index:170}
+.mu-np{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 20px 20px;border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.mu-np-top{align-self:stretch;display:flex;align-items:center;gap:6px}
+.mu-np-ctx{flex:1;min-width:0;display:flex;flex-direction:column;text-align:center}
+.mu-np-ctx small{color:var(--text-3);font-size:var(--fs-xs)}
+.mu-np-ctx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm)}
+/* The record gives way on short windows, so the whole player fits without scrolling. */
+.mu-disc{position:relative;flex:none;width:min(290px,68vw,max(150px,calc(100vh - 450px)));aspect-ratio:1}
+.mu-disc canvas{display:block;width:100%;height:100%}
+.mu-disc .mu-cov.mu-label{position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;animation:mu-spin 1.8s linear infinite;animation-play-state:paused}
+.mu-disc.spin .mu-cov.mu-label{animation-play-state:running}
+.mu-label::after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:var(--bg-surface);box-shadow:0 0 0 2px #000}
+.mu-np-meta{align-self:stretch;display:flex;align-items:flex-start;gap:8px}
+.mu-np-meta>div{flex:1;min-width:0}
+.mu-np h2{margin:0;font-size:var(--fs-2xl);line-height:1.2;overflow-wrap:anywhere}
+.mu-np-meta p{margin:4px 0 0;color:var(--text-3)}
+.mu-np-facts{align-self:stretch;min-height:18px;margin:0;color:var(--text-3);font-size:var(--fs-sm)}
+.mu-seek{align-self:stretch}
+.mu-seek input,.mu-vol input{width:100%;accent-color:var(--bg-accent-bright)}
+.mu-times{display:flex;justify-content:space-between;color:var(--text-3);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+.mu-np-ctl{align-self:stretch;display:flex;align-items:center;justify-content:space-between}
+.mu-np-ctl .iconbtn{width:44px;height:44px;color:var(--text)}
+.mu-np-ctl .iconbtn .icon{width:24px;height:24px}
+.mu-tog[aria-pressed=true]{background:var(--bg-accent-soft);color:var(--text-accent-strong)!important}
+.mu-tog:disabled{opacity:.35;cursor:default}
+.mu-play{display:grid;place-items:center;width:64px;height:64px;border:0;border-radius:var(--radius-pill);background:var(--bg-accent);color:var(--on-accent);cursor:pointer}
+.mu-play .icon{width:28px;height:28px}
+.mu-np-row{align-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mu-np-row button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 10px;font-weight:600}
+.mu-vol{align-self:stretch;display:flex;align-items:center;gap:10px;color:var(--text-3)}
+/* Menus and small windows */
+.mu-sheet{width:min(420px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden}
+.mu-sheet.wide{width:min(560px,100%)}
+.mu-sheet-head{display:flex;align-items:flex-start;gap:8px;padding:12px 10px 4px 18px}
+.mu-sheet-head h2{flex:1;min-width:0;margin:8px 0 0;font-size:var(--fs-xl);overflow-wrap:anywhere}
+.mu-sheet-body{overflow:auto;padding:4px 14px 18px}
+.mu-sheet-text{margin:0 4px 12px;color:var(--text-2);line-height:1.45}
+.mu-sheet-foot{margin-top:12px}
+.mu-act{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:6px 8px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer}
+.mu-act:hover{background:var(--bg-active)}
+.mu-act>span{min-width:0;overflow-wrap:anywhere}
+.mu-act small{display:block;color:var(--text-3);font-size:var(--fs-xs)}
+.mu-act.danger{color:var(--text-danger)}
+.mu-act[aria-pressed=true]{color:var(--text-accent-strong);font-weight:600}
+.mu-form input{display:block;width:100%;margin:0 0 14px}
+/* Messages */
+.mu-toast-wrap{position:fixed;left:0;right:0;bottom:24px;z-index:180;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.mu-toast{max-width:min(520px,100%);padding:10px 16px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-strong);color:var(--text-strong);font-size:var(--fs-md);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.mu-bar-phone{display:none}
+@media (max-width:600px){
+ .mu-stations{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+ .mu-st-go{left:8px;bottom:8px}
+ .mu-albums{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mu-tabs{width:100%}
+ .mu-tabs button{flex:1;justify-content:center;min-height:44px}
+ .mu-filter{flex-basis:100%;min-height:44px}
+ .mu-tools select{min-height:44px}
+ .mu-page .iconbtn,.mu-sheet .iconbtn,.mu-np-top .iconbtn,.mu-np-meta .iconbtn,.mu-bar-phone .iconbtn{width:44px;height:44px}
+ .mu-import button,.mu-foot .removebtn,.mu-head .libraryactions button,.mu-page>header .libraryactions button{min-height:44px}
+ .mu-head{align-items:flex-start;gap:14px}
+ .mu-cov.mu-cov-big{width:104px;height:104px}
+ .mu-head h1{font-size:var(--fs-3xl)}
+ .mu-dur{display:none}
+ .mu-np-backdrop{padding:0}
+ .mu-np{width:100%;height:100%;max-height:none;padding:max(10px,env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:0}
+ .mu-sheet-backdrop{align-items:end;padding:0}
+ .mu-sheet,.mu-sheet.wide{width:100%;max-height:85vh;padding-bottom:env(safe-area-inset-bottom);border-radius:var(--radius-lg) var(--radius-lg) 0 0}
+ .mu-bar-phone{position:fixed;left:8px;right:8px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:115;display:flex;align-items:center;gap:2px;padding:6px 4px 7px 6px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:hidden}
+ .mu-bar-phone .mu-mini-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:44px;padding:0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left}
+ .mu-bar-phone .mu-cov{width:40px;height:40px}
+ .mu-bar-phone .mu-mini-text b{font-size:var(--fs-md)}
+ .mu-bar-phone .mu-mini-text small{font-size:var(--fs-sm)}
+ .app.has-music main,.app.has-music #main{padding-bottom:calc(152px + env(safe-area-inset-bottom))!important}
+ .app.has-music .incoming-toast{bottom:calc(140px + env(safe-area-inset-bottom))}
+ .app.phone .mu-toast-wrap{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .app.has-music .mu-toast-wrap{bottom:calc(140px + env(safe-area-inset-bottom))}
+}
+@media (max-width:600px) and (max-height:700px){.mu-disc{width:min(220px,56vw)}.mu-np{gap:8px}}
+.mu-np:focus,.mu-sheet:focus{outline:none}
+/* With the player or a menu open, messages go to the top, off their buttons. */
+.mu-np-backdrop~.mu-toast-wrap,.mu-sheet-backdrop~.mu-toast-wrap{top:calc(12px + env(safe-area-inset-top));bottom:auto}

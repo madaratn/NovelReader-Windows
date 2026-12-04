@@ -11,6 +11,7 @@ const PAGES: [string, string][] = [
   ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'], ['series', 'seriesSources'],
   ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'movieSources'], ['movies', 'localVideos'],
+  ['music', 'music'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 
 for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }, { width: 800, height: 1280 }]) {
