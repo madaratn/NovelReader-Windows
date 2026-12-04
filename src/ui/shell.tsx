@@ -14,12 +14,12 @@ export const NAV:Record<Mode,{label:string,icon:string,items:NavItem[]}>={
  series:{label:'Series',icon:'tv',items:[{page:'series',label:'Series Library',icon:'grid'},{page:'seriesDiscover',label:'Discover',icon:'compass'},{page:'seriesSearch',label:'Global Search',icon:'search'},{page:'seriesSources',label:'Sources',icon:'plug'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'}]},
  movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'movieSources',label:'Sources',icon:'plug'},{page:'downloads',label:'Downloads',icon:'download'}]},
  // Music (features/music.tsx): it keeps playing in the other sections, from the small player.
- music:{label:'Music',icon:'music',items:[{page:'music',label:'Stations',icon:'radio'},{page:'musicLibrary',label:'My music',icon:'grid'},{page:'musicLists',label:'Playlists',icon:'list'}]}
+ music:{label:'Music',icon:'music',items:[{page:'music',label:'Stations',icon:'radio'},{page:'musicDiscover',label:'Discover',icon:'compass'},{page:'musicLibrary',label:'My music',icon:'grid'},{page:'musicLists',label:'Playlists',icon:'list'}]}
 }
 export const MODES=Object.keys(NAV) as Mode[]
 // Detail pages highlight their parent entry in the sidebar.
-export const PARENT:Record<string,string>={novel:'library',reader:'library',animeDetail:'anime',seriesDetail:'series',musicAlbum:'musicLibrary',musicList:'musicLists'}
-export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History',musicAlbum:'Album',musicList:'Playlist'}
+export const PARENT:Record<string,string>={novel:'library',reader:'library',animeDetail:'anime',seriesDetail:'series',musicAlbum:'musicLibrary',musicList:'musicLists',musicShow:'musicDiscover'}
+export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History',musicAlbum:'Album',musicList:'Playlist',musicShow:'Concert'}
 // One search on the PC: the sidebar's Search button (Ctrl K) leads to each section's source search.
 export const SEARCH_PAGES=new Set(['search','animeSearch','seriesSearch','movieSearch'])
 // Downloads, Local Videos and Internet Archive share one "Files" entry on the PC

@@ -14,7 +14,7 @@ const PAGES: [string, string][] = [
   ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'sources'], ['books', 'notes'],
   ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['movies', 'movies'], ['movies', 'localVideos'],
-  ['music', 'music'], ['music', 'musicLibrary'], ['music', 'musicLists'],
+  ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag21aaa', 'wcag22aa', 'best-practice']
 

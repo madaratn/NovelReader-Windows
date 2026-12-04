@@ -2230,6 +2230,31 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .mu-head h1{margin:0 0 6px;font-size:var(--fs-4xl);font-weight:800;line-height:1.1;letter-spacing:-.015em;overflow-wrap:anywhere}
 .mu-head p{margin:0 0 14px;color:var(--text-3)}
 .primary.mu-danger{background:var(--bg-danger-solid)!important}
+.mu-cov.mu-cov-logo{padding:5px;background-color:#fff;background-size:contain;background-origin:content-box}
+.mu-cov-big.mu-cov-logo{padding:22px}
+.mu-disc .mu-cov.mu-label.mu-cov-logo{padding:5.5%}
+/* Discover: radios, Audius, concerts */
+.mu-src-tabs{width:fit-content;margin:0 0 16px}
+.mu-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.mu-chips button{flex:none;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-pill);background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-sm);font-weight:600;white-space:nowrap;cursor:pointer}
+.mu-chips button:hover{background:var(--bg-active);color:var(--text)}
+.mu-chips button.on{border-color:var(--line-accent-strong);background:var(--bg-accent-soft);color:var(--text-accent-strong)}
+.mu-sub{margin:18px 0 4px;color:var(--text-strong);font-size:var(--fs-lg);font-weight:700}
+.mu-wait{display:flex;align-items:center;gap:10px}
+.mu-none>p{margin:0 0 10px}
+.mu-none>button{min-height:var(--h-sm);padding:0 16px}
+.mu-dur.mu-live-tag{color:var(--text-danger);font-size:var(--fs-xs);font-weight:700}
+a.mu-act{text-decoration:none}
+.mu-note a{color:var(--text-accent)}
+/* A radio plays live: no bar to move, a light that says so */
+.mu-seek-live{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.mu-live{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--text-2);font-size:var(--fs-sm);font-weight:700}
+.mu-live>span{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
+.mu-live.on{border-color:var(--line-danger);color:var(--text-danger)}
+.mu-live.on>span{background:currentColor;animation:mu-pulse 1.6s ease-in-out infinite}
+@keyframes mu-pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.mu-live.on>span{animation:none}}
+.mu-times-live{color:var(--text-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 /* The small player in the sidebar (PC) */
 .mu-mini{position:relative;flex:none;display:flex;align-items:center;gap:4px;margin:4px 0 8px;padding:6px 4px 8px 6px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-raised);overflow:hidden}
 .mu-mini-open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -2306,6 +2331,10 @@ body:has(.lib-undo) .book-import{bottom:88px}
  .mu-albums{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mu-tabs{width:100%}
  .mu-tabs button{flex:1;justify-content:center;min-height:44px}
+ .mu-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+ .mu-chips::-webkit-scrollbar{display:none}
+ .mu-chips button{min-height:40px}
+ .mu-none>button{min-height:44px}
  .mu-filter{flex-basis:100%;min-height:44px}
  .mu-tools select{min-height:44px}
  .mu-page .iconbtn,.mu-sheet .iconbtn,.mu-np-top .iconbtn,.mu-np-meta .iconbtn,.mu-bar-phone .iconbtn{width:44px;height:44px}

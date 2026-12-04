@@ -13,7 +13,7 @@ const PAGES: [string, string][] = [
   ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'], ['series', 'seriesSources'],
   ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'movieSources'], ['movies', 'localVideos'], ['movies', 'archive'],
-  ['music', 'music'], ['music', 'musicLibrary'], ['music', 'musicLists'],
+  ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 
 async function prepare(page: Page, view: 'posters' | 'list' = 'posters', lang: 'en' | 'fr' = 'en') {

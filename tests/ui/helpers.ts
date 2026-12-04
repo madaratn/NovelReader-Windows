@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
+import { mockMusicSources } from '../music-online-mock'
 // The version whose notes are packed in the interface: "What's new" stays closed in the tests.
 export const NOTES_VERSION = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
@@ -46,6 +47,8 @@ export async function setup(page: Page, s: Setup = {}) {
   // The offline translator's files (this repo's release): unavailable unless a test answers them
   // (tests/ui/offline-translate.spec.ts routes them again, which takes precedence).
   await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
+  // Online music (Discover): fixed answers (tests/music-online-mock.ts; a test can route them again).
+  await mockMusicSources(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(s.plugins ?? PLUGINS) }))
   await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/**', r => r.fulfill({ contentType: 'text/javascript', body: '/* plugin */' + ' '.repeat(80) }))
   const storage: Record<string, string> = { ...(s.storage || {}) }
@@ -66,6 +69,8 @@ export async function setup(page: Page, s: Setup = {}) {
     const vids = (videos || []).map((v: any, i: number) => ({ name: v.relPath.split('/').pop(), folder: 'D:/Videos', relPath: v.relPath, size: 1_000_000 * (i + 1), mtime: Date.now() - i * 86400_000, url: '/fixtures/' + (v.file || 'clip.webm') + '?v=' + encodeURIComponent(v.relPath), subtitles: v.subtitles || [] }))
     let folders = vids.length ? ['D:/Videos'] : []
     w.novelReader = {
+      // Online music goes through the PC's relay (nrstream://, electron/media-stream.cjs): here /__media.
+      mediaUrl: (u: string) => { (w.__media ||= []).push(String(u)); return '/__media?u=' + encodeURIComponent(String(u)) },
       searchPlugin: async (pl: any, q: string) => {
         w.__calls.search.push(pl.id)
         const n = Number(String(pl.id).replace(/\D/g, '')) || 0
