@@ -204,63 +204,85 @@ test('concerts: found, opened with their pieces in order, played; the recording\
   expect(errs).toEqual([])
 })
 
-test('in French', async ({ page }) => {
-  await open(page, { ...discover(), lang: 'fr' })
-  await expect(page.getByRole('heading', { name: 'Découvrir', level: 1 })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Radios' })).toBeVisible()
-  await expect(page.getByRole('group', { name: 'Où' }).getByRole('button', { name: 'Monde entier' })).toBeVisible()
-  await expect(row(page, 'Radio Alpha').locator('.mu-live-tag')).toHaveText('En direct')
-  await page.getByRole('tab', { name: 'Concerts' }).click()
-  await expect(page.getByRole('heading', { name: 'Les plus écoutés' })).toBeVisible()
+test.describe('in French', () => {
+  // (The time zone gives the country of the first radios: France here.)
+  test.use({ timezoneId: 'Europe/Paris' })
+  test('Discover in French', async ({ page }) => {
+    await open(page, { ...discover(), lang: 'fr' })
+    await expect(page.getByRole('heading', { name: 'Découvrir', level: 1 })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Radios' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Où' }).getByRole('button', { name: 'France' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('group', { name: 'Où' }).getByRole('button', { name: 'Monde entier' })).toBeVisible()
+    await expect(row(page, 'Radio Alpha').locator('.mu-live-tag')).toHaveText('En direct')
+    await page.getByRole('tab', { name: 'Concerts' }).click()
+    await expect(page.getByRole('heading', { name: 'Les plus écoutés' })).toBeVisible()
+  })
+})
+
+// Where the time zone names no country (UTC): no choice of place, the radios of the whole world.
+test.describe('no country', () => {
+  test.use({ timezoneId: 'UTC' })
+  test('Discover with a time zone that names no country: the radios of the whole world', async ({ page }) => {
+    const searches = asked(page, /\/json\/stations\/search/)
+    await open(page, discover())
+    await expect(rows(page)).toHaveCount(2)
+    await expect(page.getByRole('group', { name: 'Where' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Kind' })).toBeVisible()
+    expect(searches[0].searchParams.has('countrycode')).toBe(false)
+  })
 })
 
 // What only shows with the online sources (the tabs and chips, a live radio in the player, its menu,
 // a concert, a source that does not answer): WCAG 2.2 up to AAA, and nothing too small or cut.
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag21aaa', 'wcag22aa', 'best-practice']
-for (const [theme, size] of [['dark', 'window'], ['light', 'window'], ['dark', 'phone'], ['light', 'smallPhone']] as const) {
-  test(`accessibility (WCAG AAA) and fit, ${theme} theme, ${size} size: Discover, a live radio, a concert`, async ({ page }) => {
-    test.setTimeout(120_000)
-    const vp = SIZES[size], phone = vp.width <= 600
-    await page.setViewportSize(vp)
-    await setup(page, discover({ appTheme: theme }))
-    await page.goto('/')
-    const found: string[] = []
-    const check = async (where: string) => {
-      await page.waitForTimeout(350)
-      let a = new AxeBuilder({ page }).options({ checks: { 'label-content-name-mismatch': { options: { pixelThreshold: 2, occurrenceThreshold: 1e9 } } } } as any).withTags(TAGS)
-      if (await page.locator('[aria-modal="true"]').count()) a = a.include('[aria-modal="true"]')
-      for (const v of (await a.analyze()).violations) found.push(where + ' :: ' + v.id + ' :: ' + v.nodes.slice(0, 4).map(n => n.target.join(' ') + (v.id.startsWith('color-contrast') ? ' ' + JSON.stringify(n.any[0]?.data || {}) : '')).join(' | '))
-      for (const x of await allProblems(page, phone ? 44 : 24, { themes: true })) found.push(where + ' :: ' + x)
-    }
-    await expect(rows(page)).toHaveCount(2)
-    await check('radios')
-    await row(page, 'Radio Alpha').locator('.mu-row-main').click()
-    const bar = page.locator(phone ? '.mu-bar-phone' : '.mu-mini')
-    await expect(bar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible({ timeout: 15_000 })
-    await check('radios, one playing')
-    await bar.locator('.mu-mini-open').click()
-    await expect(player(page).locator('.mu-live')).toBeVisible()
-    expect(await player(page).evaluate(d => d.scrollHeight <= d.clientHeight + 1), 'the whole player on the screen').toBe(true)
-    await check('the player, a live radio')
-    await player(page).getByRole('button', { name: 'Actions for “Radio Alpha”' }).click()
-    await check('the menu of a radio')
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Close the player' }).click()
-    await bar.getByRole('button', { name: 'Pause', exact: true }).click()
-    await page.getByRole('tab', { name: 'Audius' }).click()
-    await expect(rows(page)).toHaveCount(2)
-    await check('Audius')
-    await page.getByRole('tab', { name: 'Concerts' }).click()
-    await expect(page.locator('.mu-page .mu-group')).toHaveCount(2)
-    await check('concerts')
-    await page.locator('.mu-page .mu-group', { hasText: 'The Band' }).click()
-    await expect(rows(page)).toHaveCount(2)
-    await check('a concert')
-    await page.getByRole('button', { name: '← Discover' }).click()
-    await mockMusicSources(page, { shows: 'fail' as any })
-    await page.getByRole('searchbox', { name: 'Search a concert' }).fill('nothing')
-    await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 })
-    await check('a source that does not answer')
-    expect(found, JSON.stringify(found, null, 1)).toEqual([])
-  })
-}
+test.describe('accessibility', () => {
+  // (With a country: the choice of place is checked too.)
+  test.use({ timezoneId: 'Africa/Tunis' })
+  for (const [theme, size] of [['dark', 'window'], ['light', 'window'], ['dark', 'phone'], ['light', 'smallPhone']] as const) {
+    test(`accessibility (WCAG AAA) and fit, ${theme} theme, ${size} size: Discover, a live radio, a concert`, async ({ page }) => {
+      test.setTimeout(120_000)
+      const vp = SIZES[size], phone = vp.width <= 600
+      await page.setViewportSize(vp)
+      await setup(page, discover({ appTheme: theme }))
+      await page.goto('/')
+      const found: string[] = []
+      const check = async (where: string) => {
+        await page.waitForTimeout(350)
+        let a = new AxeBuilder({ page }).options({ checks: { 'label-content-name-mismatch': { options: { pixelThreshold: 2, occurrenceThreshold: 1e9 } } } } as any).withTags(TAGS)
+        if (await page.locator('[aria-modal="true"]').count()) a = a.include('[aria-modal="true"]')
+        for (const v of (await a.analyze()).violations) found.push(where + ' :: ' + v.id + ' :: ' + v.nodes.slice(0, 4).map(n => n.target.join(' ') + (v.id.startsWith('color-contrast') ? ' ' + JSON.stringify(n.any[0]?.data || {}) : '')).join(' | '))
+        for (const x of await allProblems(page, phone ? 44 : 24, { themes: true })) found.push(where + ' :: ' + x)
+      }
+      await expect(rows(page)).toHaveCount(2)
+      await check('radios')
+      await row(page, 'Radio Alpha').locator('.mu-row-main').click()
+      const bar = page.locator(phone ? '.mu-bar-phone' : '.mu-mini')
+      await expect(bar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible({ timeout: 15_000 })
+      await check('radios, one playing')
+      await bar.locator('.mu-mini-open').click()
+      await expect(player(page).locator('.mu-live')).toBeVisible()
+      expect(await player(page).evaluate(d => d.scrollHeight <= d.clientHeight + 1), 'the whole player on the screen').toBe(true)
+      await check('the player, a live radio')
+      await player(page).getByRole('button', { name: 'Actions for “Radio Alpha”' }).click()
+      await check('the menu of a radio')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Close the player' }).click()
+      await bar.getByRole('button', { name: 'Pause', exact: true }).click()
+      await page.getByRole('tab', { name: 'Audius' }).click()
+      await expect(rows(page)).toHaveCount(2)
+      await check('Audius')
+      await page.getByRole('tab', { name: 'Concerts' }).click()
+      await expect(page.locator('.mu-page .mu-group')).toHaveCount(2)
+      await check('concerts')
+      await page.locator('.mu-page .mu-group', { hasText: 'The Band' }).click()
+      await expect(rows(page)).toHaveCount(2)
+      await check('a concert')
+      await page.getByRole('button', { name: '← Discover' }).click()
+      await mockMusicSources(page, { shows: 'fail' as any })
+      await page.getByRole('searchbox', { name: 'Search a concert' }).fill('nothing')
+      await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 })
+      await check('a source that does not answer')
+      expect(found, JSON.stringify(found, null, 1)).toEqual([])
+    })
+  }
+})

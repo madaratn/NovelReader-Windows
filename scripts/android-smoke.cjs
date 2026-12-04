@@ -613,17 +613,20 @@ async function connect() {
         const on = await wait(playing, 45000)
         return { [src]: on ? 'plays: ' + title() + ' (' + Math.round((Date.now() - t) / 1000) + ' s)' : 'did not play: ' + title() + ' ' + ((document.querySelector('.mu-toast') || {}).textContent || '') }
       }
-      const pick = id => { const b = document.getElementById('mu-src-' + id); if (b) b.click(); return !!b }
+      // A source's tab: its panel, drawn again (the last tab's list is gone), before anything is looked for.
+      const pick = async id => { const b = document.getElementById('mu-src-' + id); if (!b) return false; b.click(); return !!await wait(() => document.querySelector('#mu-src-panel[aria-labelledby="mu-src-' + id + '"]'), 10000) }
       out.radios = await listed()
       if (out.radios === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'radio'))
-      if (!pick('audius')) return { ...out, error: 'no Audius tab' }
+      if (!await pick('audius')) return { ...out, error: 'no Audius tab' }
       out.audius = await listed()
       if (out.audius === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'track'))
-      if (!pick('ia')) return { ...out, error: 'no Concerts tab' }
+      if (!await pick('ia')) return { ...out, error: 'no Concerts tab' }
       out.concerts = await listed()
       if (out.concerts === 'listed') {
-        document.querySelector('.mu-page .mu-group').click()
-        const ready = await wait(() => document.querySelector('.mu-page .mu-row') || document.querySelector('.mu-page [role=alert]'), 40000)
+        const show = document.querySelector('.mu-page .mu-group')
+        if (!show) return { ...out, error: 'no concert to open' }
+        show.click()
+        const ready = await wait(() => document.querySelector('.mu-page .mu-head') && (document.querySelector('.mu-page .mu-row') || document.querySelector('.mu-page [role=alert]')), 40000)
         out.concert = ready ? (ready.getAttribute('role') === 'alert' ? 'does not answer' : 'opened') : 'nothing shown'
         if (out.concert === 'opened') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'concertPiece'))
       }
