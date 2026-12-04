@@ -591,6 +591,55 @@ async function connect() {
     console.error('Music did not keep playing with the screen off on Android'); process.exit(1)
   }
 
+  // ---- Online music (Music › Discover) with the real services: a radio (Radio Browser), a track
+  // (Audius) and a concert (Internet Archive), each played from its own address by the WebView.
+  // The services are not ours: what they answer is only reported; the page must show either
+  // their answer or that they do not answer. ----
+  const online = {}
+  try {
+    online.result = await Promise.race([sleep(200000).then(() => ({ error: 'no answer in 200 s' })), evaluate(async () => {
+      const wait = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await new Promise(r => setTimeout(r, 300))) { const x = f(); if (x) return x } return null }
+      const out = {}
+      const tab = document.querySelector('.m-bottom .m-tab[aria-label="Discover"], .m-bottom .m-tab[aria-label="Découvrir"]')
+      if (!tab) return { error: 'no Discover tab' }
+      tab.click()
+      const playing = () => document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Pause"]')
+      const title = () => ((document.querySelector('.mu-bar-phone .mu-mini-text b') || {}).textContent || '')
+      const listed = async () => { const x = await wait(() => document.querySelector('.mu-page .mu-row, .mu-page .mu-group') || document.querySelector('.mu-page [role=alert]'), 40000); return !x ? 'nothing shown' : x.getAttribute('role') === 'alert' ? 'does not answer' : 'listed' }
+      const play = async (sel, src) => {
+        const pause = playing(); if (pause) { pause.click(); await new Promise(r => setTimeout(r, 800)) }
+        const el = document.querySelector(sel); if (!el) return { [src]: 'nothing to play' }
+        const t = Date.now(); el.click()
+        const on = await wait(playing, 45000)
+        return { [src]: on ? 'plays: ' + title() + ' (' + Math.round((Date.now() - t) / 1000) + ' s)' : 'did not play: ' + title() + ' ' + ((document.querySelector('.mu-toast') || {}).textContent || '') }
+      }
+      // A source's tab: its panel, drawn again (the last tab's list is gone), before anything is looked for.
+      const pick = async id => { const b = document.getElementById('mu-src-' + id); if (!b) return false; b.click(); return !!await wait(() => document.querySelector('#mu-src-panel[aria-labelledby="mu-src-' + id + '"]'), 10000) }
+      out.radios = await listed()
+      if (out.radios === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'radio'))
+      if (!await pick('audius')) return { ...out, error: 'no Audius tab' }
+      out.audius = await listed()
+      if (out.audius === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'track'))
+      if (!await pick('ia')) return { ...out, error: 'no Concerts tab' }
+      out.concerts = await listed()
+      if (out.concerts === 'listed') {
+        const show = document.querySelector('.mu-page .mu-group')
+        if (!show) return { ...out, error: 'no concert to open' }
+        show.click()
+        const ready = await wait(() => document.querySelector('.mu-page .mu-head') && (document.querySelector('.mu-page .mu-row') || document.querySelector('.mu-page [role=alert]')), 40000)
+        out.concert = ready ? (ready.getAttribute('role') === 'alert' ? 'does not answer' : 'opened') : 'nothing shown'
+        if (out.concert === 'opened') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'concertPiece'))
+      }
+      const pause = playing(); if (pause) pause.click()
+      return out
+    })])
+  } catch (e) { online.error = String(e && e.message || e).slice(0, 300) }
+  console.log('online music:', JSON.stringify(online))
+  const shown = x => x === 'listed' || x === 'does not answer'
+  if (online.error || !online.result || online.result.error || !shown(online.result.radios) || !shown(online.result.audius) || !shown(online.result.concerts)) {
+    console.error('The Discover page of the music did not show its sources on Android'); process.exit(1)
+  }
+
   // Cast: the engine looks for TVs on the network (none on the emulator; must not fail).
   const cs = await evaluate(async () => { const t = Date.now(); try { const l = await window.novelReader.castScan(); return { ok: true, tvs: l.length, seconds: Math.round((Date.now() - t) / 1000) } } catch (e) { return { ok: false, error: String(e.message || e) } } })
   console.log('cast scan:', JSON.stringify(cs))

@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('novelReader',{
  searchPlugin:(plugin,query)=>ipcRenderer.invoke('plugin:search',{plugin,query}),
+ // Online music: the local address that brings it (nrstream://, electron/media-stream.cjs).
+ mediaUrl:(url)=>'nrstream://audio/?u='+encodeURIComponent(String(url||'')),
  translate:(o)=>ipcRenderer.invoke('translate:batch',o),
  translatorFetch:(url)=>ipcRenderer.invoke('translator:fetch',url),
  onTranslatorProgress:(cb)=>{const h=(_e,p)=>cb(p);ipcRenderer.on('translator:progress',h);return()=>ipcRenderer.removeListener('translator:progress',h)},

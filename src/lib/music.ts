@@ -4,6 +4,8 @@
 //  - My music: audio files the person adds, copied into this device's storage (IndexedDB
 //    "nr-music": the file, what its tags say, its cover). A file is "t:<id>", the id made from its
 //    name and size, so a file added again finds its place back in the lists.
+//  - Pieces of the online sources (src/lib/music-online.ts: radios, Audius, concerts): "r:", "a:",
+//    "ia:" keys; what is known of those kept in a list or the queue is saved with the lists.
 //  - Liked pieces, playlists, the volume and what was playing: localStorage "music" (so the app's
 //    backups carry them; the files themselves stay on the device).
 // One <audio> element plays everything and keeps playing from page to page, while reading too.
@@ -11,6 +13,7 @@
 // (PC), the notification controls (phone, MediaPlugin.java) drive it while it plays.
 import{describe as engineDescribe,renderAsync,IDS,type MusicLang}from'./music-engine'
 import{readTags}from'./music-tags'
+import{isOnlineKey,radioPlayed,type OnlineItem}from'./music-online'
 import{mediaOwner,claimMedia,leaveMedia}from'./media-owner'
 import{getLang,t,plural}from'../i18n'
 
@@ -22,8 +25,8 @@ const PALS:[string,string,string][]=[['#1F3A5F','#F4B942','#F1ECE1'],['#E4572E',
 export const suggest=()=>{const h=new Date().getHours();return h<5?'rain':h<9?'guitar':h<12?'piano':h<17?'lofi':h<20?'house':h<22?'synth':'ambient'}
 
 export type Track={id:string,name:string,size:number,type:string,at:number,ix:number,title:string,artist:string,album:string,aa:string,no:number,year:number,dur:number,art:string|null,peaks:Uint8Array|null,np?:number}
-export type Desc={gone?:boolean,title:string,sub:string,dur:number,track?:Track,gen?:{st:string,seed:number,sub:string}}
-export type Ctx={type:'station',id:string}|{type:'album'|'artist',name:string,key:string}|{type:'list',id:string}|{type:'liked'}|{type:'lib'}|{type:'queue'}
+export type Desc={gone?:boolean,title:string,sub:string,dur:number,track?:Track,gen?:{st:string,seed:number,sub:string},online?:OnlineItem}
+export type Ctx={type:'station',id:string}|{type:'album'|'artist',name:string,key:string}|{type:'list',id:string}|{type:'liked'}|{type:'lib'}|{type:'queue'}|{type:'src',name:string}|{type:'show',id:string,name:string}
 export type Playlist={id:string,name:string,items:string[]}
 export type PlayState='idle'|'loading'|'playing'|'paused'
 
@@ -138,21 +141,34 @@ const DB=(()=>{
 })()
 
 // ---- Saved state (localStorage "music") ------------------------------------------------
-const S={liked:[] as string[],lists:[] as Playlist[],names:{} as Record<string,string>,vol:1,repeat:'off' as 'off'|'all'|'one',shuffle:false,last:null as any}
-const goodKey=(k:any)=>typeof k==='string'&&k.length<80
+const S={liked:[] as string[],lists:[] as Playlist[],names:{} as Record<string,string>,online:{} as Record<string,OnlineItem>,vol:1,repeat:'off' as 'off'|'all'|'one',shuffle:false,last:null as any}
+// (A concert's piece has the item and file names of archive.org in its key.)
+const goodKey=(k:any)=>typeof k==='string'&&k.length<400
 function loadState(){
  try{const j=JSON.parse(localStorage.getItem('music')||'null');if(!j||typeof j!=='object')return
   if(Array.isArray(j.liked))S.liked=j.liked.filter(goodKey).slice(0,5000)
   if(Array.isArray(j.lists))S.lists=j.lists.filter((x:any)=>x&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.items)).slice(0,300).map((x:any)=>({id:x.id.slice(0,40),name:x.name.slice(0,80),items:x.items.filter(goodKey).slice(0,5000)}))
   if(j.names&&typeof j.names==='object')for(const k in j.names)if(typeof j.names[k]==='string'&&goodKey(k))S.names[k]=j.names[k].slice(0,300)
+  if(j.online&&typeof j.online==='object')for(const k in j.online){const o=cleanOnline(j.online[k]);if(o&&o.k===k&&goodKey(k))S.online[k]=o}
   if(typeof j.vol==='number')S.vol=clamp(j.vol,0,1)
   if(j.repeat==='all'||j.repeat==='one')S.repeat=j.repeat
   S.shuffle=!!j.shuffle
   if(j.last&&Array.isArray(j.last.q))S.last=j.last
  }catch{}
 }
-// The titles of files kept in lists: shown even when the file is no longer on the device.
-function keepNames(){const used=new Set(S.liked);for(const l of S.lists)for(const k of l.items)used.add(k);const n:Record<string,string>={};for(const k of used){if(k[0]!=='t')continue;const x=L.tracks.get(k.slice(2));if(x)n[k]=x.title;else if(S.names[k])n[k]=S.names[k]}S.names=n}
+// The titles of files kept in lists: shown even when the file is no longer on the device. And what is
+// known of the online pieces kept in lists or in the queue: they play again after a restart.
+function keepNames(){const used=new Set(S.liked);for(const l of S.lists)for(const k of l.items)used.add(k);const n:Record<string,string>={};for(const k of used){if(k[0]!=='t')continue;const x=L.tracks.get(k.slice(2));if(x)n[k]=x.title;else if(S.names[k])n[k]=S.names[k]}S.names=n
+ const on:Record<string,OnlineItem>={},keep=(k:string)=>{if(!isOnlineKey(k)||on[k])return;const o=onlineOf(k);if(o)on[k]=o}
+ for(const k of used)keep(k);if(S.last)for(const k of(S.last.q||[]).slice(0,500))keep(k);S.online=on}
+// ---- Online pieces (src/lib/music-online.ts): what the Discover page found, and what lists keep --
+const OM=new Map<string,OnlineItem>()
+const cleanOnline=(o:any):OnlineItem|null=>{if(!o||typeof o!=='object'||typeof o.k!=='string'||!isOnlineKey(o.k)||!/^(radio|audius|ia)$/.test(o.src)||typeof o.title!=='string'||!/^https?:\/\//.test(String(o.url)))return null
+ const s=(x:any,m=300)=>typeof x==='string'?x.slice(0,m):''
+ return{k:o.k,src:o.src,title:s(o.title,160),artist:s(o.artist,120),sub:s(o.sub),facts:s(o.facts),art:/^https?:\/\//.test(String(o.art))?s(o.art,1000):'',dur:Math.max(0,Number(o.dur)||0),url:s(o.url,1000),page:/^https?:\/\//.test(String(o.page))?s(o.page,1000):'',live:o.live===true}}
+export function onlineOf(k:string):OnlineItem|undefined{return OM.get(k)||S.online[k]}
+/** Pieces found online (a search, a concert): they can be played, liked and put in lists. */
+export function rememberOnline(items:OnlineItem[]){for(const o of items)OM.set(o.k,o)}
 let saveTimer:any=0
 function saveNow(){clearTimeout(saveTimer);saveTimer=0;if(!started)return;snapshotLast();if(libReady)keepNames();try{localStorage.setItem('music',JSON.stringify(S))}catch{}}
 const save=()=>{if(!saveTimer)saveTimer=setTimeout(saveNow,250)}
@@ -162,6 +178,7 @@ const L={tracks:new Map<string,Track>(),list:[] as Track[],arts:new Set<string>(
 let libReady=false
 const sortLib=()=>{L.list=[...L.tracks.values()].sort((a,b)=>(b.at-a.at)||(a.ix-b.ix))}
 export function desc(k:string):Desc{
+ if(isOnlineKey(k)){const o=onlineOf(k);return o?{title:o.title,sub:o.sub,dur:o.dur,online:o}:{gone:true,title:S.names[k]||t('Piece not found'),sub:'',dur:0}}
  if(k[0]==='t'){
   const x=L.tracks.get(k.slice(2))
   if(!x)return{gone:true,title:S.names[k]||t('Missing file'),sub:t('No longer on this device: add the file again'),dur:0}
@@ -178,10 +195,13 @@ function artUrl(key:string,size:'full'|'thumb'){
  p=DB.getArt(key).then(a=>{const b=a&&(size==='full'?a.full:a.thumb),u=b?URL.createObjectURL(b):null;artUrls.set(ck,u);artWait.delete(ck);return u},()=>{artWait.delete(ck);return null})
  artWait.set(ck,p);return p
 }
+/** The drawn cover of an online piece: under its picture (shown when that one does not load). */
+export function onlineFallback(o:OnlineItem,big=false){const s=o.src==='radio'?o.title:o.artist||o.title;return coverURL('o:'+s,PALS[hash(s)%PALS.length],big?480:96)}
 /** A cover at once when it is known (a drawn one, or a picture already read), else undefined. */
 export function coverNow(k:string,big=false):string|null|undefined{
  const d=desc(k)
  if(d.gen)return coverURL(k,STATION_PAL[d.gen.st],big?480:96)
+ if(d.online)return d.online.art||onlineFallback(d.online,big)
  if(!d.track)return null
  if(!d.track.art)return fallbackCover(d.track,big)
  const u=artUrls.get(d.track.art+'|'+(big?'full':'thumb'));return u===undefined?undefined:u||fallbackCover(d.track,big)
@@ -262,14 +282,20 @@ async function removeTrack(id:string){
 async function clearLibrary(){
  try{await DB.clear()}catch{}
  L.tracks.clear();L.arts.clear();L.list=[];for(const u of artUrls.values())if(u)URL.revokeObjectURL(u);artUrls.clear()
- if(P.cur?.k[0]==='t')stopAll();else{P.q=P.q.filter(k=>k[0]==='g');P.base=P.base.filter(k=>k[0]==='g');P.i=P.cur?Math.max(0,P.q.indexOf(P.cur.k)):-1}
+ if(P.cur?.k[0]==='t')stopAll();else{P.q=P.q.filter(k=>k[0]!=='t');P.base=P.base.filter(k=>k[0]!=='t');P.i=P.cur?Math.max(0,P.q.indexOf(P.cur.k)):-1}
  save();emit();toast(t('Your music files were removed from this device.'))
 }
+
+// The PC's page plays only local media: its bridge gives a local address that brings the online one
+// (nrstream:, electron/media-stream.cjs). The phone plays the address itself.
+function mediaUrl(u:string){const f=(window as any).novelReader?.mediaUrl;try{return typeof f==='function'?String(f(u)):u}catch{return u}}
 
 // ---- The player ----------------------------------------------------------------------------
 const A:HTMLAudioElement=typeof Audio!=='undefined'?new Audio():({} as any)
 A.preload='auto'
 type Cur=Desc&{k:string,peaks:Uint8Array|null}
+// A radio plays live: nowhere to go to in it (the system's controls must not try).
+const canSeek=()=>P.loaded&&!P.cur?.online?.live
 const P={q:[] as string[],base:[] as string[],i:-1,ctx:null as Ctx|null,cur:null as Cur|null,state:'idle' as PlayState,tok:0,objUrl:null as string|null,unlocked:false,fails:0,seekTo:0,loaded:false,prog:0,resumeAt:0}
 const sleep={at:0,track:false}
 // A silent sound started by the click itself: phones only let a click start sound, and the piece
@@ -308,6 +334,8 @@ async function load(i:number,opt:{seek?:number,auto?:boolean}={}){
  let url='',own=false
  try{
   if(k[0]==='t'){const b=await DB.getBlob(k.slice(2));if(!b)throw Error('absent');url=URL.createObjectURL(b);own=true}
+  // A radio: Radio Browser counts the play and gives the station's address of the moment (4 s at most).
+  else if(P.cur.online){const o=P.cur.online;url=mediaUrl(o.src==='radio'?(await Promise.race([radioPlayed(k),new Promise<string>(r=>setTimeout(()=>r(''),4000))]))||o.url:o.url)}
   else{const e=await Pieces.get(k,p=>{if(tok===P.tok){P.prog=p;emit()}});url=e.url!;if(tok===P.tok&&P.cur){P.cur.peaks=e.peaks;P.cur.dur=e.dur}}
  }catch(e){if(tok===P.tok)fail(e,tok);return}
  if(tok!==P.tok){if(own)URL.revokeObjectURL(url);return}
@@ -324,7 +352,8 @@ function doPlay(){
 function fail(e:any,tok:number){
  const c=P.cur,name=c?c.title:'',absent=e==='absent'||e?.message==='absent'
  P.fails++;P.state='paused';if(silent()){try{A.pause();A.removeAttribute('src');A.load()}catch{};P.unlocked=false}emit();mediaUpdate(true)
- toast(c?.gen?t('The piece could not be composed. Start the station again.'):absent?t('“{title}” is no longer on this device. Add the file again to find it back.',{title:name}):t('“{title}” cannot be played: the file is damaged, or in a format this device does not read.',{title:name}),5200)
+ const on=c?.online
+ toast(c?.gen?t('The piece could not be composed. Start the station again.'):on?(on.src==='radio'?t('“{title}” does not answer right now.',{title:name}):absent?t('“{title}” is no longer known: find it again in Discover.',{title:name}):t('“{title}” cannot be played now: check the connection, or try again later.',{title:name})):absent?t('“{title}” is no longer on this device. Add the file again to find it back.',{title:name}):t('“{title}” cannot be played: the file is damaged, or in a format this device does not read.',{title:name}),5200)
  if(P.fails<3&&c&&!c.gen&&P.i+1<P.q.length)setTimeout(()=>{if(tok===P.tok){P.unlocked=true;load(P.i+1)}},1100)
 }
 function next(auto=false){
@@ -372,7 +401,7 @@ function fadeOutPause(){
 function snapshotLast(){if(!P.cur||!P.q.length){S.last=null;return}S.last={q:P.q.slice(0,3000),base:P.base.slice(0,3000),i:P.i,ctx:P.ctx,pos:P.loaded?A.currentTime||0:P.resumeAt||0}}
 function restore(){
  const l=S.last;if(!l||!Array.isArray(l.q)||!l.q.length)return
- const ok=(k:any)=>typeof k==='string'&&(k[0]==='g'?validGen(k):k[0]==='t'&&L.tracks.has(k.slice(2)))
+ const ok=(k:any)=>typeof k==='string'&&(k[0]==='g'?validGen(k):isOnlineKey(k)?!!onlineOf(k):k[0]==='t'&&L.tracks.has(k.slice(2)))
  const want=l.q[l.i],q=l.q.filter(ok);if(!q.length||!ok(want))return
  P.q=q;P.base=Array.isArray(l.base)?l.base.filter(ok):q.slice();P.i=Math.max(0,q.indexOf(want))
  const c=l.ctx;P.ctx=c&&typeof c==='object'&&typeof c.type==='string'&&(c.type!=='station'||STATION_IDS.includes(c.id))?c:{type:'queue'}
@@ -408,8 +437,10 @@ let nativeSub:any=null,lastPush=0
 // The cover for the phone's notification and lock screen, as a picture in a data: address: made
 // once per piece, and sent once per piece (MediaPlugin keeps it).
 let artOf:{k:string,p:Promise<string>}|null=null,artSent=''
+export function artistOf(d:Desc){return d.track?d.track.artist||t('Unknown artist'):d.online?d.online.artist:d.gen?stationName(d.gen.st):''}
 function notifArt(k:string){
- if(artOf?.k!==k)artOf={k,p:coverOf(k,true).then(u=>!u?'':u.startsWith('data:')?u:fetch(u).then(r=>r.blob()).then(b=>new Promise<string>(ok=>{const f=new FileReader();f.onload=()=>ok(typeof f.result==='string'?f.result:'');f.onerror=()=>ok('');f.readAsDataURL(b)}))).catch(()=>'')}
+ // (An online picture goes as its address: the phone downloads it itself.)
+ if(artOf?.k!==k)artOf={k,p:coverOf(k,true).then(u=>!u?'':u.startsWith('data:')||/^https?:/.test(u)?u:fetch(u).then(r=>r.blob()).then(b=>new Promise<string>(ok=>{const f=new FileReader();f.onload=()=>ok(typeof f.result==='string'?f.result:'');f.onerror=()=>ok('');f.readAsDataURL(b)}))).catch(()=>'')}
  return artOf.p
 }
 // background: the phone keeps the music going with the screen off (MediaPlugin.PlaybackService).
@@ -419,7 +450,7 @@ function mediaUpdate(force=false){
  if(ms)try{ms.playbackState=P.state==='playing'?'playing':'paused'}catch{}
  const plugin=native(),now=Date.now();if(!plugin?.update||(!force&&now-lastPush<5000))return;lastPush=now
  notifArt(c.k).then(art=>{if(P.cur!==c||!mine())return
-  const o:any={title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),playing:P.state==='playing',position:P.loaded?A.currentTime||0:0,duration:isFinite(A.duration)?A.duration:c.dur||0,hasNext:true,hasPrev:true,background:true}
+  const o:any={title:c.title,artist:artistOf(c),playing:P.state==='playing',position:P.loaded&&!c.online?.live?A.currentTime||0:0,duration:c.online?.live?0:isFinite(A.duration)?A.duration:c.dur||0,hasNext:true,hasPrev:true,background:true}
   if(artSent!==c.k){o.art=art;artSent=c.k}
   plugin.update(o)?.catch?.(()=>{})})
 }
@@ -429,10 +460,12 @@ function takeMedia(){
  if(ms){
   const set=(n:string,f:any)=>{try{ms.setActionHandler(n,f)}catch{}}
   set('play',()=>{if(P.state!=='playing')toggle()});set('pause',()=>pause());set('nexttrack',()=>next());set('previoustrack',()=>prev())
-  set('seekto',(d:any)=>{if(P.loaded&&typeof d?.seekTime==='number'){A.currentTime=d.seekTime;emitTime()}})
-  set('seekbackward',()=>{if(P.loaded)A.currentTime=Math.max(0,A.currentTime-10)});set('seekforward',()=>{if(P.loaded)A.currentTime=Math.min(A.duration||0,A.currentTime+10)})
+  set('seekto',(d:any)=>{if(canSeek()&&typeof d?.seekTime==='number'){A.currentTime=d.seekTime;emitTime()}})
+  set('seekbackward',()=>{if(canSeek())A.currentTime=Math.max(0,A.currentTime-10)});set('seekforward',()=>{if(canSeek())A.currentTime=Math.min(A.duration||0,A.currentTime+10)})
   const M=(window as any).MediaMetadata
-  if(M){const put=(art:string|null)=>{if(P.cur!==c)return;try{ms.metadata=new M({title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),album:c.track?c.track.album||'':'NovelReader',artwork:art?[{src:art,sizes:'480x480',type:/^data:image\/png/.test(art)?'image/png':'image/jpeg'}]:[]})}catch{}};put(null);coverOf(c.k,true).then(put)}
+  if(M){const put=(art:string|null)=>{if(P.cur!==c)return;try{ms.metadata=new M({title:c.title,artist:artistOf(c),album:c.track?c.track.album||'':c.online?.src==='ia'?c.online.sub:'NovelReader',artwork:art?[/^data:/.test(art)?{src:art,sizes:'480x480',type:/^data:image\/png/.test(art)?'image/png':'image/jpeg'}:{src:art}]:[]})}catch{}};put(null);coverOf(c.k,true).then(put)
+   // A radio is live: the panel shows no length (nor the last piece's).
+   if(c.online?.live)try{ms.setPositionState?.()}catch{}}
  }
  const plugin=native()
  // Play and Pause say what they want (headphones taken off also send Pause; calls and other apps: the
@@ -440,7 +473,7 @@ function takeMedia(){
  if(plugin?.addListener&&!nativeSub){const r=plugin.addListener('action',(e:any)=>{if(!mine())return;const a=String(e?.action||'')
   if(a==='play'){if(P.state!=='playing')toggle()}else if(a==='pause')pause();else if(a==='next')next();else if(a==='prev')prev()
   else if(a==='forward'||a==='backward'){if(P.loaded)A.currentTime=Math.max(0,Math.min(A.duration||0,A.currentTime+(a==='forward'?10:-10)))}
-  else if(a==='seek'&&typeof e?.position==='number'&&P.loaded){A.currentTime=e.position;emitTime()}});nativeSub=Promise.resolve(r)}
+  else if(a==='seek'&&typeof e?.position==='number'&&canSeek()){A.currentTime=e.position;emitTime()}});nativeSub=Promise.resolve(r)}
  artSent='';mediaUpdate(true)
 }
 function releaseMedia(){
@@ -458,7 +491,7 @@ if(typeof window!=='undefined'&&A.addEventListener){
  A.addEventListener('playing',()=>{if(silent())return;P.state='playing';P.fails=0;emit();prerenderNext();takeMedia();const x=P.cur?.track;if(x&&!x.peaks)setTimeout(()=>{if(P.cur?.track===x&&P.state==='playing')computePeaks(x)},2500)})
  A.addEventListener('pause',()=>{if(silent()||P.state==='loading'||A.ended)return;P.state='paused';emit();mediaUpdate(true);saveNow()})
  A.addEventListener('ended',()=>{if(silent())return;onEnded()})
- A.addEventListener('timeupdate',()=>{if(silent())return;emitTime();const now=Date.now(),ms:any=(navigator as any).mediaSession;if(mine()&&ms?.setPositionState&&P.loaded&&isFinite(A.duration)&&now-lastPos>2000){lastPos=now;try{ms.setPositionState({duration:A.duration,position:Math.min(A.currentTime,A.duration),playbackRate:1})}catch{}}mediaUpdate()})
+ A.addEventListener('timeupdate',()=>{if(silent())return;emitTime();const now=Date.now(),ms:any=(navigator as any).mediaSession;if(mine()&&ms?.setPositionState&&canSeek()&&isFinite(A.duration)&&now-lastPos>2000){lastPos=now;try{ms.setPositionState({duration:A.duration,position:Math.min(A.currentTime,A.duration),playbackRate:1})}catch{}}mediaUpdate()})
  A.addEventListener('loadedmetadata',()=>{if(silent())return;if(P.seekTo>0&&isFinite(A.duration))try{A.currentTime=Math.min(P.seekTo,Math.max(0,A.duration-2))}catch{};P.seekTo=0})
  A.addEventListener('durationchange',()=>{if(silent()||!P.cur)return;const d=A.duration;if(!isFinite(d)||d<=0)return;P.cur.dur=d;const x=P.cur.track;if(x&&Math.abs((x.dur||0)-d)>1){x.dur=d;DB.putTrack(x).catch(()=>{})}emitTime()})
  A.addEventListener('error',()=>{if(silent()||!P.loaded||!A.getAttribute('src'))return;fail(A.error,P.tok)})
@@ -505,8 +538,10 @@ export const music={
  // player
  cur:()=>P.cur,state:()=>P.state,ctx:()=>P.ctx,progress:()=>P.prog,queue:()=>({items:P.q,at:P.i}),
  time:()=>P.loaded?A.currentTime||0:P.resumeAt||0,
- duration:()=>(P.loaded&&isFinite(A.duration)&&A.duration>0?A.duration:P.cur?.dur)||0,
- seek(sec:number){if(!P.cur)return;const d=music.duration();if(P.loaded)try{A.currentTime=clamp(sec,0,Math.max(0,d-0.25))}catch{}else P.resumeAt=clamp(sec,0,d);emitTime();save()},
+ duration:()=>P.cur?.online?.live?0:(P.loaded&&isFinite(A.duration)&&A.duration>0?A.duration:P.cur?.dur)||0,
+ // A radio plays live: no length, no place to go to.
+ live:()=>!!P.cur?.online?.live,
+ seek(sec:number){if(!P.cur||P.cur.online?.live)return;const d=music.duration();if(P.loaded)try{A.currentTime=clamp(sec,0,Math.max(0,d-0.25))}catch{}else P.resumeAt=clamp(sec,0,d);emitTime();save()},
  volume:()=>S.vol,setVolume(v:number){S.vol=clamp(v,0,1);try{A.volume=S.vol}catch{};save();emit()},
  shuffle:()=>S.shuffle,setShuffle,repeat:()=>S.repeat,cycleRepeat,
  playStation:(id:string)=>{start();playStation(id)},playKeys:(keys:string[],start0:number,ctx:Ctx)=>{start();playKeys(keys,start0,ctx)},
