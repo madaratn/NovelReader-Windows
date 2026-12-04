@@ -140,23 +140,29 @@ test('Audius: trending by genre, and search, always with the app name', async ()
 test('concerts: the search asks the Live Music Archive only', async () => {
   asked.length = 0
   answer = () => ({ status: 200, body: { response: { docs: [
-    { identifier: 'gd1977-05-08.sbd.hicks.4982.sbeok.shnf', title: 'Grateful Dead Live at Barton Hall on 1977-05-08', creator: 'Grateful Dead', date: '1977-05-08T00:00:00Z', venue: 'Barton Hall, Cornell University' },
+    { identifier: 'gd1977-05-08.sbd.hicks.4982.sbeok.shnf', title: 'Grateful Dead Live at Barton Hall on 1977-05-08', creator: 'Grateful Dead', date: '1977-05-08T00:00:00Z', venue: 'Barton Hall, Cornell University', mediatype: 'etree' },
+    { identifier: 'GratefulDead', title: 'Grateful Dead', mediatype: 'collection' },
     { identifier: '../etc', title: 'x' }
   ] } } })
   const shows = await searchShows('Grateful Dead 1977 <script>')
   assert.strictEqual(shows.length, 1)
   assert.deepStrictEqual(shows[0], { id: 'gd1977-05-08.sbd.hicks.4982.sbeok.shnf', title: 'Grateful Dead Live at Barton Hall on 1977-05-08', artist: 'Grateful Dead', date: '1977-05-08', place: 'Barton Hall, Cornell University', art: 'https://archive.org/services/img/gd1977-05-08.sbd.hicks.4982.sbeok.shnf' })
   const q = new URL(asked[0]).searchParams
-  assert.strictEqual(q.get('q'), 'collection:etree AND (Grateful Dead 1977  script)')
+  // Recordings only, not the bands' pages of the archive.
+  assert.strictEqual(q.get('q'), 'collection:etree AND mediatype:etree AND (Grateful Dead 1977  script)')
+  assert.deepStrictEqual(q.getAll('fl[]'), ['identifier,title,creator,date,venue,coverage,mediatype'])
   assert.strictEqual(q.get('output'), 'json')
   await searchShows('')
-  assert.strictEqual(new URL(asked[1]).searchParams.get('q'), 'collection:etree')
+  assert.strictEqual(new URL(asked[1]).searchParams.get('q'), 'collection:etree AND mediatype:etree')
   assert.strictEqual(showOf({ identifier: 'a b' }), null)
+  assert.strictEqual(showOf({ identifier: 'GratefulDead', mediatype: 'collection' }), null)
+  assert.ok(showOf({ identifier: 'gd77-05-08.sbd' }), 'no mediatype given: kept')
 })
 
 test('lengths: seconds, or minutes and seconds', () => {
   assert.strictEqual(seconds('312.45'), 312.45)
   assert.strictEqual(seconds('5:12'), 312)
+  assert.strictEqual(seconds('06:21'), 381)
   assert.strictEqual(seconds('1:02:03'), 3723)
   assert.strictEqual(seconds(98), 98)
   for (const x of ['', 'abc', null, undefined, '5:7', '-3']) assert.strictEqual(seconds(x), 0, String(x))

@@ -17,8 +17,10 @@ export const TRACKS = [
   { id: 'L0fi2', title: 'Paper Moon', duration: 181, genre: 'Lo-Fi', permalink: '/otherartist/paper-moon', user: { name: 'Other Artist' }, artwork: {}, is_streamable: true }
 ]
 export const SHOWS = [
-  { identifier: 'band1990-06-01.sbd', title: 'The Band Live at The Hall on 1990-06-01', creator: 'The Band', date: '1990-06-01T00:00:00Z', venue: 'The Hall' },
-  { identifier: 'other1985-01-02', title: 'Other Group Live in Paris', creator: 'Other Group', date: '1985-01-02', coverage: 'Paris, France' }
+  { identifier: 'band1990-06-01.sbd', title: 'The Band Live at The Hall on 1990-06-01', creator: 'The Band', date: '1990-06-01T00:00:00Z', venue: 'The Hall', mediatype: 'etree' },
+  // A band's own page in the archive: not a recording, never listed.
+  { identifier: 'TheBand', title: 'The Band', mediatype: 'collection' },
+  { identifier: 'other1985-01-02', title: 'Other Group Live in Paris', creator: 'Other Group', date: '1985-01-02', coverage: 'Paris, France', mediatype: 'etree' }
 ]
 export const SHOW_META = {
   metadata: { title: 'The Band Live at The Hall on 1990-06-01', creator: 'The Band', date: '1990-06-01', venue: 'The Hall' },
