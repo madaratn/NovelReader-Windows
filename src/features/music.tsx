@@ -15,6 +15,8 @@ const useTime=()=>{useSyncExternalStore(music.subscribeTime,music.timeSnapshot);
 export const useMusicActive=()=>useSyncExternalStore(music.subscribe,()=>!!music.cur())
 const usePhone=()=>{const q='(max-width:600px)',[m,setM]=useState(()=>typeof matchMedia==='function'&&matchMedia(q).matches);useEffect(()=>{if(typeof matchMedia!=='function')return;const mq=matchMedia(q),f=()=>setM(mq.matches);mq.addEventListener?.('change',f);return()=>mq.removeEventListener?.('change',f)},[]);return m}
 const onPhoneApp=()=>typeof document!=='undefined'&&/\b(android|ios)\b/.test(document.documentElement.className)
+// Android keeps the music going with the screen off (MediaPlugin.PlaybackService).
+const onAndroidApp=()=>typeof document!=='undefined'&&/\bandroid\b/.test(document.documentElement.className)
 const cmp=(a:string,b:string)=>new Intl.Collator(getLang(),{sensitivity:'base',numeric:true}).compare(a,b)
 
 // ---- Words for the stations (and their pieces) -----------------------------------------------
@@ -151,7 +153,7 @@ export function MusicStations(){
    return <button key={id} className={'mu-st'+(mine?' on':'')} aria-pressed={mine} onClick={()=>mine?m.toggle():m.playStation(id)} aria-busy={busy||undefined}>
     <span className="mu-st-art" style={{backgroundImage:'url("'+stationCover(id)+'")'}}><span className="mu-st-go">{busy?<span className="mu-spin"/>:<Icon name={play?'pause':'playsolid'}/>}</span>{id===first&&!mine&&<span className="mu-st-tag">{t('Suggested now')}</span>}</span>
     <b>{stationName(id)}</b><small>{STATION_DESC[id]()}</small></button>})}</div>
-  <p className="mu-note">{onPhoneApp()?t('The music also has its controls in the notifications. A video that starts pauses it.'):t('The media keys of the keyboard, and the media panel of Windows, control the music. A video that starts pauses it.')}</p>
+  <p className="mu-note">{onAndroidApp()?t('The music keeps playing with the screen off. Its controls are in the notifications; a video that starts pauses it.'):onPhoneApp()?t('The music also has its controls in the notifications. A video that starts pauses it.'):t('The media keys of the keyboard, and the media panel of Windows, control the music. A video that starts pauses it.')}</p>
  </div>
 }
 

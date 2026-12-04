@@ -4,8 +4,8 @@
 - **Des stations composées sur ton appareil.** Lo-fi, Piano, Guitare, Ambient, Synthwave, House, Pluie et Océan : chaque morceau est composé par l'appli pendant que tu écoutes. Pas d'artiste, pas d'enregistrement, pas de pub, pas besoin d'internet, et jamais deux fois le même morceau.
 - **Ta propre musique.** Dans Ma musique, ajoute tes fichiers MP3, M4A, FLAC, OGG ou WAV : ils sont copiés sur l'appareil, et rien n'est envoyé en ligne. Le titre, l'artiste, l'album et la pochette sont lus dans les fichiers (l'arabe aussi, même dans les vieux MP3). Tu les retrouves par titres, albums ou artistes, avec une recherche.
 - **Titres aimés et playlists.** Le cœur range un morceau dans Titres aimés. Une playlist peut mélanger tes fichiers et des morceaux des stations. Le lecteur a une file d'attente, la lecture aléatoire, la répétition, et une minuterie (de 15 min à 1 h, ou à la fin du morceau).
-- **Les touches multimédia du clavier et le panneau multimédia de Windows commandent la musique.** Sur Android, ses commandes sont dans les notifications et sur l'écran verrouillé. Une vidéo qui démarre met la musique en pause.
-- Sur téléphone, selon le modèle, la musique peut s'arrêter quand l'appli passe en arrière-plan ou que l'écran s'éteint.
+- **Les touches multimédia du clavier et le panneau multimédia de Windows commandent la musique.** Une vidéo qui démarre met la musique en pause.
+- **Sur Android, la musique continue écran éteint ou dans une autre appli.** Ses commandes et sa pochette sont dans les notifications et sur l'écran verrouillé. Elle se met en pause pendant un appel, quand une autre appli joue du son ou quand tu débranches tes écouteurs. Fermer complètement l'appli arrête la musique.
 
 ---
 

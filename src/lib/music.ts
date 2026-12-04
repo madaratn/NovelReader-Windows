@@ -319,11 +319,11 @@ async function load(i:number,opt:{seek?:number,auto?:boolean}={}){
 }
 function doPlay(){
  let p:any;A.loop=false;try{p=A.play()}catch(e){p=Promise.reject(e)}
- p?.then?.(()=>{},(e:any)=>{if(!e||e.name==='AbortError')return;if(e.name==='NotAllowedError'){P.state='paused';P.unlocked=false;emit();toast(t('Press play to start.'))}})
+ p?.then?.(()=>{},(e:any)=>{if(!e||e.name==='AbortError')return;if(e.name==='NotAllowedError'){P.state='paused';P.unlocked=false;emit();mediaUpdate(true);toast(t('Press play to start.'))}})
 }
 function fail(e:any,tok:number){
  const c=P.cur,name=c?c.title:'',absent=e==='absent'||e?.message==='absent'
- P.fails++;P.state='paused';if(silent()){try{A.pause();A.removeAttribute('src');A.load()}catch{};P.unlocked=false}emit()
+ P.fails++;P.state='paused';if(silent()){try{A.pause();A.removeAttribute('src');A.load()}catch{};P.unlocked=false}emit();mediaUpdate(true)
  toast(c?.gen?t('The piece could not be composed. Start the station again.'):absent?t('“{title}” is no longer on this device. Add the file again to find it back.',{title:name}):t('“{title}” cannot be played: the file is damaged, or in a format this device does not read.',{title:name}),5200)
  if(P.fails<3&&c&&!c.gen&&P.i+1<P.q.length)setTimeout(()=>{if(tok===P.tok){P.unlocked=true;load(P.i+1)}},1100)
 }
@@ -332,7 +332,7 @@ function next(auto=false){
  if(P.i+1<P.q.length)return load(P.i+1)
  if(P.ctx?.type==='station'){P.q.push(gk(P.ctx.id,newSeed()));return load(P.i+1)}
  if(S.repeat==='all'||!auto)return load(0)
- P.state='paused';try{A.currentTime=0}catch{};emit();emitTime();save()
+ P.state='paused';try{A.currentTime=0}catch{};emit();emitTime();save();mediaUpdate(true)
 }
 function prev(){if(!P.q.length)return;if(P.loaded&&A.currentTime>3){A.currentTime=0;emitTime();return}unlock();if(P.i>0)return load(P.i-1);if(P.loaded){A.currentTime=0;emitTime()}else load(P.i)}
 function toggle(){
@@ -342,7 +342,7 @@ function toggle(){
 }
 function pause(){if(P.loaded&&!A.paused)A.pause()}
 function onEnded(){
- if(sleep.track){setSleep(0);P.state='paused';emit();toast(t('Sleep timer: the music is paused.'));return}
+ if(sleep.track){setSleep(0);P.state='paused';emit();mediaUpdate(true);toast(t('Sleep timer: the music is paused.'));return}
  if(S.repeat==='one'){try{A.currentTime=0}catch{};doPlay();return}
  next(true)
 }
@@ -405,27 +405,42 @@ const native=()=>(window as any).Capacitor?.Plugins?.Media
 // The controls are the music's while it is what started last (src/lib/media-owner.ts).
 const mine=()=>mediaOwner()==='music'
 let nativeSub:any=null,lastPush=0
+// The cover for the phone's notification and lock screen, as a picture in a data: address: made
+// once per piece, and sent once per piece (MediaPlugin keeps it).
+let artOf:{k:string,p:Promise<string>}|null=null,artSent=''
+function notifArt(k:string){
+ if(artOf?.k!==k)artOf={k,p:coverOf(k,true).then(u=>!u?'':u.startsWith('data:')?u:fetch(u).then(r=>r.blob()).then(b=>new Promise<string>(ok=>{const f=new FileReader();f.onload=()=>ok(typeof f.result==='string'?f.result:'');f.onerror=()=>ok('');f.readAsDataURL(b)}))).catch(()=>'')}
+ return artOf.p
+}
+// background: the phone keeps the music going with the screen off (MediaPlugin.PlaybackService).
 function mediaUpdate(force=false){
  const c=P.cur;if(!c||!mine())return
  const ms:any=(navigator as any).mediaSession
  if(ms)try{ms.playbackState=P.state==='playing'?'playing':'paused'}catch{}
  const plugin=native(),now=Date.now();if(!plugin?.update||(!force&&now-lastPush<5000))return;lastPush=now
- coverOf(c.k,true).then(art=>{if(P.cur!==c)return;plugin.update({title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),art:art&&/^https?:/.test(art)?art:'',playing:P.state==='playing',position:P.loaded?A.currentTime||0:0,duration:isFinite(A.duration)?A.duration:c.dur||0,hasNext:true,hasPrev:true}).catch?.(()=>{})})
+ notifArt(c.k).then(art=>{if(P.cur!==c||!mine())return
+  const o:any={title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),playing:P.state==='playing',position:P.loaded?A.currentTime||0:0,duration:isFinite(A.duration)?A.duration:c.dur||0,hasNext:true,hasPrev:true,background:true}
+  if(artSent!==c.k){o.art=art;artSent=c.k}
+  plugin.update(o)?.catch?.(()=>{})})
 }
 function takeMedia(){
  const c=P.cur;if(!c)return;claimMedia('music')
  const ms:any=(navigator as any).mediaSession
  if(ms){
   const set=(n:string,f:any)=>{try{ms.setActionHandler(n,f)}catch{}}
-  set('play',()=>toggle());set('pause',()=>pause());set('nexttrack',()=>next());set('previoustrack',()=>prev())
+  set('play',()=>{if(P.state!=='playing')toggle()});set('pause',()=>pause());set('nexttrack',()=>next());set('previoustrack',()=>prev())
   set('seekto',(d:any)=>{if(P.loaded&&typeof d?.seekTime==='number'){A.currentTime=d.seekTime;emitTime()}})
   set('seekbackward',()=>{if(P.loaded)A.currentTime=Math.max(0,A.currentTime-10)});set('seekforward',()=>{if(P.loaded)A.currentTime=Math.min(A.duration||0,A.currentTime+10)})
   const M=(window as any).MediaMetadata
   if(M){const put=(art:string|null)=>{if(P.cur!==c)return;try{ms.metadata=new M({title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),album:c.track?c.track.album||'':'NovelReader',artwork:art?[{src:art,sizes:'480x480',type:/^data:image\/png/.test(art)?'image/png':'image/jpeg'}]:[]})}catch{}};put(null);coverOf(c.k,true).then(put)}
  }
  const plugin=native()
- if(plugin?.addListener&&!nativeSub){const r=plugin.addListener('action',(e:any)=>{if(!mine())return;const a=String(e?.action||'');if(a==='play'||a==='pause')toggle();else if(a==='next')next();else if(a==='prev')prev();else if(a==='seek'&&typeof e?.position==='number'&&P.loaded){A.currentTime=e.position;emitTime()}});nativeSub=Promise.resolve(r)}
- mediaUpdate(true)
+ // Play and Pause say what they want (a call, or headphones unplugged, also send Pause).
+ if(plugin?.addListener&&!nativeSub){const r=plugin.addListener('action',(e:any)=>{if(!mine())return;const a=String(e?.action||'')
+  if(a==='play'){if(P.state!=='playing')toggle()}else if(a==='pause')pause();else if(a==='next')next();else if(a==='prev')prev()
+  else if(a==='forward'||a==='backward'){if(P.loaded)A.currentTime=Math.max(0,Math.min(A.duration||0,A.currentTime+(a==='forward'?10:-10)))}
+  else if(a==='seek'&&typeof e?.position==='number'&&P.loaded){A.currentTime=e.position;emitTime()}});nativeSub=Promise.resolve(r)}
+ artSent='';mediaUpdate(true)
 }
 function releaseMedia(){
  if(!mine())return;leaveMedia('music')

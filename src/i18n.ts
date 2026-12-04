@@ -1676,6 +1676,7 @@ const FR: Record<string, string> = {
   'Music composed on your device as you listen: no artist, no recording, a new piece each time. It keeps playing while you read.': 'De la musique composée sur ton appareil pendant que tu écoutes : pas d’artiste, pas d’enregistrement, un nouveau morceau à chaque fois. Elle continue pendant que tu lis.',
   'Suggested now': 'Suggérée maintenant',
   'The music also has its controls in the notifications. A video that starts pauses it.': 'La musique a aussi ses commandes dans les notifications. Une vidéo qui démarre la met en pause.',
+  'The music keeps playing with the screen off. Its controls are in the notifications; a video that starts pauses it.': 'La musique continue écran éteint. Ses commandes sont dans les notifications ; une vidéo qui démarre la met en pause.',
   'The media keys of the keyboard, and the media panel of Windows, control the music. A video that starts pauses it.': 'Les touches multimédia du clavier, et le panneau multimédia de Windows, commandent la musique. Une vidéo qui démarre la met en pause.',
   'Your audio files (MP3, M4A, FLAC, OGG, WAV), copied to this device. Nothing is sent online.': 'Tes fichiers audio (MP3, M4A, FLAC, OGG, WAV), copiés sur cet appareil. Rien n’est envoyé en ligne.',
   'Add files': 'Ajouter des fichiers',

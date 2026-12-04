@@ -1,5 +1,6 @@
 // Music on the phone (src/lib/music.ts): a station composed in the app, its controls in the
-// notification and on the lock screen (MediaPlugin.java), and how it shares them with a video.
+// notification and on the lock screen (MediaPlugin.java), how it asks to go on with the screen off
+// (background: MediaPlugin.PlaybackService), and how it shares the controls with a video.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
@@ -45,16 +46,27 @@ test('Android: a station plays with its controls on the lock screen, and hands t
   await page.goto('/')
   const bar = page.locator('.mu-bar-phone'), title = bar.locator('.mu-mini-text b')
   // A station, composed in the app (its worker, under the Android page's rules).
+  await expect(page.locator('.mu-note')).toHaveText('The music keeps playing with the screen off. Its controls are in the notifications; a video that starts pauses it.')
   const station = (await page.locator('.mu-st').first().locator('b').innerText()).trim()
   await page.locator('.mu-st').first().click()
   await expect(bar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible({ timeout: 30_000 })
   const piece = (await title.innerText()).trim()
-  await expect.poll(() => last(page)).toMatchObject({ title: piece, artist: station, playing: true, hasNext: true })
-  // The lock screen pauses it and plays it again.
+  await expect.poll(() => last(page)).toMatchObject({ title: piece, artist: station, playing: true, hasNext: true, background: true })
+  // Its cover goes once, as a picture made on the phone (the next updates leave it out).
+  expect(await page.evaluate(() => (window as any).__native.media.filter((x: any) => 'art' in x).map((x: any) => String(x.art).slice(0, 11)))).toEqual(['data:image/'])
+  // The lock screen pauses it and plays it again; Pause twice stays paused, Play twice keeps playing
+  // (a call, another app, or headphones unplugged send Pause too).
+  const play = bar.getByRole('button', { name: 'Play', exact: true }), pause = bar.getByRole('button', { name: 'Pause', exact: true })
   await fire(page, 'pause')
-  await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  await expect(play).toBeVisible()
+  await expect.poll(() => last(page)).toMatchObject({ title: piece, playing: false, background: true })
+  await fire(page, 'pause'); await page.waitForTimeout(400)
+  await expect(play).toBeVisible()
   await fire(page, 'play')
-  await expect(bar.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  await expect(pause).toBeVisible()
+  await fire(page, 'play'); await page.waitForTimeout(400)
+  await expect(pause).toBeVisible()
+  await expect.poll(() => last(page)).toMatchObject({ title: piece, playing: true, background: true })
   // A series starts with its sound: the music pauses, the lock screen shows the episode and drives it.
   await page.locator('.m-top').getByRole('tab', { name: 'Series' }).click()
   await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
@@ -64,6 +76,8 @@ test('Android: a station plays with its controls on the lock screen, and hands t
   await expect(page.locator('.mu-toast')).toHaveText('Music paused: a video started.')
   await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
   await expect.poll(() => last(page)).toMatchObject({ title: 'Lanterns', artist: 'Season 1 · Episode 1' })
+  expect((await last(page)).background).toBeUndefined() // a video does not keep the app awake
+  expect(await page.evaluate(() => (window as any).__native.cleared)).toBeGreaterThan(0) // the music let go first
   await expect.poll(() => session(page)).toBe('Lanterns') // the browser's media keys too
   await fire(page, 'next')
   await expect.poll(() => last(page).then(x => x?.artist)).toBe('Season 1 · Episode 2')
