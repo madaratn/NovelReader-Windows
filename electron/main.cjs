@@ -232,7 +232,10 @@ ipcMain.handle('anime:miwayomiFetch', async(_e,{path,method='GET',body})=>{
 // Online music (radios, Audius, concerts) comes through nrstream:// (electron/media-stream.cjs): for
 // the media elements only, not for the page's fetch().
 protocol.registerSchemesAsPrivileged([{scheme:'nrlocal',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}},{scheme:'nrstream',privileges:{standard:true,secure:true,stream:true}}])
-const mediaStream=createMediaStream({fetch:(u,o)=>require('electron').net.fetch(u,o)})
+const mediaRelay=createMediaStream({fetch:(u,o)=>require('electron').net.fetch(u,o)})
+// (Counted for the smoke test: the page's request did reach the relay.)
+let mediaAsked=0
+const mediaStream=req=>{mediaAsked++;return mediaRelay(req)}
 const VIDEO_EXT=new Set(['.mp4','.m4v','.webm','.mkv','.mov','.ogv'])
 const MIME={'.mp4':'video/mp4','.m4v':'video/mp4','.webm':'video/webm','.mkv':'video/x-matroska','.mov':'video/quicktime','.ogv':'video/ogg'}
 function foldersFile(){return path.join(app.getPath('userData'),'local-video-folders.json')}
@@ -417,8 +420,12 @@ async function smokeMusic(win){
  const get=async(u,ms=10000)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,headers:{Accept:'application/json','User-Agent':'NovelReader smoke test'}});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(tm)}}
  const err=e=>'no answer: '+String(e&&e.message||e)
  const r={}
+ let n=mediaAsked
  r.fetch=await win.webContents.executeJavaScript("fetch(window.novelReader.mediaUrl('https://archive.org/')).then(()=>'allowed',()=>'refused')")
+ r.fetchReachedRelay=mediaAsked>n;n=mediaAsked
  r.private=await play('http://127.0.0.1:9/x.mp3',10000)
+ // The audio element's request reached the relay (the page's content policy lets it), which refused it.
+ r.privateReachedRelay=mediaAsked>n
  try{
   const s=await get('https://archive.org/advancedsearch.php?q=collection%3Aetree&fl%5B%5D=identifier&sort%5B%5D=downloads+desc&rows=3&output=json')
   const id=s.response.docs[0].identifier,m=await get('https://archive.org/metadata/'+encodeURIComponent(id))
@@ -428,7 +435,7 @@ async function smokeMusic(win){
  if(r.archiveUrl)r.archive=await play(r.archiveUrl,25000)
  try{const t=await get('https://api.audius.co/v1/tracks/trending?time=week&limit=10&app_name=NovelReader');const x=t.data.find(x=>x.is_streamable!==false&&!x.is_stream_gated&&!(x.access&&x.access.stream===false));r.audius=await play('https://api.audius.co/v1/tracks/'+x.id+'/stream?app_name=NovelReader',15000)}catch(e){r.audius=err(e)}
  try{const l=await get('https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&codec=MP3&limit=5');const x=l.find(x=>x.url_resolved&&Number(x.hls)!==1);r.radio=x.name+': '+await play(x.url_resolved,15000)}catch(e){r.radio=err(e)}
- r.pass=r.fetch==='refused'&&/^error/.test(r.private)&&(!r.archiveUrl||/^ok/.test(r.archive))
+ r.pass=r.fetch==='refused'&&!r.fetchReachedRelay&&/^error/.test(r.private)&&r.privateReachedRelay&&(!r.archiveUrl||/^ok/.test(r.archive))
  return r
 }
 async function runSmokeTest(win){
