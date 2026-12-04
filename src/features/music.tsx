@@ -35,8 +35,9 @@ function useNear(ref:React.RefObject<HTMLElement|null>){
   seen.set(el,()=>setNear(true));io.observe(el);return()=>{io?.unobserve(el);seen.delete(el)}},[near])
  return near
 }
-function Cover({k,big,className,children}:{k:string,big?:boolean,className?:string,children?:React.ReactNode}){
- const ref=useRef<HTMLSpanElement>(null),near=useNear(ref),[url,setUrl]=useState<string|null|undefined>(undefined)
+// eager: shown at once (the players), not when it comes near the screen (the lists).
+function Cover({k,big,eager,className,children}:{k:string,big?:boolean,eager?:boolean,className?:string,children?:React.ReactNode}){
+ const ref=useRef<HTMLSpanElement>(null),comes=useNear(ref),near=eager||comes,[url,setUrl]=useState<string|null|undefined>(undefined)
  useEffect(()=>{if(!near)return;let live=true;const now=coverNow(k,!!big);if(now!==undefined){setUrl(now);return}coverOf(k,!!big).then(u=>{if(live)setUrl(u)});return()=>{live=false}},[k,big,near])
  return <span ref={ref} className={'mu-cov'+(className?' '+className:'')} style={url?{backgroundImage:'url("'+url+'")'}:undefined} aria-hidden="true">{children}</span>
 }
@@ -241,7 +242,7 @@ export function MusicMini(){
  if(!c)return null
  const status=m.state()==='loading'&&c.gen?t('Composing… {n}%',{n:Math.round(m.progress()*100)}):c.track?c.track.artist||t('Unknown artist'):stationName(c.gen?.st||'')
  return <div className="mu-mini" role="group" aria-label={t('Music')}>
-  <button className="mu-mini-open" onClick={()=>m.setNp(true)} title={c.title}><span className="sr-only">{t('Open the player:')} </span><Cover k={c.k}/><span className="mu-mini-text"><b dir="auto">{c.title}</b>{' '}<small dir="auto">{status}</small></span></button>
+  <button className="mu-mini-open" onClick={()=>m.setNp(true)} title={c.title}><span className="sr-only">{t('Open the player:')} </span><Cover k={c.k} eager/><span className="mu-mini-text"><b dir="auto">{c.title}</b>{' '}<small dir="auto">{status}</small></span></button>
   <div className="mu-mini-ctl"><button className="iconbtn" onClick={m.toggle} aria-label={playLabel()} title={playLabel()}><PlayIcon/></button><button className="iconbtn label" onClick={m.next} aria-label={t('Next piece')} title={t('Next piece')}><Icon name="skipnext"/></button></div>
   <Progress/>
  </div>
@@ -254,7 +255,7 @@ export function MusicBar(){
  const status=m.state()==='loading'&&c.gen?t('Composing… {n}%',{n:Math.round(m.progress()*100)}):c.track?c.track.artist||t('Unknown artist'):stationName(c.gen?.st||'')
  return <section className="mu-bar-phone" aria-label={t('Music')}>
   <Progress/>
-  <button className="mu-mini-open" onClick={()=>m.setNp(true)}><span className="sr-only">{t('Open the player:')} </span><Cover k={c.k}/><span className="mu-mini-text"><b dir="auto">{c.title}</b>{' '}<small dir="auto">{status}</small></span></button>
+  <button className="mu-mini-open" onClick={()=>m.setNp(true)}><span className="sr-only">{t('Open the player:')} </span><Cover k={c.k} eager/><span className="mu-mini-text"><b dir="auto">{c.title}</b>{' '}<small dir="auto">{status}</small></span></button>
   <button className="iconbtn" onClick={m.toggle} aria-label={playLabel()}><PlayIcon/></button>
   <button className="iconbtn" onClick={m.next} aria-label={t('Next piece')}><Icon name="skipnext"/></button>
  </section>
@@ -279,7 +280,7 @@ function Disc(){
   g.fillStyle='#fff';g.beginPath();g.arc(x,y,4.6*dpr,0,7);g.fill();g.fillStyle=hot;g.beginPath();g.arc(x,y,3*dpr,0,7);g.fill()
  })
  if(!c)return null
- return <div className={'mu-disc'+(m.state()==='playing'?' spin':'')}><canvas ref={ref} role="img" aria-label={t('The record: each groove is a moment of the piece, the brighter the louder; the coloured part has been played')}/><Cover k={c.k} big className="mu-label"/></div>
+ return <div className={'mu-disc'+(m.state()==='playing'?' spin':'')}><canvas ref={ref} role="img" aria-label={t('The record: each groove is a moment of the piece, the brighter the louder; the coloured part has been played')}/><Cover k={c.k} big eager className="mu-label"/></div>
 }
 function Seek(){
  const m=useMusic(),{at,dur}=useTime(),[drag,setDrag]=useState<number|null>(null),ref=useRef<HTMLInputElement>(null)

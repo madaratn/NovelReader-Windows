@@ -529,6 +529,21 @@ async function connect() {
     if (music.start.playing) {
       await sleep(1500)
       music.serviceWhilePlaying = /isForeground=true/.test(musicService())
+      // The covers: the small player's and the record's (shown at once), and those of a list (the
+      // queue: shown as they come near the screen).
+      music.covers = await Promise.race([sleep(15000).then(() => ({ noAnswer: true })), evaluate(async () => {
+        const pic = el => { const b = el ? getComputedStyle(el).backgroundImage : 'none'; return /^url\(/.test(b) ? b.slice(5, 20) : b }
+        const out = { bar: pic(document.querySelector('.mu-bar-phone .mu-cov')) }
+        document.querySelector('.mu-bar-phone .mu-mini-open').click()
+        await new Promise(r => setTimeout(r, 1000))
+        out.record = pic(document.querySelector('.mu-disc .mu-cov'))
+        const q = [...document.querySelectorAll('.mu-np-row button')].find(b => /Queue/.test(b.textContent))
+        if (q) { q.click(); await new Promise(r => setTimeout(r, 1500)); out.queue = pic(document.querySelector('.mu-sheet .mu-cov')) }
+        document.querySelector('.mu-sheet [aria-label="Close"]')?.click()
+        await new Promise(r => setTimeout(r, 300))
+        document.querySelector('.mu-np-top .iconbtn')?.click()
+        return out
+      })])
       sh('adb shell cmd statusbar expand-notifications'); await sleep(1500)
       sh('adb exec-out screencap -p > shots/android-music.png')
       sh('adb shell cmd statusbar collapse')
@@ -570,7 +585,8 @@ async function connect() {
     music.afterPause = { service: /isForeground=true/.test(musicService()), wakeLock: musicWake() }
   } catch (e) { music.error2 = String(e && e.message || e).slice(0, 200) }
   console.log('music with the screen off:', JSON.stringify(music))
-  if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.goesOn && music.keys && music.paused === true && music.afterPause && !music.afterPause.wakeLock)) {
+  const covered = x => typeof x === 'string' && x.startsWith('data:image')
+  if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.covers && covered(music.covers.bar) && covered(music.covers.record) && covered(music.covers.queue) && music.goesOn && music.keys && music.paused === true && music.afterPause && !music.afterPause.wakeLock)) {
     console.log(sh("adb logcat -d | grep -iE 'music service|music focus|music headphones|music wake|NovelReader|ForegroundService' | tail -40"))
     console.error('Music did not keep playing with the screen off on Android'); process.exit(1)
   }
