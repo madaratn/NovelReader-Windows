@@ -510,6 +510,8 @@ async function connect() {
     const b = document.querySelector('.mu-bar-phone'), bar = b && b.querySelector('.mu-mini-bar span')
     return { title: b ? (b.querySelector('.mu-mini-text b') || {}).textContent || '' : '', state: b ? (b.querySelector('button.iconbtn') || { getAttribute: () => '' }).getAttribute('aria-label') : 'no bar', at: bar ? parseFloat(bar.style.width) || 0 : -1, hidden: document.hidden }
   })])
+  // Held now (the "Wake Locks" list; "dumpsys power" also keeps a log of past ones).
+  const musicWake = () => { const m = /Wake Locks: size=\d+([\s\S]*?)\n\s*\n/.exec(sh('adb shell dumpsys power')); return !!m && /NovelReader:music/.test(m[1]) }
   // The service's own lines in "dumpsys activity services" (several services may be listed).
   const musicService = () => sh('adb shell dumpsys activity services com.madaratn.novelreader').split(/\n\s*\* ServiceRecord/).find(x => /MediaPlugin\$PlaybackService/.test(x)) || ''
   try {
@@ -536,16 +538,18 @@ async function connect() {
       sh('adb shell dumpsys deviceidle enable'); music.idle = sh('adb shell dumpsys deviceidle force-idle').trim().slice(0, 120)
       await sleep(20000)
       const a = await musicNow(); await sleep(8000); const b = await musicNow()
-      const power = sh('adb shell dumpsys power')
-      music.off = { a, b, screen: (power.match(/mWakefulness=\w+/) || [''])[0], wakeLock: /NovelReader:music/.test(power), service: /isForeground=true/.test(musicService()) }
+      music.off = { a, b, screen: (sh('adb shell dumpsys power').match(/mWakefulness=\w+/) || [''])[0], wakeLock: musicWake(), service: /isForeground=true/.test(musicService()) }
       music.goesOn = a.state === 'Pause' && b.state === 'Pause' && a.hidden === true && (b.title !== a.title || b.at > a.at) && music.off.wakeLock && music.off.service
-      // The media keys, still in the background with the screen off.
-      sh('adb shell input keyevent KEYCODE_MEDIA_PAUSE'); await sleep(3000)
+      // A headset's buttons (media keys), still in the background with the screen off: they reach
+      // the session the system picks for media buttons.
+      music.buttonSession = (sh('adb shell dumpsys media_session').split('\n').find(l => /media button session/i.test(l)) || '').trim().slice(0, 200)
+      sh('adb shell cmd media_session dispatch pause'); await sleep(3000)
       const p = await musicNow()
-      music.keyPause = { state: p.state, wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')), service: /isForeground=true/.test(musicService()) }
-      sh('adb shell input keyevent KEYCODE_MEDIA_PLAY'); await sleep(3000)
+      music.keyPause = { state: p.state, wakeLock: musicWake(), service: /isForeground=true/.test(musicService()) }
+      sh('adb shell cmd media_session dispatch play'); await sleep(3000)
       const q = await musicNow(); await sleep(3000); const r = await musicNow()
-      music.keyPlay = { state: r.state, moves: r.title !== q.title || r.at > q.at, wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')) }
+      music.keyPlay = { state: r.state, moves: r.title !== q.title || r.at > q.at, wakeLock: musicWake() }
+      music.keyLog = sh("adb logcat -d | grep -E 'media action|MediaSessionService|MediaKey' | tail -8").trim().split('\n').map(l => l.slice(0, 160))
       music.keys = music.keyPause.state === 'Play' && !music.keyPause.wakeLock && music.keyPause.service && q.state === 'Pause' && r.state === 'Pause' && music.keyPlay.moves && music.keyPlay.wakeLock
     }
   } catch (e) { music.error = String(e && e.message || e).slice(0, 300) }
@@ -563,7 +567,7 @@ async function connect() {
       return !!document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Play"]')
     })])
     await sleep(2000)
-    music.afterPause = { service: /isForeground=true/.test(musicService()), wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')) }
+    music.afterPause = { service: /isForeground=true/.test(musicService()), wakeLock: musicWake() }
   } catch (e) { music.error2 = String(e && e.message || e).slice(0, 200) }
   console.log('music with the screen off:', JSON.stringify(music))
   if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.goesOn && music.keys && music.paused === true && music.afterPause && !music.afterPause.wakeLock)) {

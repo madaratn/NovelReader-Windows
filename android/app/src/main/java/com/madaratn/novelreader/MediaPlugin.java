@@ -89,6 +89,7 @@ public class MediaPlugin extends Plugin {
 
     private void send(String action, long pos) {
         if (action == null) return;
+        android.util.Log.i("NovelReader", "media action: " + action);
         JSObject r = new JSObject();
         r.put("action", action);
         if (pos >= 0) r.put("position", pos / 1000.0);
