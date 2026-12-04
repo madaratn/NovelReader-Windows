@@ -13,8 +13,6 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
@@ -45,7 +43,9 @@ import java.net.URL;
  * The page tells what plays (update) and gets back the buttons pressed ("action").
  * The music (src/lib/music.ts) also asks to go on in the background: while it plays, a
  * foreground service (PlaybackService) keeps the app awake with the screen off or another
- * app in front, and a call, another app that plays, or headphones unplugged pause it.
+ * app in front, and headphones unplugged pause it. (A call or another app that plays: the
+ * WebView holds the audio focus of what it plays, and pauses it itself, then plays it again
+ * after a call. A focus asked for here took it from the WebView, which paused the music.)
  *
  * update({title, artist, art, playing, position, duration, hasNext, hasPrev, background}); clear()
  * art: an http(s) address, or a picture in a data: address (left out: the same picture as before).
@@ -119,7 +119,7 @@ public class MediaPlugin extends Plugin {
     public void clear(PluginCall call) {
         main.post(() -> {
             PlaybackService.stop(false);
-            listen(false);
+            headphones(false);
             try { session.setActive(false); } catch (Exception ignored) {}
             NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
             nm.cancel(ID);
@@ -146,23 +146,13 @@ public class MediaPlugin extends Plugin {
         }).start();
     }
 
-    // ---- While the music plays: another app that plays, a call, headphones unplugged ----------
-    private AudioFocusRequest focus;
+    // ---- While the music plays: headphones (or a Bluetooth headset) taken off pause it ----------
     private BroadcastReceiver noisy;
 
-    private void listen(boolean on) {
-        if (on == (focus != null)) return;
+    private void headphones(boolean watch) {
+        if (watch == (noisy != null)) return;
         Context c = getContext();
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (on) {
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                // A short sound of another app (a message, directions) only lowers the music (Android does it).
-                .setOnAudioFocusChangeListener(change -> {
-                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) send("pause", -1);
-                }, main)
-                .build();
-            try { am.requestAudioFocus(focus); } catch (Exception e) { android.util.Log.w("NovelReader", "music focus: " + e); }
+        if (watch) {
             noisy = new BroadcastReceiver() {
                 @Override public void onReceive(Context x, Intent i) { send("pause", -1); }
             };
@@ -170,11 +160,9 @@ public class MediaPlugin extends Plugin {
             try {
                 if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(noisy, f, Context.RECEIVER_NOT_EXPORTED);
                 else c.registerReceiver(noisy, f);
-            } catch (Exception e) { android.util.Log.w("NovelReader", "music headphones: " + e); }
+            } catch (Exception e) { android.util.Log.w("NovelReader", "music headphones: " + e); noisy = null; }
         } else {
-            try { am.abandonAudioFocusRequest(focus); } catch (Exception ignored) {}
             try { c.unregisterReceiver(noisy); } catch (Exception ignored) {}
-            focus = null;
             noisy = null;
         }
     }
@@ -220,7 +208,7 @@ public class MediaPlugin extends Plugin {
             Notification built = n.build();
             // The music, playing: the notification belongs to the service that keeps it going.
             boolean keepGoing = background && playing;
-            listen(keepGoing);
+            headphones(keepGoing);
             if (keepGoing) PlaybackService.play(c.getApplicationContext(), built);
             else { PlaybackService.stop(true); nm.notify(ID, built); }
         } catch (Exception e) { android.util.Log.w("NovelReader", "media: " + e); }
@@ -229,7 +217,7 @@ public class MediaPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         try { PlaybackService.stop(false); } catch (Exception ignored) {}
-        try { listen(false); } catch (Exception ignored) {}
+        try { headphones(false); } catch (Exception ignored) {}
         try { getContext().unregisterReceiver(receiver); } catch (Exception ignored) {}
         try { session.release(); } catch (Exception ignored) {}
         try { ((NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID); } catch (Exception ignored) {}
@@ -239,8 +227,10 @@ public class MediaPlugin extends Plugin {
      * The music playing (update with background: true; the videos do not ask): a foreground
      * service carries the media notification and keeps the app, and the page that plays, going
      * with the screen off or another app in front, the processor awake for what comes next (a
-     * station composes its next piece while one plays). Paused or stopped, it goes, and the
-     * notification of a pause can be swiped away; the app may then sleep.
+     * station composes its next piece while one plays). Paused, it stays in the foreground a
+     * few minutes without keeping the processor awake: after a call the WebView plays again by
+     * itself, and Android does not let an app in the background start such a service. Then it
+     * goes, and the notification of the pause can be swiped away; stopped, it goes at once.
      */
     public static class PlaybackService extends Service {
         private static PlaybackService running;
@@ -249,15 +239,18 @@ public class MediaPlugin extends Plugin {
         // itself in the foreground: a stop that comes that early waits until it has (as DownloadService).
         // All on the main thread (MediaPlugin.publish, clear, and the service's own calls).
         private static boolean starting, wanted, keepNote;
+        static final long PAUSE_KEPT = 5 * 60 * 1000L;
         private boolean front;
         private PowerManager.WakeLock wake;
+        private final Handler later = new Handler(Looper.getMainLooper());
+        private final Runnable leaveIfPaused = () -> { if (!wanted) leave(); };
 
         static void play(Context c, Notification n) {
             note = n;
             wanted = true;
             PlaybackService s = running;
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (s != null && s.front) { s.awake(); nm.notify(ID, n); return; }
+            if (s != null && s.front) { s.later.removeCallbacks(s.leaveIfPaused); s.awake(); nm.notify(ID, n); return; }
             if (starting) return;
             try {
                 starting = true;
@@ -274,7 +267,15 @@ public class MediaPlugin extends Plugin {
             wanted = false;
             keepNote = keepNotification;
             PlaybackService s = running;
-            if (s != null && !starting) s.leave();
+            if (s != null && !starting) s.settle();
+        }
+
+        /** Not playing: a pause waits a few minutes before it goes, a stop goes at once. */
+        private void settle() {
+            letSleep();
+            later.removeCallbacks(leaveIfPaused);
+            if (keepNote && front) later.postDelayed(leaveIfPaused, PAUSE_KEPT);
+            else leave();
         }
 
         @Override
@@ -295,7 +296,7 @@ public class MediaPlugin extends Plugin {
                 return START_NOT_STICKY;
             }
             if (wanted) awake();
-            else leave();
+            else settle();
             return START_NOT_STICKY;
         }
 
@@ -310,7 +311,12 @@ public class MediaPlugin extends Plugin {
             } catch (Exception e) { android.util.Log.w("NovelReader", "music wake lock: " + e); }
         }
 
+        private void letSleep() {
+            try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) {}
+        }
+
         private void leave() {
+            later.removeCallbacks(leaveIfPaused);
             front = false;
             try { stopForeground(keepNote ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE); } catch (Exception ignored) {}
             stopSelf();
@@ -320,7 +326,8 @@ public class MediaPlugin extends Plugin {
         public void onDestroy() {
             if (running == this) running = null;
             front = false;
-            try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) {}
+            later.removeCallbacks(leaveIfPaused);
+            letSleep();
             super.onDestroy();
         }
 

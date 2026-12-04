@@ -502,7 +502,9 @@ async function connect() {
   // ---- Music with the screen off (MediaPlugin.PlaybackService): a station of the Music section
   // plays; the app goes to the background, the screen turns off and Android dozes (a phone left
   // in a pocket). The piece must go on, with the service in the foreground and its wake lock
-  // held; paused, the service goes. The notification is in shots/android-music.png. ----
+  // held. The media keys (as a headset or the lock screen) pause it and play it again from
+  // there: paused, the service stays a few minutes without the wake lock, so Play works from
+  // the background. The notification is in shots/android-music.png. ----
   const music = {}
   const musicNow = () => Promise.race([sleep(15000).then(() => ({ noAnswer: true })), evaluate(() => {
     const b = document.querySelector('.mu-bar-phone'), bar = b && b.querySelector('.mu-mini-bar span')
@@ -536,7 +538,15 @@ async function connect() {
       const a = await musicNow(); await sleep(8000); const b = await musicNow()
       const power = sh('adb shell dumpsys power')
       music.off = { a, b, screen: (power.match(/mWakefulness=\w+/) || [''])[0], wakeLock: /NovelReader:music/.test(power), service: /isForeground=true/.test(musicService()) }
-      music.goesOn = a.state === 'Pause' && b.state === 'Pause' && a.hidden === true && (b.title !== a.title || b.at > a.at)
+      music.goesOn = a.state === 'Pause' && b.state === 'Pause' && a.hidden === true && (b.title !== a.title || b.at > a.at) && music.off.wakeLock && music.off.service
+      // The media keys, still in the background with the screen off.
+      sh('adb shell input keyevent KEYCODE_MEDIA_PAUSE'); await sleep(3000)
+      const p = await musicNow()
+      music.keyPause = { state: p.state, wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')), service: /isForeground=true/.test(musicService()) }
+      sh('adb shell input keyevent KEYCODE_MEDIA_PLAY'); await sleep(3000)
+      const q = await musicNow(); await sleep(3000); const r = await musicNow()
+      music.keyPlay = { state: r.state, moves: r.title !== q.title || r.at > q.at, wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')) }
+      music.keys = music.keyPause.state === 'Play' && !music.keyPause.wakeLock && music.keyPause.service && q.state === 'Pause' && r.state === 'Pause' && music.keyPlay.moves && music.keyPlay.wakeLock
     }
   } catch (e) { music.error = String(e && e.message || e).slice(0, 300) }
   finally {
@@ -553,10 +563,10 @@ async function connect() {
       return !!document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Play"]')
     })])
     await sleep(2000)
-    music.serviceAfterPause = /isForeground=true/.test(musicService())
+    music.afterPause = { service: /isForeground=true/.test(musicService()), wakeLock: /NovelReader:music/.test(sh('adb shell dumpsys power')) }
   } catch (e) { music.error2 = String(e && e.message || e).slice(0, 200) }
   console.log('music with the screen off:', JSON.stringify(music))
-  if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.goesOn && music.paused === true && !music.serviceAfterPause)) {
+  if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.goesOn && music.keys && music.paused === true && music.afterPause && !music.afterPause.wakeLock)) {
     console.log(sh("adb logcat -d | grep -iE 'music service|music focus|music headphones|music wake|NovelReader|ForegroundService' | tail -40"))
     console.error('Music did not keep playing with the screen off on Android'); process.exit(1)
   }

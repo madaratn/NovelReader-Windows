@@ -435,7 +435,8 @@ function takeMedia(){
   if(M){const put=(art:string|null)=>{if(P.cur!==c)return;try{ms.metadata=new M({title:c.title,artist:c.track?c.track.artist||t('Unknown artist'):stationName(c.gen!.st),album:c.track?c.track.album||'':'NovelReader',artwork:art?[{src:art,sizes:'480x480',type:/^data:image\/png/.test(art)?'image/png':'image/jpeg'}]:[]})}catch{}};put(null);coverOf(c.k,true).then(put)}
  }
  const plugin=native()
- // Play and Pause say what they want (a call, or headphones unplugged, also send Pause).
+ // Play and Pause say what they want (headphones taken off also send Pause; calls and other apps: the
+ // WebView pauses what it plays by itself).
  if(plugin?.addListener&&!nativeSub){const r=plugin.addListener('action',(e:any)=>{if(!mine())return;const a=String(e?.action||'')
   if(a==='play'){if(P.state!=='playing')toggle()}else if(a==='pause')pause();else if(a==='next')next();else if(a==='prev')prev()
   else if(a==='forward'||a==='backward'){if(P.loaded)A.currentTime=Math.max(0,Math.min(A.duration||0,A.currentTime+(a==='forward'?10:-10)))}
