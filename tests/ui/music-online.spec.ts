@@ -171,9 +171,9 @@ test('concerts: found, opened with their pieces in order, played; the recording\
   await expect(page.getByRole('tab', { name: 'Concerts' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: 'Most listened to' })).toBeVisible()
   await expect(page.locator('.mu-page .mu-group')).toHaveCount(2)
-  expect(searches[0].searchParams.get('q')).toBe('collection:etree')
+  expect(searches[0].searchParams.get('q')).toBe('collection:etree AND mediatype:etree')
   await page.getByRole('searchbox', { name: 'Search a concert' }).fill('band 1990')
-  await expect.poll(() => searches.some(u => u.searchParams.get('q') === 'collection:etree AND (band 1990)')).toBe(true)
+  await expect.poll(() => searches.some(u => u.searchParams.get('q') === 'collection:etree AND mediatype:etree AND (band 1990)')).toBe(true)
 
   await page.locator('.mu-page .mu-group', { hasText: 'The Band' }).click()
   await expect(page.getByRole('heading', { name: 'The Band', level: 1 })).toBeVisible()

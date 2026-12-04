@@ -427,10 +427,14 @@ async function smokeMusic(win){
  // The audio element's request reached the relay (the page's content policy lets it), which refused it.
  r.privateReachedRelay=mediaAsked>n
  try{
-  const s=await get('https://archive.org/advancedsearch.php?q=collection%3Aetree&fl%5B%5D=identifier&sort%5B%5D=downloads+desc&rows=3&output=json')
-  const id=s.response.docs[0].identifier,m=await get('https://archive.org/metadata/'+encodeURIComponent(id))
-  const f=['VBR MP3','MP3','64Kbps MP3'].map(x=>m.files.find(f=>f.format===x)).find(Boolean)
-  r.archiveUrl='https://archive.org/download/'+encodeURIComponent(id)+'/'+f.name.split('/').map(encodeURIComponent).join('/')
+  // (As the app asks: recordings only, not the bands' pages; their best copy, MP3 or Ogg.)
+  const s=await get('https://archive.org/advancedsearch.php?q=collection%3Aetree+AND+mediatype%3Aetree&fl%5B%5D=identifier&sort%5B%5D=downloads+desc&rows=3&output=json')
+  for(const d of s.response.docs){
+   const m=await get('https://archive.org/metadata/'+encodeURIComponent(d.identifier))
+   const f=['VBR MP3','MP3','64Kbps MP3','Ogg Vorbis'].map(x=>(m.files||[]).find(f=>f.format===x)).find(Boolean)
+   if(f){r.archiveUrl='https://archive.org/download/'+encodeURIComponent(d.identifier)+'/'+f.name.split('/').map(encodeURIComponent).join('/');break}
+  }
+  if(!r.archiveUrl)r.archiveNet='no recording with an MP3 or Ogg copy in the first three'
  }catch(e){r.archiveNet=err(e)}
  if(r.archiveUrl)r.archive=await play(r.archiveUrl,25000)
  try{const t=await get('https://api.audius.co/v1/tracks/trending?time=week&limit=10&app_name=NovelReader');const x=t.data.find(x=>x.is_streamable!==false&&!x.is_stream_gated&&!(x.access&&x.access.stream===false));r.audius=await play('https://api.audius.co/v1/tracks/'+x.id+'/stream?app_name=NovelReader',15000)}catch(e){r.audius=err(e)}

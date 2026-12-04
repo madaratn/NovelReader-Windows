@@ -88,15 +88,19 @@ export const audiusSearch=(query:string)=>audius('/tracks/search',{query:query.s
 // ---- Concerts: the Internet Archive's Live Music Archive ----------------------------------
 const IA='https://archive.org',IA_ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
 const one=(x:any,max=200)=>str(Array.isArray(x)?x[0]:x,max)
+// Recordings only: the Live Music Archive (collection etree) also holds the bands' own pages
+// (mediatype collection, "GratefulDead"…), which have no pieces to play.
 export function showOf(d:any):Show|null{
  const id=one(d?.identifier,100);if(!IA_ID.test(id))return null
+ if(d?.mediatype!=null&&d.mediatype!=='etree')return null
  return{id,title:one(d?.title)||id,artist:one(d?.creator,120),date:one(d?.date,10).slice(0,10),place:one(d?.venue,120)||one(d?.coverage,120),art:IA+'/services/img/'+id}
 }
 export async function searchShows(query:string){
  const terms=query.replace(/[^\p{L}\p{N}\s'&.-]/gu,' ').trim().slice(0,80)
  const q=new URLSearchParams()
- q.set('q','collection:etree'+(terms?' AND ('+terms+')':''))
- for(const f of['identifier','title','creator','date','venue','coverage'])q.append('fl[]',f)
+ q.set('q','collection:etree AND mediatype:etree'+(terms?' AND ('+terms+')':''))
+ // The fields in one parameter (a network layer may keep only the first of repeated ones).
+ q.set('fl[]','identifier,title,creator,date,venue,coverage,mediatype')
  q.append('sort[]','downloads desc');q.set('rows','40');q.set('output','json')
  const r=await getJson(IA+'/advancedsearch.php?'+q.toString(),15000)
  return(Array.isArray(r?.response?.docs)?r.response.docs:[]).map(showOf).filter(Boolean) as Show[]

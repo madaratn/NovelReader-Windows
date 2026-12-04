@@ -1,3 +1,14 @@
+## NovelReader 0.65.1
+
+- **Musique : une nouvelle page, Découvrir.** Trois sources gratuites et en ligne rejoignent les stations et ta musique : des radios du monde entier, les titres d'artistes indépendants sur Audius, et des enregistrements de concerts de l'Internet Archive.
+- **Des radios du monde entier.** Celles de ton pays d'abord (devinées d'après le fuseau horaire de l'appareil, sans demander ta position), ou le monde entier ; par genre (pop, rock, jazz, classique, arabe, infos…) ou par nom. Une radio joue en direct : pas de barre de progression, un voyant « En direct » dans le lecteur. Les radios diffusent leurs propres pubs, l'appli n'en ajoute aucune.
+- **Audius : des artistes indépendants, sans pub.** Les tendances de la semaine, par genre, et une recherche par titre ou par artiste. Le nom de l'artiste reste toujours affiché, et chaque titre a un lien vers sa page Audius.
+- **Des concerts enregistrés avec l'accord des groupes.** Le Live Music Archive de l'Internet Archive : cherche un groupe, une ville ou une année, ouvre un concert et écoute-le dans l'ordre.
+- **Comme le reste de ta musique.** Un morceau trouvé en ligne s'aime, va dans une playlist ou dans la file d'attente, se commande avec le clavier, le panneau multimédia de Windows ou l'écran verrouillé d'Android, et se retrouve après un redémarrage. Il faut une connexion pour l'écouter.
+- **Correctif de la 0.65.0.** Les concerts « les plus écoutés » montraient aussi les pages des groupes de l'Internet Archive, qui ne s'ouvrent pas comme un concert : la liste ne garde plus que de vrais concerts, prêts à écouter.
+
+---
+
 ## NovelReader 0.65.0
 
 - **Musique : une nouvelle page, Découvrir.** Trois sources gratuites et en ligne rejoignent les stations et ta musique : des radios du monde entier, les titres d'artistes indépendants sur Audius, et des enregistrements de concerts de l'Internet Archive.
