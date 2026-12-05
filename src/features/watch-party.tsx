@@ -354,7 +354,14 @@ class Party{
   c.onClose(()=>this.dropGuest(c))
  }
  private voiceOf=new Map<string,{on:boolean,muted:boolean,cam?:boolean}>()
- private sendMembers(){const self=this.transport?.selfId()||'me',mine={on:this.snap.voice==='on',muted:this.snap.muted};const list:Member[]=[{id:self,name:this.me(),voice:mine.on,muted:mine.muted,cam:this.snap.cam==='on',v:PROTOCOL},...this.conns.map(c=>({id:c.id,name:this.names.get(c.id)||'…',voice:!!this.voiceOf.get(c.id)?.on,muted:!!this.voiceOf.get(c.id)?.muted,cam:!!this.voiceOf.get(c.id)?.cam,v:this.vers.get(c.id)||1}))];this.set({members:list});for(const c of this.conns)c.send({t:'members',list});this.syncCams()}
+ // Someone joins or leaves the voice channel: everyone reads it. Each person joins the channel
+ // themselves, so the one talking must not think their microphone is broken when nobody else
+ // is in it (party-ui.tsx also invites the others to join).
+ private voiceNews(before:Member[],after:Member[]){if(!before.length)return;const self=this.snap.selfId||this.transport?.selfId()
+  for(const m of after){if(m.id===self)continue;const b=before.find(x=>x.id===m.id);if(!b)continue
+   if(m.voice&&!b.voice)this.system(t('{name} joined the voice channel.',{name:m.name}))
+   else if(!m.voice&&b.voice)this.system(t('{name} left the voice channel.',{name:m.name}))}}
+ private sendMembers(){const self=this.transport?.selfId()||'me',mine={on:this.snap.voice==='on',muted:this.snap.muted};const list:Member[]=[{id:self,name:this.me(),voice:mine.on,muted:mine.muted,cam:this.snap.cam==='on',v:PROTOCOL},...this.conns.map(c=>({id:c.id,name:this.names.get(c.id)||'…',voice:!!this.voiceOf.get(c.id)?.on,muted:!!this.voiceOf.get(c.id)?.muted,cam:!!this.voiceOf.get(c.id)?.cam,v:this.vers.get(c.id)||1}))];const before=this.snap.members;this.set({members:list});this.voiceNews(before,list);for(const c of this.conns)c.send({t:'members',list});this.syncCams()}
  private receive(m:Msg,from:Conn){
   const host=this.snap.role==='host',self=this.snap.selfId
   // A message for one person goes through the host, which hands it over (and says who it is from).
@@ -371,7 +378,7 @@ class Party{
   else if(m.t==='ping'){if(host&&m.c!=null)from.send({t:'pong',c:Number(m.c),h:Date.now()})}
   else if(m.t==='pong'&&!host){this.clock.sample(Number(m.c),Number(m.h),Date.now());const rtt=this.clock.rtt();if(!this.snap.synced||rtt!==this.snap.rtt)this.set({synced:this.clock.ready(),rtt})}
   else if(m.t==='bye'&&!host){if(m.next){const hostName=this.snap.members[0]?.name||'';const nn=this.snap.members.find(x=>x.id===m.next)?.name||'';this.system(t('{host} left; {name} is now the host.',{host:hostName,name:nn}));this.lost(String(m.next))}else this.leave(m.kicked?t('The host removed you from the watch party.'):t('The host closed the watch party.'))}
-  else if(m.t==='members'){const first=!this.snap.members.length,before=this.snap.members;this.set({members:m.list});this.syncCalls();this.syncCams()
+  else if(m.t==='members'){const first=!this.snap.members.length,before=this.snap.members;this.set({members:m.list});this.voiceNews(before,m.list);this.syncCalls();this.syncCams()
    // (A guest hears people come and go too: the host says who is there.)
    if(!first&&!host){if(m.list.some(x=>x.id!==self&&!before.some(y=>y.id===x.id)))partySound('join');else if(before.some(y=>y.id!==self&&!m.list.some(x=>x.id===y.id)))partySound('leave')}
    if(first&&!host&&m.list[0]?.name&&m.list[0].id!==self&&this.snap.code!==lsGet('partyRoom'))rememberParty(this.snap.code,String(m.list[0].name))

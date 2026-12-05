@@ -346,12 +346,15 @@ const playGen=useRef(0),[serversPending,setServersPending]=useState(0)
 // The episode the main button of a title's page plays: its servers are looked for as soon as the
 // page has been open a moment (features/media-player.tsx prefetchEpisodeLinks), so it starts at once.
 useEffect(()=>{
- const media=page==='seriesDetail'?selectedSeries:page==='animeDetail'?selectedAnime:null
- if(!media?.sourceId||REMOTE_PLAYER_CONFIG[page==='seriesDetail'?'series':'anime'].blocked.some(b=>String(media.sourceName||'').toLowerCase().includes(b)))return
+ const media=page==='seriesDetail'?selectedSeries:page==='animeDetail'?selectedAnime:page==='movieDetail'?selectedMovie:null
+ const mode=page==='seriesDetail'?'series':page==='movieDetail'?'movies':'anime'
+ if(!media?.sourceId||REMOTE_PLAYER_CONFIG[mode].blocked.some(b=>String(media.sourceName||'').toLowerCase().includes(b)))return
  const eps=orderedEpisodes(media.episodes||[]);if(!eps.length)return
- const ct=continueTarget(page==='seriesDetail'?'series:':'anime:',media,eps);if(ct.kind==='done'||!eps[ct.index])return
- const id=setTimeout(()=>prefetchEpisodeLinks(String(media.sourceId),eps[ct.index],media),800)
- return()=>clearTimeout(id)},[page,selectedSeries,selectedAnime])
+ // A movie: its one "episode". Otherwise the episode of the main button (Continue, Start).
+ let target=eps[0]
+ if(mode!=='movies'){const ct=continueTarget(mode==='series'?'series:':'anime:',media,eps);if(ct.kind==='done'||!eps[ct.index])return;target=eps[ct.index]}
+ const id=setTimeout(()=>prefetchEpisodeLinks(String(media.sourceId),target,media),800)
+ return()=>clearTimeout(id)},[page,selectedSeries,selectedAnime,selectedMovie])
 // The weekly test of the sources from this connection (features/home-check.ts): never while a
 // video is open (it stops, and tries again later).
 const videoOpen=useRef(false);useEffect(()=>{videoOpen.current=!!selectedVideo},[selectedVideo])
