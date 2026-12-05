@@ -10,6 +10,7 @@ const runner=require('./plugin-runner.cjs')
 const {createBookWeb}=require('./book-web.cjs')
 const archive=require('./archive.cjs')
 const {createTorrentManager}=require('./torrent-manager.cjs')
+const {createMediaStream}=require('./media-stream.cjs')
 const {createBackupManager}=require('./backup.cjs')
 const backups=createBackupManager({app,dialog,shell})
 const SMOKE_TEST=process.env.NR_SMOKE_TEST==='1'
@@ -228,7 +229,13 @@ ipcMain.handle('anime:miwayomiFetch', async(_e,{path,method='GET',body})=>{
 // ---- Local videos -------------------------------------------------------
 // Files are served through a private nrlocal:// scheme, only from folders the
 // user picked in a dialog. Range requests are supported so seeking works.
-protocol.registerSchemesAsPrivileged([{scheme:'nrlocal',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}}])
+// Online music (radios, Audius, concerts) comes through nrstream:// (electron/media-stream.cjs): for
+// the media elements only, not for the page's fetch().
+protocol.registerSchemesAsPrivileged([{scheme:'nrlocal',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}},{scheme:'nrstream',privileges:{standard:true,secure:true,stream:true}}])
+const mediaRelay=createMediaStream({fetch:(u,o)=>require('electron').net.fetch(u,o)})
+// (Counted for the smoke test: the page's request did reach the relay.)
+let mediaAsked=0
+const mediaStream=req=>{mediaAsked++;return mediaRelay(req)}
 const VIDEO_EXT=new Set(['.mp4','.m4v','.webm','.mkv','.mov','.ogv'])
 const MIME={'.mp4':'video/mp4','.m4v':'video/mp4','.webm':'video/webm','.mkv':'video/x-matroska','.mov':'video/quicktime','.ogv':'video/ogg'}
 function foldersFile(){return path.join(app.getPath('userData'),'local-video-folders.json')}
@@ -249,6 +256,7 @@ ipcMain.handle('local:tracks',cleanLocal(o=>localTracks.list(localFileOf(o.url))
 ipcMain.handle('local:subtitle',cleanLocal(o=>localTracks.subtitle(localFileOf(o.url),String(o.id||''))))
 ipcMain.handle('local:listVideos',async()=>loadFolders().flatMap(f=>fs.existsSync(f)?scanVideos(f):[]))
 function registerLocalProtocol(proto=protocol){
+ proto.handle('nrstream',mediaStream)
  proto.handle('nrlocal',async req=>{
   try{
    const file=new URL(req.url).searchParams.get('p')||'';
@@ -403,6 +411,37 @@ app.on('before-quit',e=>{if(torrents&&!torrentsShutDown){e.preventDefault();torr
 
 // NR_SMOKE_TEST=1: start Electron, check the preload bridge and (optionally)
 // stream the first MiB of an Internet Archive torrent, then exit. Used in CI.
+// Smoke test of the online music (Discover): its audio comes through the relay (nrstream://,
+// media-stream.cjs). In the real page: the page's fetch() cannot use the scheme, a private address is
+// refused, and a concert piece of the Internet Archive plays (found as the app finds it). Without
+// network that piece is only reported; a radio and an Audius track are only reported.
+async function smokeMusic(win){
+ const play=(u,ms=30000)=>win.webContents.executeJavaScript(`new Promise(res=>{const a=new Audio();a.muted=true;const done=v=>{clearTimeout(tm);a.onerror=a.onloadedmetadata=null;a.removeAttribute('src');a.load();res(v)};const tm=setTimeout(()=>done('timeout'),${ms});a.onloadedmetadata=()=>done('ok '+(isFinite(a.duration)?Math.round(a.duration)+' s':'live'));a.onerror=()=>done('error '+(a.error&&a.error.code));a.src=window.novelReader.mediaUrl(${JSON.stringify(u)})})`)
+ const get=async(u,ms=10000)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,headers:{Accept:'application/json','User-Agent':'NovelReader smoke test'}});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(tm)}}
+ const err=e=>'no answer: '+String(e&&e.message||e)
+ const r={}
+ let n=mediaAsked
+ r.fetch=await win.webContents.executeJavaScript("fetch(window.novelReader.mediaUrl('https://archive.org/')).then(()=>'allowed',()=>'refused')")
+ r.fetchReachedRelay=mediaAsked>n;n=mediaAsked
+ r.private=await play('http://127.0.0.1:9/x.mp3',10000)
+ // The audio element's request reached the relay (the page's content policy lets it), which refused it.
+ r.privateReachedRelay=mediaAsked>n
+ try{
+  // (As the app asks: recordings only, not the bands' pages; their best copy, MP3 or Ogg.)
+  const s=await get('https://archive.org/advancedsearch.php?q=collection%3Aetree+AND+mediatype%3Aetree&fl%5B%5D=identifier&sort%5B%5D=downloads+desc&rows=3&output=json')
+  for(const d of s.response.docs){
+   const m=await get('https://archive.org/metadata/'+encodeURIComponent(d.identifier))
+   const f=['VBR MP3','MP3','64Kbps MP3','Ogg Vorbis'].map(x=>(m.files||[]).find(f=>f.format===x)).find(Boolean)
+   if(f){r.archiveUrl='https://archive.org/download/'+encodeURIComponent(d.identifier)+'/'+f.name.split('/').map(encodeURIComponent).join('/');break}
+  }
+  if(!r.archiveUrl)r.archiveNet='no recording with an MP3 or Ogg copy in the first three'
+ }catch(e){r.archiveNet=err(e)}
+ if(r.archiveUrl)r.archive=await play(r.archiveUrl,25000)
+ try{const t=await get('https://api.audius.co/v1/tracks/trending?time=week&limit=10&app_name=NovelReader');const x=t.data.find(x=>x.is_streamable!==false&&!x.is_stream_gated&&!(x.access&&x.access.stream===false));r.audius=await play('https://api.audius.co/v1/tracks/'+x.id+'/stream?app_name=NovelReader',15000)}catch(e){r.audius=err(e)}
+ try{const l=await get('https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&codec=MP3&limit=5');const x=l.find(x=>x.url_resolved&&Number(x.hls)!==1);r.radio=x.name+': '+await play(x.url_resolved,15000)}catch(e){r.radio=err(e)}
+ r.pass=r.fetch==='refused'&&!r.fetchReachedRelay&&/^error/.test(r.private)&&r.privateReachedRelay&&(!r.archiveUrl||/^ok/.test(r.archive))
+ return r
+}
 async function runSmokeTest(win){
  const result={}
  try{
@@ -431,10 +470,12 @@ async function runSmokeTest(win){
   result.offline=await win.webContents.executeJavaScript(`(async()=>{const t0=Date.now();try{const out=await Promise.race([window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.'],'fr',{from:'en'}),new Promise((_,ko)=>setTimeout(()=>ko(new Error('offline-failed — no answer in 90 s')),90000))]);return{ok:true,out:out[0],seconds:(Date.now()-t0)/1000}}catch(e){return{ok:false,error:String(e&&e.message||e),seconds:(Date.now()-t0)/1000}}})()`)
   console.log('offline translation: '+JSON.stringify(result.offline))
   result.offlineOk=result.offline.ok?(/<i>[^<]+<\/i>/.test(result.offline.out)&&result.offline.out!=='Sunny looked at the <i>dark</i> sky and sighed.'):/^offline-download/.test(result.offline.error||'')
+  result.music=await smokeMusic(win)
+  console.log('online music: '+JSON.stringify(result.music))
   result.security=await win.webContents.executeJavaScript("(async()=>{const csp=!!document.querySelector('meta[http-equiv=Content-Security-Policy]');const before=location.href;const w=window.open('https://example.com');try{location.href='https://example.com/'}catch{}await new Promise(r=>setTimeout(r,800));return{csp,popupBlocked:w===null,stayed:location.href===before}})()")
   // The process that draws the window is taken away: the window loads again by itself.
   result.reborn=await new Promise(res=>{const tm=setTimeout(()=>res(false),20000);win.webContents.once('did-finish-load',()=>{clearTimeout(tm);win.webContents.executeJavaScript("typeof window.novelReader.appVersion==='function'&&!!document.querySelector('#root')").then(v=>res(v===true),()=>res(false))});win.webContents.forcefullyCrashRenderer()})
-  result.ok=result.offlineOk===true&&result.bridge===true&&result.reborn===true&&result.security&&result.security.csp&&result.security.popupBlocked&&result.security.stayed&&result.backup&&result.backup.first===true&&result.backup.second===false&&result.backup.same===true&&(!id||(result.stream.status===206&&result.stream.bytes===1048576))&&(!vdir||(result.tracks.subs===2&&result.tracks.vtt&&result.tracks.audio===2&&result.tracks.switched))
+  result.ok=result.music.pass===true&&result.offlineOk===true&&result.bridge===true&&result.reborn===true&&result.security&&result.security.csp&&result.security.popupBlocked&&result.security.stayed&&result.backup&&result.backup.first===true&&result.backup.second===false&&result.backup.same===true&&(!id||(result.stream.status===206&&result.stream.bytes===1048576))&&(!vdir||(result.tracks.subs===2&&result.tracks.vtt&&result.tracks.audio===2&&result.tracks.switched))
  }catch(e){result.ok=false;result.error=String(e&&e.message||e)}
  console.log('SMOKE_RESULT '+JSON.stringify(result))
  if(torrents)await torrents.shutdown().catch(()=>{})

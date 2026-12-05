@@ -499,6 +499,147 @@ async function connect() {
   console.log('read aloud:', JSON.stringify(tts))
   if (tts.error || (tts.voices > 0 && tts.spoke !== 'end')) { console.error('Read aloud failed on Android'); process.exit(1) }
 
+  // ---- Music with the screen off (MediaPlugin.PlaybackService): a station of the Music section
+  // plays; the app goes to the background, the screen turns off and Android dozes (a phone left
+  // in a pocket). The piece must go on, with the service in the foreground and its wake lock
+  // held. The media keys (as a headset or the lock screen) pause it and play it again from
+  // there: paused, the service stays a few minutes without the wake lock, so Play works from
+  // the background. The notification is in shots/android-music.png. ----
+  const music = {}
+  const musicNow = () => Promise.race([sleep(15000).then(() => ({ noAnswer: true })), evaluate(() => {
+    const b = document.querySelector('.mu-bar-phone'), bar = b && b.querySelector('.mu-mini-bar span')
+    return { title: b ? (b.querySelector('.mu-mini-text b') || {}).textContent || '' : '', state: b ? (b.querySelector('button.iconbtn') || { getAttribute: () => '' }).getAttribute('aria-label') : 'no bar', at: bar ? parseFloat(bar.style.width) || 0 : -1, hidden: document.hidden }
+  })])
+  // Held now (the "Wake Locks" list; "dumpsys power" also keeps a log of past ones).
+  const musicWake = () => { const m = /Wake Locks: size=\d+([\s\S]*?)\n\s*\n/.exec(sh('adb shell dumpsys power')); return !!m && /NovelReader:music/.test(m[1]) }
+  // The service's own lines in "dumpsys activity services" (several services may be listed).
+  const musicService = () => sh('adb shell dumpsys activity services com.madaratn.novelreader').split(/\n\s*\* ServiceRecord/).find(x => /MediaPlugin\$PlaybackService/.test(x)) || ''
+  try {
+    music.start = await Promise.race([sleep(120000).then(() => ({ error: 'no answer in 120 s' })), evaluate(async () => {
+      const wait = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await new Promise(r => setTimeout(r, 250))) { const x = f(); if (x) return x } return null }
+      const tab = document.querySelector('.m-mode-music')
+      if (!tab) return { error: 'no Music tab' }
+      tab.click()
+      const st = await wait(() => document.querySelector('.mu-st'), 15000)
+      if (!st) return { error: 'no station on the Music page' }
+      st.click()
+      const t = Date.now(), on = await wait(() => document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Pause"]'), 90000)
+      return { playing: !!on, station: (st.querySelector('b') || {}).textContent || '', seconds: Math.round((Date.now() - t) / 1000) }
+    })])
+    if (music.start.playing) {
+      await sleep(1500)
+      music.serviceWhilePlaying = /isForeground=true/.test(musicService())
+      // The covers: the small player's and the record's (shown at once), and those of a list (the
+      // queue: shown as they come near the screen).
+      music.covers = await Promise.race([sleep(15000).then(() => ({ noAnswer: true })), evaluate(async () => {
+        const pic = el => { const b = el ? getComputedStyle(el).backgroundImage : 'none'; return /^url\(/.test(b) ? b.slice(5, 20) : b }
+        const out = { bar: pic(document.querySelector('.mu-bar-phone .mu-cov')) }
+        document.querySelector('.mu-bar-phone .mu-mini-open').click()
+        await new Promise(r => setTimeout(r, 1000))
+        out.record = pic(document.querySelector('.mu-disc .mu-cov'))
+        const q = [...document.querySelectorAll('.mu-np-row button')].find(b => /Queue/.test(b.textContent))
+        if (q) { q.click(); await new Promise(r => setTimeout(r, 1500)); out.queue = pic(document.querySelector('.mu-sheet .mu-cov')) }
+        document.querySelector('.mu-sheet [aria-label="Close"]')?.click()
+        await new Promise(r => setTimeout(r, 300))
+        document.querySelector('.mu-np-top .iconbtn')?.click()
+        return out
+      })])
+      sh('adb shell cmd statusbar expand-notifications'); await sleep(1500)
+      sh('adb exec-out screencap -p > shots/android-music.png')
+      sh('adb shell cmd statusbar collapse')
+      // Home, screen off, then Android's deep sleep (Doze), as after a while in a pocket.
+      sh('adb shell input keyevent KEYCODE_HOME'); await sleep(2000)
+      sh('adb shell dumpsys battery unplug'); sh('adb shell input keyevent KEYCODE_SLEEP'); await sleep(2000)
+      sh('adb shell dumpsys deviceidle enable'); music.idle = sh('adb shell dumpsys deviceidle force-idle').trim().slice(0, 120)
+      await sleep(20000)
+      const a = await musicNow(); await sleep(8000); const b = await musicNow()
+      music.off = { a, b, screen: (sh('adb shell dumpsys power').match(/mWakefulness=\w+/) || [''])[0], wakeLock: musicWake(), service: /isForeground=true/.test(musicService()) }
+      music.goesOn = a.state === 'Pause' && b.state === 'Pause' && a.hidden === true && (b.title !== a.title || b.at > a.at) && music.off.wakeLock && music.off.service
+      // A headset's buttons (media keys), still in the background with the screen off: they reach
+      // the session the system picks for media buttons.
+      music.buttonSession = (sh('adb shell dumpsys media_session').split('\n').find(l => /media button session/i.test(l)) || '').trim().slice(0, 200)
+      sh('adb shell cmd media_session dispatch pause'); await sleep(3000)
+      const p = await musicNow()
+      music.keyPause = { state: p.state, wakeLock: musicWake(), service: /isForeground=true/.test(musicService()) }
+      sh('adb shell cmd media_session dispatch play'); await sleep(3000)
+      const q = await musicNow(); await sleep(3000); const r = await musicNow()
+      music.keyPlay = { state: r.state, moves: r.title !== q.title || r.at > q.at, wakeLock: musicWake() }
+      music.keyLog = sh("adb logcat -d | grep -E 'media action|MediaSessionService|MediaKey' | tail -8").trim().split('\n').map(l => l.slice(0, 160))
+      music.keys = music.keyPause.state === 'Play' && !music.keyPause.wakeLock && music.keyPause.service && q.state === 'Pause' && r.state === 'Pause' && music.keyPlay.moves && music.keyPlay.wakeLock
+    }
+  } catch (e) { music.error = String(e && e.message || e).slice(0, 300) }
+  finally {
+    sh('adb shell dumpsys deviceidle unforce'); sh('adb shell dumpsys battery reset')
+    sh('adb shell input keyevent KEYCODE_WAKEUP'); sh('adb shell wm dismiss-keyguard'); sh('adb shell am start -n com.madaratn.novelreader/.MainActivity')
+  }
+  await sleep(3000)
+  // Paused: the service goes (its notification stays, and can be swiped away).
+  try {
+    music.paused = await Promise.race([sleep(15000).then(() => 'no answer'), evaluate(async () => {
+      const b = document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Pause"]')
+      if (b) b.click()
+      await new Promise(r => setTimeout(r, 1500))
+      return !!document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Play"]')
+    })])
+    await sleep(2000)
+    music.afterPause = { service: /isForeground=true/.test(musicService()), wakeLock: musicWake() }
+  } catch (e) { music.error2 = String(e && e.message || e).slice(0, 200) }
+  console.log('music with the screen off:', JSON.stringify(music))
+  const covered = x => typeof x === 'string' && x.startsWith('data:image')
+  if (!(music.start && music.start.playing && music.serviceWhilePlaying && music.covers && covered(music.covers.bar) && covered(music.covers.record) && covered(music.covers.queue) && music.goesOn && music.keys && music.paused === true && music.afterPause && !music.afterPause.wakeLock)) {
+    console.log(sh("adb logcat -d | grep -iE 'music service|music focus|music headphones|music wake|NovelReader|ForegroundService' | tail -40"))
+    console.error('Music did not keep playing with the screen off on Android'); process.exit(1)
+  }
+
+  // ---- Online music (Music › Discover) with the real services: a radio (Radio Browser), a track
+  // (Audius) and a concert (Internet Archive), each played from its own address by the WebView.
+  // The services are not ours: what they answer is only reported; the page must show either
+  // their answer or that they do not answer. ----
+  const online = {}
+  try {
+    online.result = await Promise.race([sleep(200000).then(() => ({ error: 'no answer in 200 s' })), evaluate(async () => {
+      const wait = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await new Promise(r => setTimeout(r, 300))) { const x = f(); if (x) return x } return null }
+      const out = {}
+      const tab = document.querySelector('.m-bottom .m-tab[aria-label="Discover"], .m-bottom .m-tab[aria-label="Découvrir"]')
+      if (!tab) return { error: 'no Discover tab' }
+      tab.click()
+      const playing = () => document.querySelector('.mu-bar-phone button.iconbtn[aria-label="Pause"]')
+      const title = () => ((document.querySelector('.mu-bar-phone .mu-mini-text b') || {}).textContent || '')
+      const listed = async () => { const x = await wait(() => document.querySelector('.mu-page .mu-row, .mu-page .mu-group') || document.querySelector('.mu-page [role=alert]'), 40000); return !x ? 'nothing shown' : x.getAttribute('role') === 'alert' ? 'does not answer' : 'listed' }
+      const play = async (sel, src) => {
+        const pause = playing(); if (pause) { pause.click(); await new Promise(r => setTimeout(r, 800)) }
+        const el = document.querySelector(sel); if (!el) return { [src]: 'nothing to play' }
+        const t = Date.now(); el.click()
+        const on = await wait(playing, 45000)
+        return { [src]: on ? 'plays: ' + title() + ' (' + Math.round((Date.now() - t) / 1000) + ' s)' : 'did not play: ' + title() + ' ' + ((document.querySelector('.mu-toast') || {}).textContent || '') }
+      }
+      // A source's tab: its panel, drawn again (the last tab's list is gone), before anything is looked for.
+      const pick = async id => { const b = document.getElementById('mu-src-' + id); if (!b) return false; b.click(); return !!await wait(() => document.querySelector('#mu-src-panel[aria-labelledby="mu-src-' + id + '"]'), 10000) }
+      out.radios = await listed()
+      if (out.radios === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'radio'))
+      if (!await pick('audius')) return { ...out, error: 'no Audius tab' }
+      out.audius = await listed()
+      if (out.audius === 'listed') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'track'))
+      if (!await pick('ia')) return { ...out, error: 'no Concerts tab' }
+      out.concerts = await listed()
+      if (out.concerts === 'listed') {
+        const show = document.querySelector('.mu-page .mu-group')
+        if (!show) return { ...out, error: 'no concert to open' }
+        show.click()
+        const ready = await wait(() => document.querySelector('.mu-page .mu-head') && (document.querySelector('.mu-page .mu-row') || document.querySelector('.mu-page [role=alert]')), 40000)
+        out.concert = ready ? (ready.getAttribute('role') === 'alert' ? 'does not answer' : 'opened') : 'nothing shown'
+        if (out.concert === 'opened') Object.assign(out, await play('.mu-page .mu-row .mu-row-main', 'concertPiece'))
+      }
+      const pause = playing(); if (pause) pause.click()
+      return out
+    })])
+  } catch (e) { online.error = String(e && e.message || e).slice(0, 300) }
+  console.log('online music:', JSON.stringify(online))
+  const shown = x => x === 'listed' || x === 'does not answer'
+  if (online.error || !online.result || online.result.error || !shown(online.result.radios) || !shown(online.result.audius) || !shown(online.result.concerts)) {
+    console.error('The Discover page of the music did not show its sources on Android'); process.exit(1)
+  }
+
   // Cast: the engine looks for TVs on the network (none on the emulator; must not fail).
   const cs = await evaluate(async () => { const t = Date.now(); try { const l = await window.novelReader.castScan(); return { ok: true, tvs: l.length, seconds: Math.round((Date.now() - t) / 1000) } } catch (e) { return { ok: false, error: String(e.message || e) } } })
   console.log('cast scan:', JSON.stringify(cs))

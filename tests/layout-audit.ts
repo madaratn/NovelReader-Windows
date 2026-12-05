@@ -120,6 +120,9 @@ export async function popupProblems(page: Page, selector = POPUPS): Promise<stri
       const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, vh); if (bottom - top < 24) continue // scrolled away
       for (const [x, y] of [[r.left + 10, top + 10], [r.right - 10, top + 10], [(r.left + r.right) / 2, (top + bottom) / 2]]) {
         const at = document.elementFromPoint(x, y)
+        // A window opened from another one (a menu over the music player) covers it on purpose.
+        const over = at && (at.closest('[aria-modal=true]') || at.querySelector(':scope > [aria-modal=true]'))
+        if (over && over !== el && !el.contains(over) && (el.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING)) break
         if (!at || !(el === at || el.contains(at))) { out.push('not seen: ' + name(el) + ' at ' + Math.round(x) + ',' + Math.round(y) + ' (there: ' + (at ? name(at) : 'nothing') + ')'); break }
       }
     }

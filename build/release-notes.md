@@ -1,3 +1,44 @@
+## NovelReader 0.66.0
+
+- **Les vidéos démarrent plus vite.** Avant la première image, le plus long est de trouver les serveurs de l'épisode sur le site : l'appli lit ses pages, puis celles de chaque serveur. Maintenant, elle le fait avant que tu appuies sur Lecture. Elle commence dès que tu ouvres la page d'une série ou d'un anime (pour l'épisode du bouton « Continuer »), dès que la bibliothèque affiche la carte « Continuer », et quand la souris s'arrête sur un épisode. Quand tu appuies, les serveurs sont déjà trouvés et la vidéo part tout de suite. L'appli ne lit que ces quelques petites pages, jamais la vidéo elle-même.
+- **Plus d'attente inutile.** Avant, l'appli attendait toujours 2 secondes après le premier serveur trouvé, au cas où un meilleur arriverait. Maintenant, si ce premier serveur est déjà dans la qualité que tu préfères (720p par défaut), elle démarre aussitôt.
+- **La connexion au serveur vidéo est préparée.** Une fois les serveurs trouvés, l'appli se connecte à celui qu'elle va prendre (en demandant 2 octets, pas la vidéo) : la première image arrive plus vite. Le lecteur demande aussi le premier morceau de la vidéo dès qu'il en connaît la liste.
+- **Un temps mesuré à chaque démarrage.** L'appli note combien de temps chaque vidéo a mis à démarrer, étape par étape : trouver les serveurs, puis afficher la première image. Si une vidéo met encore longtemps, utilise « Copier un rapport de problème » dans le lecteur et envoie-moi le rapport : il dira quelle étape traîne.
+
+---
+
+## NovelReader 0.65.1
+
+- **Musique : une nouvelle page, Découvrir.** Trois sources gratuites et en ligne rejoignent les stations et ta musique : des radios du monde entier, les titres d'artistes indépendants sur Audius, et des enregistrements de concerts de l'Internet Archive.
+- **Des radios du monde entier.** Celles de ton pays d'abord (devinées d'après le fuseau horaire de l'appareil, sans demander ta position), ou le monde entier ; par genre (pop, rock, jazz, classique, arabe, infos…) ou par nom. Une radio joue en direct : pas de barre de progression, un voyant « En direct » dans le lecteur. Les radios diffusent leurs propres pubs, l'appli n'en ajoute aucune.
+- **Audius : des artistes indépendants, sans pub.** Les tendances de la semaine, par genre, et une recherche par titre ou par artiste. Le nom de l'artiste reste toujours affiché, et chaque titre a un lien vers sa page Audius.
+- **Des concerts enregistrés avec l'accord des groupes.** Le Live Music Archive de l'Internet Archive : cherche un groupe, une ville ou une année, ouvre un concert et écoute-le dans l'ordre.
+- **Comme le reste de ta musique.** Un morceau trouvé en ligne s'aime, va dans une playlist ou dans la file d'attente, se commande avec le clavier, le panneau multimédia de Windows ou l'écran verrouillé d'Android, et se retrouve après un redémarrage. Il faut une connexion pour l'écouter.
+- **Correctif de la 0.65.0.** Les concerts « les plus écoutés » montraient aussi les pages des groupes de l'Internet Archive, qui ne s'ouvrent pas comme un concert : la liste ne garde plus que de vrais concerts, prêts à écouter.
+
+---
+
+## NovelReader 0.65.0
+
+- **Musique : une nouvelle page, Découvrir.** Trois sources gratuites et en ligne rejoignent les stations et ta musique : des radios du monde entier, les titres d'artistes indépendants sur Audius, et des enregistrements de concerts de l'Internet Archive.
+- **Des radios du monde entier.** Celles de ton pays d'abord (devinées d'après le fuseau horaire de l'appareil, sans demander ta position), ou le monde entier ; par genre (pop, rock, jazz, classique, arabe, infos…) ou par nom. Une radio joue en direct : pas de barre de progression, un voyant « En direct » dans le lecteur. Les radios diffusent leurs propres pubs, l'appli n'en ajoute aucune.
+- **Audius : des artistes indépendants, sans pub.** Les tendances de la semaine, par genre, et une recherche par titre ou par artiste. Le nom de l'artiste reste toujours affiché, et chaque titre a un lien vers sa page Audius.
+- **Des concerts enregistrés avec l'accord des groupes.** Le Live Music Archive de l'Internet Archive : cherche un groupe, une ville ou une année, ouvre un concert et écoute-le dans l'ordre.
+- **Comme le reste de ta musique.** Un morceau trouvé en ligne s'aime, va dans une playlist ou dans la file d'attente, se commande avec le clavier, le panneau multimédia de Windows ou l'écran verrouillé d'Android, et se retrouve après un redémarrage. Il faut une connexion pour l'écouter.
+
+---
+
+## NovelReader 0.64.0
+
+- **Une nouvelle section : Musique.** Elle rejoint Livres, Anime, Séries et Films (Ctrl+5 sur PC, la note de musique en haut sur téléphone). La musique continue pendant que tu lis ou que tu regardes les autres pages : un petit lecteur reste dans la barre de gauche sur PC, et au-dessus de la barre du bas sur téléphone.
+- **Des stations composées sur ton appareil.** Lo-fi, Piano, Guitare, Ambient, Synthwave, House, Pluie et Océan : chaque morceau est composé par l'appli pendant que tu écoutes. Pas d'artiste, pas d'enregistrement, pas de pub, pas besoin d'internet, et jamais deux fois le même morceau.
+- **Ta propre musique.** Dans Ma musique, ajoute tes fichiers MP3, M4A, FLAC, OGG ou WAV : ils sont copiés sur l'appareil, et rien n'est envoyé en ligne. Le titre, l'artiste, l'album et la pochette sont lus dans les fichiers (l'arabe aussi, même dans les vieux MP3). Tu les retrouves par titres, albums ou artistes, avec une recherche.
+- **Titres aimés et playlists.** Le cœur range un morceau dans Titres aimés. Une playlist peut mélanger tes fichiers et des morceaux des stations. Le lecteur a une file d'attente, la lecture aléatoire, la répétition, et une minuterie (de 15 min à 1 h, ou à la fin du morceau).
+- **Les touches multimédia du clavier et le panneau multimédia de Windows commandent la musique.** Une vidéo qui démarre met la musique en pause.
+- **Sur Android, la musique continue écran éteint ou dans une autre appli.** Ses commandes et sa pochette sont dans les notifications et sur l'écran verrouillé. Elle se met en pause pendant un appel, quand une autre appli joue du son ou quand tu débranches tes écouteurs. Fermer complètement l'appli arrête la musique.
+
+---
+
 ## NovelReader 0.63.0
 
 - **Un traducteur hors ligne, sur ton appareil.** Dans le menu 文A, choisis « Sur cet appareil ». C'est le traducteur de Firefox (le même moteur et les mêmes modèles de langue) : il tourne directement sur ton PC ou ton téléphone. Il n'a pas de limite, et il n'a plus besoin d'internet une fois la langue téléchargée. Une langue fait environ 25 Mo, téléchargés une seule fois ; l'application elle-même ne grossit pas.

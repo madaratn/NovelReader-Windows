@@ -23,7 +23,10 @@ const build = path.join(os.tmpdir(), 'nr-box-check-' + process.pid)
 const ENGINE = `
 import java.io.*; import java.net.*; import java.util.concurrent.*; import java.security.*;
 public class Main {
-  public static ExecutorService pool = Executors.newCachedThreadPool();
+  // One thread: it is created during the extension's call (below) and runs every later task.
+  // (A cached pool could start a second thread when the engine submits before the first one is
+  // idle again: the 0.63.0 Windows build got "engine-marked-thread: ok" that way.)
+  public static ExecutorService pool = Executors.newFixedThreadPool(1);
   static String tryIt(Callable<Object> c){ try { c.call(); return "ok"; } catch (SecurityException e) { return "denied"; } catch (Exception e) { return "error " + e; } }
   public static void main(String[] a) throws Exception {
     String personal = a[0], extJar = a[1];

@@ -6,18 +6,20 @@ import{lsGet,lsSet}from'../lib/util'
 import{Icon}from'../ui/common'
 
 // ---- App shell: navigation model, sidebar, shortcuts ---------------------
-export type Mode='books'|'anime'|'series'|'movies'
+export type Mode='books'|'anime'|'series'|'movies'|'music'
 export type NavItem={page:string,label:string,icon:string}
 export const NAV:Record<Mode,{label:string,icon:string,items:NavItem[]}>={
  books:{label:'Books',icon:'book',items:[{page:'library',label:'Library',icon:'grid'},{page:'discover',label:'Discover',icon:'compass'},{page:'search',label:'Global Search',icon:'search'},{page:'notes',label:'Bookmarks & notes',icon:'bookmark'},{page:'sources',label:'Sources',icon:'plug'}]},
  anime:{label:'Anime',icon:'play',items:[{page:'anime',label:'Anime Library',icon:'grid'},{page:'animeDiscover',label:'Discover',icon:'compass'},{page:'animeSearch',label:'Global Search',icon:'search'},{page:'animeSources',label:'Sources',icon:'plug'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'},{page:'localVideos',label:'Local Videos',icon:'folder'},{page:'archive',label:'Internet Archive',icon:'archive'}]},
  series:{label:'Series',icon:'tv',items:[{page:'series',label:'Series Library',icon:'grid'},{page:'seriesDiscover',label:'Discover',icon:'compass'},{page:'seriesSearch',label:'Global Search',icon:'search'},{page:'seriesSources',label:'Sources',icon:'plug'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'}]},
- movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'movieSources',label:'Sources',icon:'plug'},{page:'downloads',label:'Downloads',icon:'download'}]}
+ movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'movieSources',label:'Sources',icon:'plug'},{page:'downloads',label:'Downloads',icon:'download'}]},
+ // Music (features/music.tsx): it keeps playing in the other sections, from the small player.
+ music:{label:'Music',icon:'music',items:[{page:'music',label:'Stations',icon:'radio'},{page:'musicDiscover',label:'Discover',icon:'compass'},{page:'musicLibrary',label:'My music',icon:'grid'},{page:'musicLists',label:'Playlists',icon:'list'}]}
 }
 export const MODES=Object.keys(NAV) as Mode[]
 // Detail pages highlight their parent entry in the sidebar.
-export const PARENT:Record<string,string>={novel:'library',reader:'library',animeDetail:'anime',seriesDetail:'series'}
-export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History'}
+export const PARENT:Record<string,string>={novel:'library',reader:'library',animeDetail:'anime',seriesDetail:'series',musicAlbum:'musicLibrary',musicList:'musicLists',musicShow:'musicDiscover'}
+export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History',musicAlbum:'Album',musicList:'Playlist',musicShow:'Concert'}
 // One search on the PC: the sidebar's Search button (Ctrl K) leads to each section's source search.
 export const SEARCH_PAGES=new Set(['search','animeSearch','seriesSearch','movieSearch'])
 // Downloads, Local Videos and Internet Archive share one "Files" entry on the PC
@@ -40,7 +42,7 @@ export const isMode=(m:any):m is Mode=>MODES.includes(m)
 export const isTopPage=(mode:Mode,page:string)=>NAV[mode].items.some(i=>i.page===page)
 export function startPage(mode:Mode){const last=lsGet('lastPage:'+mode)||'';return isTopPage(mode,last)?last:NAV[mode].items[0].page}
 export function pageLabel(mode:Mode,page:string){const own=NAV[mode].items.find(i=>i.page===page);if(own)return t(own.label);for(const m of MODES){const i=NAV[m].items.find(x=>x.page===page);if(i)return t(i.label)}return DETAIL_TITLES[page]?t(DETAIL_TITLES[page]):'NovelReader'}
-export const SHORTCUTS:[string,string][]=[['Ctrl+1 … 4','Switch mode (Books, Anime, Series, Movies)'],['Ctrl+K','Search everywhere'],['/','Jump to the search field of the page'],['Alt+←','Go back to the previous page (mouse back button too)'],['Ctrl+B','Collapse or expand the sidebar'],['?','Show or hide this list'],['Esc','Close this list / leave a text field']]
+export const SHORTCUTS:[string,string][]=[['Ctrl+1 … 5','Switch mode (Books, Anime, Series, Movies, Music)'],['Ctrl+K','Search everywhere'],['/','Jump to the search field of the page'],['Alt+←','Go back to the previous page (mouse back button too)'],['Ctrl+B','Collapse or expand the sidebar'],['?','Show or hide this list'],['Esc','Close this list / leave a text field']]
 export function ShortcutsDialog({onClose}:{onClose:()=>void}){const ref=useRef<HTMLDivElement>(null);useEffect(()=>{ref.current?.focus()},[]);return <div className="kbd-overlay" onClick={onClose}><div className="kbd-dialog" role="dialog" aria-modal="true" aria-labelledby="kbd-title" tabIndex={-1} ref={ref} onClick={e=>e.stopPropagation()}><h2 id="kbd-title">{t('Keyboard shortcuts')}</h2><dl>{SHORTCUTS.map(([k,v])=><React.Fragment key={k}><dt><kbd>{k}</kbd></dt><dd>{t(v)}</dd></React.Fragment>)}</dl><button className="primary" onClick={onClose}>{t('Close')}</button></div></div>}
 export function Sidebar({mode,page,collapsed,onMode,onPage,onToggle,onHelp,onSearch,onHome,extra}:{mode:Mode,page:string,collapsed:boolean,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onToggle:()=>void,onHelp:()=>void,onSearch?:()=>void,onHome?:()=>void,extra?:React.ReactNode}){
  const top=isTopPage(mode,page)?page:PARENT[page],current=FILE_PAGES.includes(top)&&filePages(mode).length>1?FILES_ENTRY:top,version=useAppVersion()
@@ -89,7 +91,7 @@ export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,extra}:{mode:
  const go=(p:string)=>{setMore(false);onPage(p)}
  return <>
   <header className="m-top" ref={topRef}>
-   <div className="m-modes" role="tablist" aria-label={t('Mode')}>{MODES.map(m=><button key={m} role="tab" aria-selected={mode===m} className={mode===m?'active':''} onClick={()=>onMode(m)}><Icon name={NAV[m].icon}/><span>{t(NAV[m].label)}</span></button>)}</div>
+   <div className="m-modes" role="tablist" aria-label={t('Mode')}>{MODES.map(m=><button key={m} role="tab" aria-selected={mode===m} className={'m-mode-'+m+(mode===m?' active':'')} onClick={()=>onMode(m)} aria-label={m==='music'?t(NAV[m].label):undefined}><Icon name={NAV[m].icon}/><span>{t(NAV[m].label)}</span></button>)}</div>
    {onHome&&<button className="m-search m-home" onClick={onHome} aria-label={t('Continue')}><Icon name="play"/></button>}
    {onSearch&&<button className="m-search" onClick={onSearch} aria-label={t('Search everywhere')}><Icon name="search"/></button>}
   </header>
@@ -111,9 +113,9 @@ export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,extra}:{mode:
 export function Welcome({lang,onLang,onClose,onStart,onInstall}:{lang:Lang,onLang:(l:Lang)=>void,onClose:()=>void,onStart:(mode:Mode,search:boolean)=>void,onInstall?:(mode:Mode)=>Promise<string|void>}){
  const[step,setStep]=useState(0),[choice,setChoice]=useState<Mode>('books'),[inst,setInst]=useState<{state:'idle'|'busy'|'done'|'error',text?:string}>({state:'idle'}),ref=useRef<HTMLDivElement>(null)
  useEffect(()=>{ref.current?.querySelector<HTMLElement>('.welcome-body button, .welcome-actions .primary')?.focus()},[step])
- const video=choice!=='books'&&!!onInstall&&!onIosDevice()
+ const video=choice!=='books'&&choice!=='music'&&!!onInstall&&!onIosDevice()
  const install=async()=>{setInst({state:'busy'});try{const text=await onInstall!(choice);setInst({state:'done',text:text||''})}catch(e:any){setInst({state:'error',text:String(e?.message||e)})}}
- const WHAT:Record<Mode,string>={books:'Novels, manhwa and manga to read',anime:'Anime, subbed or dubbed',series:'TV series, season by season',movies:'Films'}
+ const WHAT:Record<Mode,string>={books:'Novels, manhwa and manga to read',anime:'Anime, subbed or dubbed',series:'TV series, season by season',movies:'Films',music:'Stations made on your device, and your own music'}
  const steps=[
   <><h1>{t('Welcome to NovelReader')}</h1><p>{t('Books, anime, series and films in one place, on your PC and your phone. First, choose your language:')}</p>
    <div className="rs-seg welcome-lang" role="radiogroup" aria-label={t('Language')}>{LANGS.map(l=><button key={l.id} role="radio" aria-checked={lang===l.id} className={lang===l.id?'on':''} onClick={()=>onLang(l.id)}>{l.label}</button>)}</div></>,
@@ -122,6 +124,10 @@ export function Welcome({lang,onLang,onClose,onStart,onInstall}:{lang:Lang,onLan
   video?<><h1>{t('Get your sources')}</h1><p>{t('Videos come from sources (sites). Install the recommended ones in one click; you can add or remove some later in Sources.')}</p>
    <div className="welcome-install">{inst.state==='done'?<p className="welcome-ok" role="status"><Icon name="check" inline/>{inst.text||t('Sources installed. You are ready.')}</p>:<button className="primary" disabled={inst.state==='busy'} onClick={install}>{inst.state==='busy'?t('Installing…'):t('Install the recommended sources')}</button>}
    {inst.state==='error'&&<p className="welcome-err" role="alert">{t('The sources could not be installed now. You can do it later from Sources.')}</p>}</div></>
+  :choice==='music'?<><h1>{t('You are ready')}</h1><ol className="welcome-steps">
+   <li><span>1</span>{t('Start a station: its music is composed on your device.')}</li>
+   <li><span>2</span>{t('Add your own audio files in My music.')}</li>
+   <li><span>3</span>{t('The music keeps playing while you read or browse.')}</li></ol></>
   :<><h1>{t('You are ready')}</h1><ol className="welcome-steps">
    <li><span>1</span>{t('Search a title: the book sources are already included.')}</li>
    <li><span>2</span>{t('Pick a result: NovelReader adds it to your library.')}</li>
@@ -134,7 +140,7 @@ export function Welcome({lang,onLang,onClose,onStart,onInstall}:{lang:Lang,onLan
   <div className="welcome-actions">
    <button className="welcome-skip" onClick={onClose}>{t('Skip')}</button>
    <div>{step>0&&<button onClick={()=>setStep(step-1)}>{t('Back')}</button>}
-    {last?<><button onClick={()=>{onClose();onStart(choice,false)}}>{t('Explore on my own')}</button><button className="primary" onClick={()=>{onClose();onStart(choice,true)}}>{t('Search a title')}</button></>:<button className="primary" onClick={()=>setStep(step+1)}>{t('Next')}</button>}</div>
+    {last?<><button onClick={()=>{onClose();onStart(choice,false)}}>{t('Explore on my own')}</button><button className="primary" onClick={()=>{onClose();onStart(choice,true)}}>{choice==='music'?t('Start a station'):t('Search a title')}</button></>:<button className="primary" onClick={()=>setStep(step+1)}>{t('Next')}</button>}</div>
   </div>
  </div></div>
 }

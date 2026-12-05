@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test'
 import fs from 'fs'
 import { allProblems, openSettings, openHistory, openYear, historySeed } from '../layout-audit'
+import { mockMusicSources } from '../music-online-mock'
 const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
 const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
@@ -11,6 +12,7 @@ const PAGES: [string, string][] = [
   ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'], ['series', 'seriesSources'],
   ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'movieSources'], ['movies', 'localVideos'],
+  ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 
 for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }, { width: 800, height: 1280 }]) {
@@ -19,6 +21,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }
     await page.setViewportSize(viewport)
     await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
     await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, body: '{}' }))
+    await mockMusicSources(page)
     await page.addInitScript(([long, a, s, m, notes, seed]) => {
       (window as any).Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true }
       if (sessionStorage.getItem('__lay')) return

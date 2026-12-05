@@ -16,6 +16,7 @@ import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,
 import{engineFetch}from'../lib/engine'
 import{SourceSettings}from'./source-settings'
 import{runHomeCheck,homeCheckRunning,loadInstalled,HOME_EVERY_DAYS}from'./home-check'
+import{prefetchEpisodeLinks,REMOTE_PLAYER_CONFIG}from'./media-player'
 import{sourceAdvice}from'../lib/source-advice'
 import{catalogByGenre,genresFor,type CatalogTitle}from'../lib/genre-catalog'
 // ---- Media libraries: mirror the polished Books library UX -----------------
@@ -60,6 +61,16 @@ export function MediaLibrary({kind,items,onChange,onOpen,onSearch,loading,onResu
   ;(async()=>{const got=new Map<string,any>();for(const a of todo){try{const e=await enrichMediaCover(a);const c=mediaCover(e),g=genreList(e?.genre??e?.genres);if(c||g.length)got.set(String(a.id),{...(c?{thumbnail:c}:{}),...(g.length&&!Array.isArray(a.genres)?{genres:g}:{})})}catch{}}if(!alive||!got.size)return;save(items.map((x:any)=>got.has(String(x.id))?{...x,...got.get(String(x.id))}:x))})()
   return()=>{alive=false}},[items.length])
  const q=filter.trim().toLowerCase(),posters=useCardView()[0]==='posters'
+ // The "Continue" card's episode is the one most likely played next: its servers are looked for
+ // while the library is shown (media-player.tsx prefetchEpisodeLinks), so "Continue" starts at once.
+ const lastId=String(last?.a?.id||last?.a?.url||''),lastUrl=String(last?.info?.url||''),lastDone=!!last?.pos?.done
+ useEffect(()=>{if(!last||q||!last.a?.sourceId)return
+  const a=last.a,mode=kind==='Series'?'series':kind==='Movie'?'movies':'anime'
+  if(REMOTE_PLAYER_CONFIG[mode].blocked.some(b=>String(a.sourceName||'').toLowerCase().includes(b)))return
+  let ep:any={url:lastUrl,name:String(last.info.name||'')}
+  if(kind!=='Movie'&&lastDone){const eps=orderedEpisodes(Array.isArray(a.episodes)?a.episodes:[]),i=eps.findIndex((e:any)=>String(e?.url||e?.path||'')===lastUrl);if(i<0||!eps[i+1])return;ep=eps[i+1]}
+  const id=setTimeout(()=>prefetchEpisodeLinks(String(a.sourceId),ep,a),1500)
+  return()=>clearTimeout(id)},[lastId,lastUrl,lastDone,q])
  const[genre,setGenre]=useState(()=>lsGet('mediaGenre:'+kind)||''),pickGenre=(g:string)=>{setGenre(g);lsSet('mediaGenre:'+kind,g)}
  const shown=items.filter((x:any)=>shelf==='all'||shelfOf(x)===shelf).filter((x:any)=>!genre||(x.genres||[]).includes(genre)).filter(x=>(kind==='Anime'||!/streamingunity|streamingcommunity/i.test(String(x.sourceName||x.source||'')))&&(!q||String((x.name||x.title||'')+' '+(x.sourceName||x.source||'')).toLowerCase().includes(q))).sort((a,b)=>sort==='title'?String(a.name||a.title||'').localeCompare(String(b.name||b.title||'')):(b.addedAt||0)-(a.addedAt||0))
  const showMore=useShowMore(shown.length,{reset:[shelf,q,genre,sort],keep:'media:'+kind})
@@ -103,8 +114,14 @@ export function WatchStats(){
 }
 
 // ---- Episode list with watched marks ------------------------------------------
-export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,renderExtra}:{eps:any[],prefix:string,mediaId:string,selected:any,disabled?:boolean,onPlay:(ep:any)=>void,renderExtra?:(ep:any,i:number)=>any}){
+export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,onHint,renderExtra}:{eps:any[],prefix:string,mediaId:string,selected:any,disabled?:boolean,onPlay:(ep:any)=>void,onHint?:(ep:any)=>void,renderExtra?:(ep:any,i:number)=>any}){
  const[tick,bump]=useState(0)
+ // An episode the mouse rests on (or the keyboard reaches) is probably the next one played:
+ // onHint gets it after a moment, to look for its servers before the click.
+ const hintTimer=useRef<any>(0)
+ const hint=(ep:any)=>{if(!onHint)return;clearTimeout(hintTimer.current);hintTimer.current=setTimeout(()=>onHint(ep),300)}
+ const unhint=()=>clearTimeout(hintTimer.current)
+ useEffect(()=>()=>clearTimeout(hintTimer.current),[])
  useEffect(()=>{const f=()=>bump(x=>x+1);window.addEventListener('nr-watched',f);window.addEventListener('nr-media-synced',f);return()=>{window.removeEventListener('nr-watched',f);window.removeEventListener('nr-media-synced',f)}},[])
  const keyOf=(ep:any,i:number)=>prefix+mediaId+':'+String(ep.url||ep.path||ep.number||ep.name||i)
  // Where each episode was left: read once per drawing (with a thousand episodes, reading
@@ -141,7 +158,7 @@ export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,renderE
  if(desc)list=[...list].reverse()
  const partLabel=(p:{ep:any,i:number}[])=>episodeNo(p[0].ep,p[0].i+1)+'–'+episodeNo(p[p.length-1].ep,p[p.length-1].i+1)
  const cellOf=(ep:any,i:number)=>{const label=plainName(ep.name||ep.title)||t('Episode {n}',{n:episodeNo(ep,i+1)}),active=selected===ep,pos=posOf(ep,i),done=!!pos?.done,pct=!done&&pos&&pos.d>0?Math.min(100,pos.t/pos.d*100):0
-   return <div className="episodecell" key={(ep.url||ep.path||ep.name||'ep')+i}><button className={'episodecard'+(active?' active':'')+(done?' watched':'')} disabled={disabled} onClick={()=>onPlay(ep)}><span className={'episodebadge'+(String(episodeNo(ep,i+1)).length>3?' xlong':String(episodeNo(ep,i+1)).length>2?' long':'')}>{seasonNo(ep)>0&&!seasonHasName(ep)&&'S'+seasonNo(ep)}<b>E{episodeNo(ep,i+1)}</b></span><span className="episodetitle" title={label}>{label}</span><span className="episodeplay">{active?'▶':'▷'}</span>{pct>0&&<span className="episodeprog" style={{width:pct+'%'}}/>}</button>
+   return <div className="episodecell" key={(ep.url||ep.path||ep.name||'ep')+i}><button className={'episodecard'+(active?' active':'')+(done?' watched':'')} disabled={disabled} onClick={()=>{unhint();onPlay(ep)}} onPointerEnter={()=>hint(ep)} onPointerLeave={unhint} onFocus={()=>hint(ep)} onBlur={unhint}><span className={'episodebadge'+(String(episodeNo(ep,i+1)).length>3?' xlong':String(episodeNo(ep,i+1)).length>2?' long':'')}>{seasonNo(ep)>0&&!seasonHasName(ep)&&'S'+seasonNo(ep)}<b>E{episodeNo(ep,i+1)}</b></span><span className="episodetitle" title={label}>{label}</span><span className="episodeplay">{active?'▶':'▷'}</span>{pct>0&&<span className="episodeprog" style={{width:pct+'%'}}/>}</button>
     <button className={'ep-watch'+(done?' on':'')} aria-pressed={done} title={done?t('Mark as unwatched'):t('Mark as watched (and the previous ones with Shift)')} aria-label={done?t('Mark as unwatched'):t('Mark as watched')} onClick={e=>setWatched(e.shiftKey&&!done?all.slice(0,i+1):[{ep,i}],!done)}>{done?'✓':''}</button>{renderExtra?.(ep,i)}</div>}
  const rows:any[]=[];let lastS:number|null=null
  for(const{ep,i}of list){const sn=seasonNo(ep);if(shown==='all'&&seasons.length>1&&sn!==lastS){rows.push(<h3 className="season-head" key={'s'+sn}>{seasonLabel(sn)}</h3>);lastS=sn}rows.push(cellOf(ep,i))}
