@@ -1,3 +1,10 @@
+## NovelReader 0.66.1
+
+- **Regarder ensemble : tout le monde sait qui est dans le vocal.** Chacun rejoint le vocal de son côté. Si tu y étais seul, personne ne t'entendait, et on aurait dit que ton micro était en panne. Maintenant, quand quelqu'un rejoint ou quitte le vocal, les autres le lisent dans la discussion. Ceux qui n'y sont pas voient par exemple « Ali est dans le vocal : rejoins-le pour l'entendre et lui parler », avec un bouton pour le rejoindre. Et si tu es seul dans le vocal, l'appli te le dit.
+- **Les films aussi démarrent plus vite.** La 0.66 cherchait déjà à l'avance les serveurs des séries et des animes. Elle le fait maintenant aussi sur la page d'un film : quand tu appuies sur « Lire le film », ses serveurs sont déjà trouvés.
+
+---
+
 ## NovelReader 0.66.0
 
 - **Les vidéos démarrent plus vite.** Avant la première image, le plus long est de trouver les serveurs de l'épisode sur le site : l'appli lit ses pages, puis celles de chaque serveur. Maintenant, elle le fait avant que tu appuies sur Lecture. Elle commence dès que tu ouvres la page d'une série ou d'un anime (pour l'épisode du bouton « Continuer »), dès que la bibliothèque affiche la carte « Continuer », et quand la souris s'arrête sur un épisode. Quand tu appuies, les serveurs sont déjà trouvés et la vidéo part tout de suite. L'appli ne lit que ces quelques petites pages, jamais la vidéo elle-même.

@@ -9,13 +9,15 @@ import { setup } from './helpers'
 const clip = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'))
 const ANIME = { id: 'a1', name: 'Lantern Road', sourceId: '42', sourceName: 'Kai', url: '/a/1', episodes: 3, addedAt: Date.now() }
 const SERIES = { id: 'series1', name: 'Lanterns', sourceId: '42', sourceName: 'Mapple', url: '/series/1', thumbnail: '', episodes: 3, addedAt: Date.now() }
+const MOVIE = { id: 'movie1', name: 'Endgame', sourceId: '42', sourceName: 'Vegamovies', url: '/movie/1', thumbnail: '', addedAt: Date.now() }
 
 type Server = { name: string, ms: number }
 type Engine = { servers?: Server[], legacy?: boolean | 'missing', videos?: string[] }
 
-async function open(page: Page, kind: 'anime' | 'series', engine: Engine, storage: Record<string, string> = {}, show = true) {
+async function open(page: Page, kind: 'anime' | 'series' | 'movie', engine: Engine, storage: Record<string, string> = {}, show = true) {
   const base = kind === 'anime'
     ? { mode: 'anime', 'lastPage:anime': 'anime', animeLibrary: JSON.stringify([ANIME]) }
+    : kind === 'movie' ? { mode: 'movies', 'lastPage:movies': 'movies', movieLibrary: JSON.stringify([MOVIE]) }
     : { mode: 'series', 'lastPage:series': 'series', seriesLibrary: JSON.stringify([SERIES]) }
   await setup(page, { storage: { ...base, autoNext: '0', ...storage } })
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => {
@@ -53,7 +55,8 @@ async function open(page: Page, kind: 'anime' | 'series', engine: Engine, storag
       } }
   }, { engine, title: kind === 'anime' ? ANIME.name : SERIES.name })
   await page.goto('/')
-  if (show) await page.locator('.libcard', { hasText: kind === 'anime' ? ANIME.name : SERIES.name }).getByRole('button', { name: 'Show episodes' }).click()
+  if (show && kind === 'movie') await page.locator('.libcard', { hasText: MOVIE.name }).click()
+  else if (show) await page.locator('.libcard', { hasText: kind === 'anime' ? ANIME.name : SERIES.name }).getByRole('button', { name: 'Show episodes' }).click()
 }
 const playing = (page: Page) => page.locator('.remote-player').getByRole('combobox', { name: 'Quality' })
 const options = async (page: Page) => (await playing(page).locator('option').allTextContents()).map(x => x.replace(/ #\d+$/, ''))
@@ -195,5 +198,18 @@ test('the library\'s "Continue" card: its episode\'s servers are looked for whil
   await page.locator('.lib-resume').click()
   const video = page.locator('.remote-player video')
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 5000 }).toContain('Quick-720p-2')
+  expect((await asked(page)).filter(c => c === 'GET /hosters')).toHaveLength(1)
+})
+
+test('a movie\'s page: its servers are looked for while the page is open, "Play movie" starts at once', async ({ page }) => {
+  await open(page, 'movie', { servers: [{ name: 'Hindi, English - 720p', ms: 150 }, { name: 'Hindi, English - 1080p', ms: 900 }] })
+  await expect(page.getByRole('button', { name: 'Play movie' })).toBeVisible()
+  await expect.poll(() => asked(page), { timeout: 5000 }).toEqual(expect.arrayContaining(['GET /hosters', 'POST /hosterVideos Hindi, English - 720p', 'POST /hosterVideos Hindi, English - 1080p']))
+  await page.waitForTimeout(1200)
+  const t0 = Date.now()
+  await page.getByRole('button', { name: 'Play movie' }).click()
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 3000 }).toContain('Hindi-English-720p')
+  expect(Date.now() - t0).toBeLessThan(1500)
   expect((await asked(page)).filter(c => c === 'GET /hosters')).toHaveLength(1)
 })
