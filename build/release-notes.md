@@ -1,3 +1,12 @@
+## NovelReader 0.66.0
+
+- **Les vidéos démarrent plus vite.** Avant la première image, le plus long est de trouver les serveurs de l'épisode sur le site : l'appli lit ses pages, puis celles de chaque serveur. Maintenant, elle le fait avant que tu appuies sur Lecture. Elle commence dès que tu ouvres la page d'une série ou d'un anime (pour l'épisode du bouton « Continuer »), dès que la bibliothèque affiche la carte « Continuer », et quand la souris s'arrête sur un épisode. Quand tu appuies, les serveurs sont déjà trouvés et la vidéo part tout de suite. L'appli ne lit que ces quelques petites pages, jamais la vidéo elle-même.
+- **Plus d'attente inutile.** Avant, l'appli attendait toujours 2 secondes après le premier serveur trouvé, au cas où un meilleur arriverait. Maintenant, si ce premier serveur est déjà dans la qualité que tu préfères (720p par défaut), elle démarre aussitôt.
+- **La connexion au serveur vidéo est préparée.** Une fois les serveurs trouvés, l'appli se connecte à celui qu'elle va prendre (en demandant 2 octets, pas la vidéo) : la première image arrive plus vite. Le lecteur demande aussi le premier morceau de la vidéo dès qu'il en connaît la liste.
+- **Un temps mesuré à chaque démarrage.** L'appli note combien de temps chaque vidéo a mis à démarrer, étape par étape : trouver les serveurs, puis afficher la première image. Si une vidéo met encore longtemps, utilise « Copier un rapport de problème » dans le lecteur et envoie-moi le rapport : il dira quelle étape traîne.
+
+---
+
 ## NovelReader 0.65.1
 
 - **Musique : une nouvelle page, Découvrir.** Trois sources gratuites et en ligne rejoignent les stations et ta musique : des radios du monde entier, les titres d'artistes indépendants sur Audius, et des enregistrements de concerts de l'Internet Archive.
