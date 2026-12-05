@@ -13,7 +13,7 @@ const SERIES = { id: 'series1', name: 'Lanterns', sourceId: '42', sourceName: 'M
 type Server = { name: string, ms: number }
 type Engine = { servers?: Server[], legacy?: boolean | 'missing', videos?: string[] }
 
-async function open(page: Page, kind: 'anime' | 'series', engine: Engine, storage: Record<string, string> = {}) {
+async function open(page: Page, kind: 'anime' | 'series', engine: Engine, storage: Record<string, string> = {}, show = true) {
   const base = kind === 'anime'
     ? { mode: 'anime', 'lastPage:anime': 'anime', animeLibrary: JSON.stringify([ANIME]) }
     : { mode: 'series', 'lastPage:series': 'series', seriesLibrary: JSON.stringify([SERIES]) }
@@ -53,7 +53,7 @@ async function open(page: Page, kind: 'anime' | 'series', engine: Engine, storag
       } }
   }, { engine, title: kind === 'anime' ? ANIME.name : SERIES.name })
   await page.goto('/')
-  await page.locator('.libcard', { hasText: kind === 'anime' ? ANIME.name : SERIES.name }).getByRole('button', { name: 'Show episodes' }).click()
+  if (show) await page.locator('.libcard', { hasText: kind === 'anime' ? ANIME.name : SERIES.name }).getByRole('button', { name: 'Show episodes' }).click()
 }
 const playing = (page: Page) => page.locator('.remote-player').getByRole('combobox', { name: 'Quality' })
 const options = async (page: Page) => (await playing(page).locator('option').allTextContents()).map(x => x.replace(/ #\d+$/, ''))
@@ -120,4 +120,80 @@ test('a source without a list of servers answers all at once, as before', async 
   await page.locator('.media-hero .primary').click()
   await expect.poll(() => options(page), { timeout: 8000 }).toEqual(['Legacy - 720p', 'Legacy - 360p'])
   expect((await asked(page)).filter(c => c.includes('/videos'))).toEqual(['GET /videos'])
+})
+
+// ---- Before the click (features/media-player.tsx prefetchEpisodeLinks) ----
+test('the episode the page plays has its servers found while the page is open: the click starts at once', async ({ page }) => {
+  const lines: string[] = []
+  page.on('console', m => { if (m.text().includes('video start:')) lines.push(m.text()) })
+  await open(page, 'series', { servers: [{ name: 'Quick - 720p', ms: 150 }, { name: 'Slow - 1080p', ms: 1200 }] })
+  // Looked for a moment after the page opened, before any click.
+  await expect.poll(() => asked(page), { timeout: 5000 }).toEqual(expect.arrayContaining(['GET /hosters', 'POST /hosterVideos Quick - 720p', 'POST /hosterVideos Slow - 1080p']))
+  await page.waitForTimeout(1500)
+  const t0 = Date.now()
+  await page.locator('.media-hero .primary').click()
+  // Both servers are there at once, and nothing is asked again.
+  await expect.poll(() => options(page), { timeout: 3000 }).toEqual(['Quick - 720p', 'Slow - 1080p'])
+  expect(Date.now() - t0).toBeLessThan(1500)
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain('Quick-720p-1')
+  expect((await asked(page)).filter(c => c === 'GET /hosters')).toHaveLength(1)
+  // How long it took, step by step, in the console (and the problem report).
+  await expect.poll(() => lines.join('\n'), { timeout: 8000 }).toMatch(/video start: [\d.]+ s \(servers [\d.]+ s, found before the click, then picture [\d.]+ s\) · Quick - 720p #1/)
+})
+
+test('a click while the servers are still being looked for joins that search', async ({ page }) => {
+  await open(page, 'series', { servers: [{ name: 'Quick - 720p', ms: 1500 }, { name: 'Slow - 1080p', ms: 4000 }] })
+  await expect.poll(() => asked(page), { timeout: 5000 }).toContain('GET /hosters')
+  await page.locator('.media-hero .primary').click()
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 5000 }).toContain('Quick-720p-1')
+  await expect.poll(() => options(page), { timeout: 8000 }).toEqual(['Quick - 720p', 'Slow - 1080p'])
+  const calls = await asked(page)
+  expect(calls.filter(c => c === 'GET /hosters')).toHaveLength(1)
+  expect(calls.filter(c => c.startsWith('POST /hosterVideos')).sort()).toEqual(['POST /hosterVideos Quick - 720p', 'POST /hosterVideos Slow - 1080p'])
+})
+
+test('a server at the preferred quality starts without waiting two seconds for the others', async ({ page }) => {
+  await open(page, 'anime', { servers: [{ name: 'Fine - 720p', ms: 200 }, { name: 'Late - 1080p', ms: 8000 }] })
+  const t0 = Date.now()
+  await page.locator('.media-hero .primary').click()
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 5000 }).toContain('Fine-720p-1')
+  expect(Date.now() - t0).toBeLessThan(1800)
+  // A lower quality first still waits a moment for a better one (the test above: "Quick - 480p").
+})
+
+test('the mouse resting on an episode looks for its servers before the click', async ({ page }) => {
+  await open(page, 'series', { servers: [{ name: 'Quick - 720p', ms: 100 }] })
+  await page.waitForTimeout(1200)
+  const before = (await asked(page)).filter(c => c === 'GET /hosters').length
+  await page.locator('.episodecard', { hasText: 'Episode 3' }).first().hover()
+  await expect.poll(async () => (await asked(page)).filter(c => c === 'GET /hosters').length, { timeout: 3000 }).toBe(before + 1)
+  await page.locator('.episodecard', { hasText: 'Episode 3' }).first().click()
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 3000 }).toContain('Quick-720p-3')
+  expect((await asked(page)).filter(c => c === 'GET /hosters').length).toBe(before + 1)
+})
+
+test('once found before the click, the likely stream is opened just enough to connect: two bytes, not the video', async ({ page }) => {
+  const proxied: string[] = []
+  page.on('request', r => { if (r.url().includes('/api/v1/proxy')) proxied.push((r.headers()['range'] || 'all') + ' ' + decodeURIComponent(r.url()).replace(/.*cdn\.test\//, '').replace(/\.webm.*/, '')) })
+  await open(page, 'series', { servers: [{ name: 'Other - 480p', ms: 100 }, { name: 'Quick - 720p', ms: 300 }] })
+  // The preferred quality (720p), two bytes, and nothing else before the click.
+  await expect.poll(() => proxied, { timeout: 6000 }).toEqual(['bytes=0-1 Quick-720p-1'])
+  await page.waitForTimeout(800)
+  expect(proxied).toEqual(['bytes=0-1 Quick-720p-1'])
+})
+
+test('the library\'s "Continue" card: its episode\'s servers are looked for while the library is shown', async ({ page }) => {
+  const info = JSON.stringify({ url: '/ep/2', name: 'Episode 2', n: 2, at: Date.now() - 60000 })
+  await open(page, 'series', { servers: [{ name: 'Quick - 720p', ms: 100 }, { name: 'Slow - 1080p', ms: 600 }] }, { 'lastEpInfo:series1': info, 'mediapos:series:series1:/ep/2': JSON.stringify({ t: 120, d: 1500, done: false, at: Date.now() - 60000 }) }, false)
+  await expect(page.locator('.lib-resume')).toBeVisible()
+  await expect.poll(() => asked(page), { timeout: 5000 }).toEqual(expect.arrayContaining(['GET /hosters', 'POST /hosterVideos Quick - 720p', 'POST /hosterVideos Slow - 1080p']))
+  await page.waitForTimeout(1000)
+  await page.locator('.lib-resume').click()
+  const video = page.locator('.remote-player video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 5000 }).toContain('Quick-720p-2')
+  expect((await asked(page)).filter(c => c === 'GET /hosters')).toHaveLength(1)
 })
