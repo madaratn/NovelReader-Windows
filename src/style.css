@@ -2361,3 +2361,10 @@ a.mu-act{text-decoration:none}
 .mu-np:focus,.mu-sheet:focus{outline:none}
 /* With the player or a menu open, messages go to the top, off their buttons. */
 .mu-np-backdrop~.mu-toast-wrap,.mu-sheet-backdrop~.mu-toast-wrap{top:calc(12px + env(safe-area-inset-top));bottom:auto}
+
+/* Watch party: the voice channel is joined by each person (party-ui.tsx). */
+.wp-voice-invite{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-raised);border:1px solid var(--line-strong);color:var(--text);font-size:var(--fs-sm)}
+.wp-voice-invite span{flex:1 1 160px}
+.wp-voice-invite button{white-space:nowrap}
+.wp-voice-alone{margin:6px 0;color:var(--text-dim,var(--text));font-size:var(--fs-xs)}
+
