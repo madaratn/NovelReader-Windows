@@ -6,9 +6,19 @@ const store = new Map()
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
 const load = f => { const code = buildSync({ entryPoints: [path.join(root, 'src/lib', f)], bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent' }).outputFiles[0].text; const m = { exports: {} }; new Function('module', 'exports', 'require', code)(m, m.exports, require); return m.exports }
 const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + 's'
+// Browsers send their own User-Agent (Node's is refused by Wikidata): the app's, on the PC and on Android.
+const UA = { pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NovelReader/0.66.1 Chrome/134.0.6998.205 Electron/35.7.5 Safari/537.36', android: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36' }
+const nodeFetch = globalThis.fetch
+let ua = UA.pc
+globalThis.fetch = (url, init = {}) => nodeFetch(url, { ...init, headers: { 'User-Agent': ua, ...(init.headers || {}) } })
 const cat = load('genre-catalog.ts'), enr = load('genre-enrich.ts'), rec = load('recommend.ts')
 const show = (label, x) => console.log(label.padEnd(48), JSON.stringify(x))
 ;(async () => {
+  for (const [k, v] of Object.entries(UA)) {
+    const q = encodeURIComponent('SELECT ?f WHERE { ?f wdt:P345 "tt4154796" } LIMIT 1')
+    const s = Date.now(), r = await nodeFetch('https://query.wikidata.org/sparql?format=json&query=' + q, { headers: { Accept: 'application/sparql-results+json', 'User-Agent': v, Origin: 'https://app.test' } })
+    show('wikidata with the ' + k + ' user agent', { status: r.status, acao: r.headers.get('access-control-allow-origin'), ms: Date.now() - s })
+  }
   for (const kind of ['movie', 'series']) {
     const s = Date.now()
     try { const l = await cat.superheroTitles(kind); show(`heroes ${kind} (${((Date.now() - s) / 1000).toFixed(1)}s)`, { n: l.length, first: l.slice(0, 15).map(x => x.title + ' ' + (x.year || '')), endgame: l.some(x => x.imdb === 'tt4154796'), krrish3: l.some(x => x.imdb === 'tt1300854') }) } catch (e) { show('heroes ' + kind + ' FAILED', String(e)) }
