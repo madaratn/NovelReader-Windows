@@ -76,6 +76,7 @@ const KNOWN_REPOS=KNOWN_REPO_LIST.map(r=>r.url)
 import{titleInfo,matchScore,yearOf}from'./lib/title-match'
 import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,seasonNo,seasonHasName,episodeCode,episodePlace,orderedEpisodes,fetchEpisodes,fetchDetails,missingSeasons,cleanEngineError,type MediaKind}from'./lib/media'
 import{prefetchEpisodeLinks,linksReady,clockStart,clockLinks}from'./features/media-player'
+import{catalogGenresOf,needsCatalogGenres,RETRY_AFTER,CatalogBusy}from'./lib/genre-enrich'
 import{youtubeVideo,qualityScore,fetchVideosProgressive,hasRemembered,REMOTE_PLAYER_CONFIG,remoteMode,fetchVideosCached,prefetchNextEpisode,rememberServer,preferRemembered,sourceKey,serverKey,proxySubtitleTracks,brokenSources,isSourceDead,BROKEN_SOURCE_RE,normalizeRemoteVideos,AnimeVideo,type RemoteMediaMode}from'./features/media-player'
 import{SourcePicker,titleRef,genreList,continueTarget,nextSeasonQuery,SetAsideNotice,CloudflarePanel,EpisodeGrid,applyEpisodeCounts,scanNewEpisodes,MEDIA_STATUS,MediaDiscover,MediaFacts,MediaHero,MediaLibrary,MediaSearch,VideoSourceHealth,WatchStats,factLabel,lastEpisodeIndex,parseMediaDescription}from'./features/media'
 import{engineFetch,engineBase,onIos}from'./lib/engine'
@@ -603,6 +604,26 @@ useEffect(()=>{if(!['anime','series','movies'].includes(page)||genreEnrichBusy.c
  ;(async()=>{const st:any=await window.novelReader.miwayomiStatus().catch(()=>null);if(!st?.online||stopped)return;const got:Record<string,any>={};const queue=[...todo];await Promise.all([0,1,2].map(async()=>{while(queue.length&&!stopped){const a=queue.shift()!;try{const d=await engineFetch('/api/v1/anime/'+encodeURIComponent(String(a.sourceId))+'/details?url='+encodeURIComponent(a.url||a.path));got[a.id]={genres:genreList(d?.genre??d?.genres)}}catch{got[a.id]={genresTried:Date.now()}}}}))
   ;(set as any)((prev:any[])=>{const next=prev.map(x=>got[x.id]?{...x,...got[x.id]}:x);localStorage.setItem(store,JSON.stringify(next));return next})})().finally(()=>{genreEnrichBusy.current=false})
  return()=>{stopped=true}},[page,animeLibrary.length,seriesLibrary.length,movieLibrary.length])
+// Then a public catalogue's genres (lib/genre-enrich.ts): every title can be classified,
+// "Superhero" included, even when its source gives no genre. Done in the background once a
+// video library is shown, saved as it goes; each title is looked up once (again after 30 days
+// when nothing matched, the next day when the catalogue could not answer). A catalogue that
+// does not answer, or asks to wait, stops the lookups until the next visit.
+const catalogBusy=useRef(false),[catalogRound,setCatalogRound]=useState(0)
+useEffect(()=>{if(!['anime','series','movies'].includes(page)||catalogBusy.current||navigator.onLine===false)return
+ const kind=page==='anime'?'Anime':page==='series'?'Series':'Movie'
+ const [lib,set,store]=page==='anime'?[animeLibrary,setAnimeLibrary,'animeLibrary']:page==='series'?[seriesLibrary,setSeriesLibrary,'seriesLibrary']:[movieLibrary,setMovieLibrary,'movieLibrary'] as const
+ const queue=(lib as any[]).filter(x=>x?.id&&needsCatalogGenres(x));if(!queue.length)return
+ catalogBusy.current=true
+ let got:Record<string,any>={},stop=false,fails=0,done=0
+ const flush=()=>{const g=got;got={};if(!Object.keys(g).length)return
+  ;(set as any)((prev:any[])=>{const next=prev.map(x=>g[x.id]?{...x,...g[x.id]}:x);try{localStorage.setItem(store,JSON.stringify(next))}catch{}return next})}
+ ;(async()=>{await Promise.all(Array.from({length:kind==='Anime'?1:3},async()=>{while(queue.length&&!stop){const a=queue.shift()!
+   try{got[a.id]=(await catalogGenresOf(kind,a))||{catalogTried:Date.now()};fails=0}
+   catch(e){if(e instanceof CatalogBusy){stop=true;break}got[a.id]={catalogTried:Date.now()-RETRY_AFTER+86400e3};if(++fails>=3)stop=true}
+   if(++done%6===0)flush()}}))
+  flush()})().finally(()=>{catalogBusy.current=false;if(!stop)setCatalogRound(r=>r+1)})
+},[page,animeLibrary.length,seriesLibrary.length,movieLibrary.length,catalogRound])
 // Choosing the source of a title (SourcePicker): the chosen one becomes its source,
 // the old one an alternate; same id, so progress and library place stay.
 const libOf=(kind:'movie'|'series'|'anime')=>kind==='movie'?[movieLibrary,setMovieLibrary,'movieLibrary']:kind==='series'?[seriesLibrary,setSeriesLibrary,'seriesLibrary']:[animeLibrary,setAnimeLibrary,'animeLibrary']

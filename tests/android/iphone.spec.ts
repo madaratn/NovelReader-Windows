@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { test, expect } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import { sealedPc } from './pc-mock'
 
 // iPhone (same interface, platform "ios"): no video engine in the app; anime, series
@@ -8,6 +9,7 @@ const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/relea
 const PC = 'http://192.168.1.5:4580/e/abcdefghjk'
 
 test.beforeEach(async ({ page }) => {
+  await quietCatalogues(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: '[]' }))
   await page.addInitScript((notes) => {
     (window as any).Capacitor = { getPlatform: () => 'ios', isNativePlatform: () => true }

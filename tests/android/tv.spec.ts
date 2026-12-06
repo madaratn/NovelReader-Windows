@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { test, expect } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 
 // Television (Android TV): the remote's arrows move a visible focus, OK presses,
 // Back closes / goes back / leaves. Same app as on the phone.
@@ -7,6 +8,7 @@ const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/relea
 test.use({ viewport: { width: 960, height: 540 }, hasTouch: false })
 
 test.beforeEach(async ({ page }) => {
+  await quietCatalogues(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: '[]' }))
   await page.addInitScript((notes) => {
     const w = window as any

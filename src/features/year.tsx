@@ -6,6 +6,7 @@ import{readHistory,type HistoryLine}from'../lib/history'
 import{readStats,fmtDuration}from'./stats'
 import{readWatchStats}from'../lib/media'
 import{Cover}from'../ui/common'
+import{titleGenres}from'../lib/genres'
 
 type Libs=Record<'books'|'anime'|'series'|'movies',any[]>
 export type YearSummary={year:number,readS:number,chapters:number,watchS:number,episodes:number,activeDays:number,streak:number,bestMonth:number,bestMonthS:number,top:{line:HistoryLine,days:number,item:any}[],genres:{name:string,n:number}[]}
@@ -30,7 +31,7 @@ export function yearSummary(libs:Libs,year=new Date().getFullYear()):YearSummary
  const find=(x:HistoryLine)=>(libs[x.kind]||[]).find(m=>idOf(m)===String(x.id)||String(m.id)===String(x.id))
  const top=[...byTitle.values()].sort((a,b)=>b.days.size-a.days.size).slice(0,5).map(e=>({line:e.line,days:e.days.size,item:find(e.line)}))
  const g=new Map<string,number>()
- for(const e of byTitle.values()){const m=find(e.line);for(const x of(Array.isArray(m?.genres)?m.genres:[]))g.set(String(x),(g.get(String(x))||0)+e.days.size)}
+ for(const e of byTitle.values()){const m=find(e.line);for(const x of(e.line.kind==='books'?(Array.isArray(m?.genres)?m.genres:[]):titleGenres(m)))g.set(String(x),(g.get(String(x))||0)+e.days.size)}
  const genres=[...g.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,n])=>({name,n}))
  return{year,readS,chapters,watchS,episodes,activeDays:active.length,streak,bestMonth,bestMonthS:months[bestMonth]||0,top,genres}
 }
