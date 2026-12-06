@@ -33,12 +33,14 @@ export function cleanTitle(name:string):{title:string,year?:number,full:string}{
  return{title:full,full}
 }
 
-// The catalogue entry (in the catalogue's order) that is this title: the best score of
-// title-match.ts among its names, 97 or more (same words; 105 with the same year), or 67 or
-// more (a subtitle on one side) for the first entry only.
-export function rankMatches<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):{c:T,score:number}[]{
+// The catalogue entries that may be this title, the likeliest first, by the score of
+// title-match.ts among their names: the same words and year (105), the same words (97 to 100:
+// a namesake with no year is not likelier than the famous one with its year), or a subtitle on
+// one side (67 to 75) for the catalogue's first entry only. `tier`: 3, 2, 1 for these; entries
+// of the same tier keep the catalogue's order.
+export function rankMatches<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):{c:T,tier:number}[]{
  const want=titleInfo(title,year);if(!want.words.length)return[]
- return list.map((c,i)=>({c,i,score:Math.max(0,...c.names.map(n=>matchScore(want,titleInfo(n,c.year))))})).filter(x=>x.score>=97||x.i===0&&x.score>=67).sort((a,b)=>b.score-a.score||a.i-b.i).map(({c,score})=>({c,score}))
+ return list.map((c,i)=>{const s=Math.max(0,...c.names.map(n=>matchScore(want,titleInfo(n,c.year))));return{c,i,tier:s>=105?3:s>=97?2:s>=67&&i===0?1:0}}).filter(x=>x.tier>0).sort((a,b)=>b.tier-a.tier||a.i-b.i).map(({c,tier})=>({c,tier}))
 }
 export const bestMatch=<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):T|null=>rankMatches(list,title,year)[0]?.c||null
 
@@ -59,13 +61,13 @@ async function cinemetaGenres(kind:'movie'|'series',item:any){
  let ranked=rankMatches(await cinemetaSearch(kind,c.title),c.title,year)
  if(!ranked.length&&c.full!==c.title)ranked=rankMatches(await cinemetaSearch(kind,c.full),c.full)
  if(!ranked.length)return null
- // The same name for several titles ("Daredevil", the 2015 series and a namesake): the best
- // known one, which has genres, a rating, and is on the superhero list when it is one.
- const tied=ranked.filter(x=>x.score===ranked[0].score).slice(0,3).map(x=>x.c)
+ // The same name for several titles ("Daredevil": the 2015 series, "The Daredevil"…): the best
+ // known one, which has a page, genres, a rating, and is on the superhero list when it is one.
+ const tied=ranked.filter(x=>x.tier===ranked[0].tier).slice(0,4).map(x=>x.c)
  const metas=await Promise.all(tied.map(x=>cinemetaMeta(kind,x.id)))
- const known=(i:number)=>{const m=metas[i];return m?(m.genres.length?2:0)+(m.score?1:0)+(heroes.some(h=>h.imdb===tied[i].id)?1:0):-1}
+ const known=(i:number)=>{const m=metas[i];return m?.title?(m.genres.length?2:0)+(m.score?1:0)+(heroes.some(h=>h.imdb===tied[i].id)?1:0):-1}
  let best=0;for(let i=1;i<tied.length;i++)if(known(i)>known(best))best=i
- const hit=tied[best],meta=metas[best];if(!meta)return null
+ const hit=tied[best],meta=metas[best];if(known(best)<0||!meta)return null
  const genres=canonicalGenres(meta.genres).filter(isCanonGenre)
  if(heroes.some(h=>h.imdb===hit.id))genres.unshift('Superhero')
  return{catalogGenres:[...new Set(genres)],catalogId:hit.id}

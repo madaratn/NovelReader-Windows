@@ -101,8 +101,10 @@ test('films: Cinemeta genres of the title found by name and year, Superhero from
 test('films and series: of several titles with the same name, the best known one', async () => {
   fakeFetch([
     [u => u.includes('/catalog/superheroes/'), { json: { movie: [], series: [{ imdb: 'tt3322312', title: 'Daredevil', year: 2015 }] } }],
-    [u => u.includes('/catalog/series/top/search=Daredevil.json'), { json: { metas: [{ imdb_id: 'tt43693953', name: 'Daredevil', releaseInfo: '2025' }, { imdb_id: 'tt3322312', name: 'Daredevil', releaseInfo: '2015–2018' }] } }],
-    [u => u.includes('/meta/series/tt43693953.json'), { json: { meta: { name: 'Daredevil', genres: [] } } }],
+    // (as Cinemeta answers: the famous one first with its year, namesakes after, some without a year or a page)
+    [u => u.includes('/catalog/series/top/search=Daredevil.json'), { json: { metas: [{ imdb_id: 'tt3322312', name: 'Daredevil', releaseInfo: '2015–2018' }, { imdb_id: 'tt18923754', name: 'Daredevil: Born Again', releaseInfo: '2025' }, { imdb_id: 'tt43693953', name: 'The Daredevil' }, { imdb_id: 'tt9', name: 'Daredevil', releaseInfo: '2024' }] } }],
+    [u => u.includes('/meta/series/tt43693953.json'), { json: { meta: { id: 'tt43693953', status: 'Upcoming' } } }],
+    [u => u.includes('/meta/series/tt9.json'), { json: { meta: { name: 'Daredevil', genres: ['Documentary'] } } }],
     [u => u.includes('/meta/series/tt3322312.json'), { json: { meta: { name: 'Daredevil', genres: ['Action', 'Crime', 'Drama'], imdbRating: '8.6' } } }],
   ])
   const { catalogGenresOf: of } = load('genre-enrich.ts')
