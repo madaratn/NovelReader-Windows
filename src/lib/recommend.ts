@@ -4,7 +4,7 @@
 //  - series and films: titles of the same genres among the most watched on IMDb
 //    (Cinemeta), the ones sharing the most genres first.
 // Titles already in the library are left out.
-import{catalogByGenre,type CatalogKind,type CatalogTitle}from'./genre-catalog'
+import{catalogByGenre,cinemetaMeta,type CatalogKind,type CatalogTitle}from'./genre-catalog'
 import{sameTitle,searchQuery,yearOf}from'./title-match'
 import{mediaNorm}from'./media'
 
@@ -40,7 +40,9 @@ async function imdb(kind:'Series'|'Movie',name:string):Promise<ForYou>{
  if(!r.ok)throw Error('Cinemeta: HTTP '+r.status)
  const j=await r.json(),year=yearOf(name)
  const seed=(j?.metas||[]).find((m:any)=>sameTitle(name,String(m.name||''),year,parseInt(String(m.releaseInfo||''),10)||undefined)>=70)
- const genres:string[]=Array.isArray(seed?.genres)?seed.genres:Array.isArray(seed?.genre)?seed.genre:[]
+ let genres:string[]=Array.isArray(seed?.genres)?seed.genres:Array.isArray(seed?.genre)?seed.genre:[]
+ // (Cinemeta's search may answer without the genres: they are on the title's own page.)
+ if(seed&&!genres.length){const id=String(seed.imdb_id||seed.id||'');if(/^tt\d+$/.test(id))genres=(await cinemetaMeta(type,id).catch(()=>null))?.genres||[]}
  if(!genres.length)return{because:name,items:[]}
  // The two first genres of the title; the titles sharing the most of its genres first.
  const lists=await Promise.all(genres.slice(0,2).map(g=>catalogByGenre(kind,g,1).catch(()=>[] as CatalogTitle[])))

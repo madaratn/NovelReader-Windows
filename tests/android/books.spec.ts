@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
@@ -20,6 +21,7 @@ module.exports.default = {
 const MANIFEST = [{ id: 'testsrc', name: 'Test Source', lang: 'English', version: '1.0.0', url: 'https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', iconUrl: '' }]
 
 test.beforeEach(async ({ page }) => {
+  await quietCatalogues(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
   // The offline translator's files (this repo's release): unavailable unless a test answers them.
   await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))

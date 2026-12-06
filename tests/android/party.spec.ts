@@ -2,12 +2,14 @@
 // and an invitation link that opens the app. Two pages of the same browser stand for two
 // phones (BroadcastChannel instead of PeerJS).
 import { test, expect, Page, BrowserContext } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import fs from 'fs'
 import { allProblems } from '../layout-audit'
 const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
 async function phone(context: BrowserContext, opts: { link?: string } = {}) {
   const page = await context.newPage()
+  await quietCatalogues(page)
   await page.route('http://127.0.0.1:4567/**', r => {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })

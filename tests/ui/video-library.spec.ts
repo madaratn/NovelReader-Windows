@@ -7,8 +7,10 @@ import { setup, nav } from './helpers'
 
 const item = (kind: string, i: number, name: string, extra: any = {}) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, thumbnail: '', episodes: kind === 'movie' ? 1 : 8, addedAt: Date.now() - i * 3600_000, ...extra })
 
-async function openVideo(page: Page, storage: Record<string, string>) {
-  await setup(page, { storage })
+async function openVideo(page: Page, storage: Record<string, string>, opts: { lang?: string, routes?: () => Promise<unknown> } = {}) {
+  await setup(page, { storage, lang: opts.lang })
+  // (routes of the test after setup's, so that they win)
+  await opts.routes?.()
   await page.addInitScript(() => {
     const w = window as any
     const eps = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `S1 E${i + 1} - Chapter ${i + 1}`, url: '/ep/' + (i + 1), episode_number: i + 1 }))
@@ -303,8 +305,9 @@ test('sources page: a failing source says why in plain words and what to do', as
 })
 
 test('genres: Discover › Genres lists popular titles of a genre and finds one on the sources', async ({ page }) => {
-  await page.route('https://v3-cinemeta.strem.io/catalog/series/top/**', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ metas: [{ id: 'tt1', name: 'Severance', poster: '', releaseInfo: '2022–', imdbRating: '8.7' }, { id: 'tt2', name: 'Lanterns', poster: '', releaseInfo: '2025' }] }) }))
-  await openVideo(page, { mode: 'series', 'lastPage:series': 'seriesDiscover', seriesLibrary: JSON.stringify([item('series', 1, 'Lanterns')]) })
+  await openVideo(page, { mode: 'series', 'lastPage:series': 'seriesDiscover', seriesLibrary: JSON.stringify([item('series', 1, 'Lanterns')]) }, {
+    routes: () => page.route('https://v3-cinemeta.strem.io/catalog/series/top/**', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ metas: [{ id: 'tt1', name: 'Severance', poster: '', releaseInfo: '2022–', imdbRating: '8.7' }, { id: 'tt2', name: 'Lanterns', poster: '', releaseInfo: '2025' }] }) }))
+  })
   await page.getByRole('tab', { name: 'Genres' }).click()
   await page.locator('.genre-chips .chip', { hasText: 'Drama' }).click()
   await expect(page.locator('.resultcard h3')).toHaveText(['Severance', 'Lanterns'])
@@ -321,6 +324,83 @@ test('genres: a video library filtered by genre; genres read from the source for
   await expect(chips).toHaveText(['All genres', 'Drama 1', 'Thriller 1'])
   await chips.filter({ hasText: 'Thriller' }).click()
   await expect(page.locator('.libcard h2')).toHaveText(['Severance'])
+})
+
+// Public catalogues answered like the real ones: Wikidata's superhero lists, Cinemeta (search, title pages, genres), AniList.
+async function catalogues(page: Page, o: { heroes?: any[], search?: Record<string, any[]>, metas?: Record<string, any>, anilist?: (body: any) => any } = {}) {
+  const asked: string[] = []
+  const json = (body: any) => ({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) })
+  await page.route('https://query.wikidata.org/**', r => { asked.push('wikidata'); return r.fulfill(json({ results: { bindings: (o.heroes || []).map(h => ({ imdb: { value: h.imdb }, label: { value: h.title }, year: { value: String(h.year || '') } })) } })) })
+  await page.route('https://v3-cinemeta.strem.io/**', r => {
+    const u = decodeURIComponent(r.request().url()); asked.push(u.replace('https://v3-cinemeta.strem.io', ''))
+    const meta = /\/meta\/\w+\/(tt\d+)\.json/.exec(u), search = /search=([^/]+)\.json/.exec(u)
+    if (meta) return o.metas?.[meta[1]] ? r.fulfill(json({ meta: o.metas[meta[1]] })) : r.fulfill({ status: 404, body: '' })
+    if (search) return r.fulfill(json({ metas: o.search?.[search[1]] || [] }))
+    return r.fulfill(json({ metas: [] }))
+  })
+  if (o.anilist) await page.route('https://graphql.anilist.co/**', r => { const body = r.request().postDataJSON(); asked.push('anilist ' + JSON.stringify(body.variables)); return r.fulfill(json(o.anilist!(body))) })
+  return asked
+}
+
+test('genres: one classification (Super-héros, Action, Comédie…) whatever the language of the source; catalogue genres for the others', async ({ page }) => {
+  let asked: string[] = []
+  await openVideo(page, { mode: 'movies', 'lastPage:movies': 'movies', 'mediaGenre:Movie': 'Western', movieLibrary: JSON.stringify([
+    item('movie', 1, 'Avengers.Endgame.2019.Hindi.1080p'),
+    item('movie', 2, 'Le Dîner de cons', { genres: ['Comédie'] }),
+    item('movie', 3, 'Rápidos', { genres: ['Acción', 'Comedia'] })
+  ]) }, { lang: 'fr', routes: async () => { asked = await catalogues(page, {
+    heroes: [{ imdb: 'tt4154796', title: 'Avengers: Endgame', year: 2019 }],
+    search: { 'Avengers Endgame': [{ imdb_id: 'tt0848228', name: 'The Avengers', releaseInfo: '2012' }, { imdb_id: 'tt4154796', name: 'Avengers: Endgame', releaseInfo: '2019' }] },
+    metas: { tt4154796: { name: 'Avengers: Endgame', genres: ['Adventure', 'Action', 'Drama', 'Sci-Fi'] } }
+  }) } })
+  // The source gave no genre for Avengers: Cinemeta's, and Super-héros from Wikidata's list. Chips in the
+  // classification's order; a genre kept from before that no title has (Western) is not applied.
+  const chips = page.locator('.lib-genres .chip')
+  await expect(chips).toHaveText(['Tous les genres', 'Super-héros 1', 'Action 2', 'Aventure 1', 'Comédie 2', 'Drame 1', 'Science-fiction 1'])
+  await expect(page.locator('.libcard')).toHaveCount(3)
+  await chips.filter({ hasText: 'Super-héros' }).click()
+  await expect(page.locator('.libcard h2')).toHaveText(['Avengers.Endgame.2019.Hindi.1080p'])
+  await chips.filter({ hasText: 'Comédie' }).click()
+  await expect(page.locator('.libcard h2')).toHaveText(['Le Dîner de cons', 'Rápidos'])
+  // Kept with the title: looked up once.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('movieLibrary') || '[]'))
+  expect(saved[0]).toMatchObject({ catalogGenres: ['Superhero', 'Action', 'Adventure', 'Drama', 'Sci-Fi'], catalogId: 'tt4154796' })
+  expect(saved[1].catalogTried).toBeGreaterThan(0) // not found on Cinemeta: tried again in 30 days
+  expect(asked).toContain('/catalog/movie/top/search=Avengers Endgame.json')
+  // An empty shelf for this genre says so, and how to see the others.
+  await page.locator('.shelftab', { hasText: 'Terminés' }).click()
+  await expect(page.locator('.empty-state h2')).toHaveText('Aucun titre « Comédie » sur cette étagère.')
+})
+
+test('genres: Discover › Genres › Superhero, films from Wikidata (posters from Cinemeta) and anime by their AniList tag', async ({ page }) => {
+  let anilistQuery = ''
+  await openVideo(page, { mode: 'movies', 'lastPage:movies': 'movieDiscover', 'discoverTab:Movie': 'genres', movieLibrary: '[]' }, { routes: () => catalogues(page, {
+    heroes: [{ imdb: 'tt4154796', title: 'Avengers: Endgame', year: 2019 }, { imdb: 'tt0468569', title: 'The Dark Knight', year: 2008 }],
+    metas: { tt4154796: { name: 'Avengers: Endgame', year: '2019', poster: '', imdbRating: '8.4', genres: ['Action'] } },
+    anilist: body => { if (/tag_in/.test(body.query)) { anilistQuery = body.query; return { data: { Page: { media: [{ id: 21459, title: { english: 'My Hero Academia', romaji: 'Boku no Hero Academia' }, synonyms: [], seasonYear: 2016, coverImage: { large: '' }, averageScore: 78, genres: ['Action'] }] } } } } return { data: {} } }
+  }) })
+  const chips = page.locator('.genre-chips .chip')
+  await expect(chips.first()).toHaveText('Superhero')
+  await expect(page.locator('.genre-chips .chip.on')).toHaveText('Action') // the quick list first
+  await chips.filter({ hasText: 'Superhero' }).click()
+  await expect(page.locator('.resultcard h3')).toHaveText(['Avengers: Endgame', 'The Dark Knight'])
+  await expect(page.locator('.resultcard', { hasText: 'Avengers' })).toContainText('★ 8.4')
+  await expect(page.locator('.genre-note')).toContainText('Wikidata')
+  // Anime: AniList's titles with a strong Superhero tag.
+  await page.evaluate(() => { localStorage.setItem('mode', 'anime'); localStorage.setItem('lastPage:anime', 'animeDiscover'); localStorage.setItem('discoverTab:Anime', 'genres'); localStorage.setItem('discoverGenre:Anime', 'Superhero') })
+  await page.reload()
+  await expect(page.locator('.resultcard h3')).toHaveText(['My Hero Academia'])
+  expect(anilistQuery).toContain('tag_in:[$g],minimumTagRank:60')
+})
+
+test('genres: anime of the library classified from AniList, Superhero by its tag', async ({ page }) => {
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime', animeLibrary: JSON.stringify([item('anime', 1, 'Boku no Hero Academia Season 2 (Dub)'), item('anime', 2, 'Gentle Show', { genres: ['Slice of Life'] })]) }, { routes: () => catalogues(page, {
+    anilist: body => /search:\$s/.test(body.query) && body.variables.s === 'Boku no Hero Academia'
+      ? { data: { Page: { media: [{ id: 21459, title: { english: 'My Hero Academia', romaji: 'Boku no Hero Academia' }, synonyms: [], seasonYear: 2016, genres: ['Action', 'Comedy'], tags: [{ name: 'Superhero', rank: 94 }] }] } } }
+      : { data: { Page: { media: [] } } }
+  }) })
+  // (Drama: the source's own genre, read from its details by the fake engine)
+  await expect(page.locator('.lib-genres .chip')).toHaveText(['All genres', 'Superhero 1', 'Action 1', 'Comedy 1', 'Drama 1', 'Slice of Life 1'])
 })
 
 test('background check can be turned off in Settings', async ({ page }) => {

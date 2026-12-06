@@ -4,6 +4,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import { mockMusicSources } from '../music-online-mock'
 
 const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
@@ -27,6 +28,7 @@ test('Android: a station plays with its controls on the lock screen, and hands t
     if (p.endsWith('/videos')) return json([{ videoUrl: 'https://cdn.test/a.mp4', videoTitle: 'Zeus - 720p', headers: {}, subtitleTracks: [], audioTracks: [], timestamps: [] }])
     return json([])
   })
+  await quietCatalogues(page)
   await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
   await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, body: '{}' }))
   await page.addInitScript((notes) => {
