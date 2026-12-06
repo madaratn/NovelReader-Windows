@@ -10,7 +10,11 @@ const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + 's'
 const UA = { pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NovelReader/0.66.1 Chrome/134.0.6998.205 Electron/35.7.5 Safari/537.36', android: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36' }
 const nodeFetch = globalThis.fetch
 let ua = UA.pc
-globalThis.fetch = (url, init = {}) => nodeFetch(url, { ...init, headers: { 'User-Agent': ua, ...(init.headers || {}) } })
+const fs = require('fs'), heroFile = process.argv[3]
+// The lists the weekly job publishes (made just before by app/scripts/superhero-catalog.mjs), as the app reads them.
+globalThis.fetch = (url, init = {}) => String(url).includes('/catalog/superheroes/superheroes.json') && heroFile
+  ? Promise.resolve(new Response(fs.readFileSync(heroFile), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+  : nodeFetch(url, { ...init, headers: { 'User-Agent': ua, ...(init.headers || {}) } })
 const cat = load('genre-catalog.ts'), enr = load('genre-enrich.ts'), rec = load('recommend.ts')
 const show = (label, x) => console.log(label.padEnd(48), JSON.stringify(x))
 ;(async () => {
