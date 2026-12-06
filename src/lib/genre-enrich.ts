@@ -36,12 +36,11 @@ export function cleanTitle(name:string):{title:string,year?:number,full:string}{
 // The catalogue entry (in the catalogue's order) that is this title: the best score of
 // title-match.ts among its names, 97 or more (same words; 105 with the same year), or 67 or
 // more (a subtitle on one side) for the first entry only.
-export function bestMatch<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):T|null{
- const want=titleInfo(title,year);if(!want.words.length)return null
- let best:T|null=null,top=0
- list.forEach((c,i)=>{const s=Math.max(0,...c.names.map(n=>matchScore(want,titleInfo(n,c.year))));if((s>=97||i===0&&s>=67)&&s>top){best=c;top=s}})
- return best
+export function rankMatches<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):{c:T,score:number}[]{
+ const want=titleInfo(title,year);if(!want.words.length)return[]
+ return list.map((c,i)=>({c,i,score:Math.max(0,...c.names.map(n=>matchScore(want,titleInfo(n,c.year))))})).filter(x=>x.score>=97||x.i===0&&x.score>=67).sort((a,b)=>b.score-a.score||a.i-b.i).map(({c,score})=>({c,score}))
 }
+export const bestMatch=<T extends{names:string[],year?:number}>(list:T[],title:string,year?:number):T|null=>rankMatches(list,title,year)[0]?.c||null
 
 type Found={id:string,names:string[],year?:number}
 async function cinemetaSearch(kind:'movie'|'series',q:string):Promise<Found[]>{
@@ -57,12 +56,18 @@ async function cinemetaGenres(kind:'movie'|'series',item:any){
  // tried again later rather than classified without it.
  const heroes=await superheroTitles(kind)
  const year=c.year||(parseInt(String(item?.year||''),10)||undefined)
- let hit=bestMatch(await cinemetaSearch(kind,c.title),c.title,year)
- if(!hit&&c.full!==c.title)hit=bestMatch(await cinemetaSearch(kind,c.full),c.full)
- if(!hit)return null
- const meta=await cinemetaMeta(kind,hit.id);if(!meta)return null
+ let ranked=rankMatches(await cinemetaSearch(kind,c.title),c.title,year)
+ if(!ranked.length&&c.full!==c.title)ranked=rankMatches(await cinemetaSearch(kind,c.full),c.full)
+ if(!ranked.length)return null
+ // The same name for several titles ("Daredevil", the 2015 series and a namesake): the best
+ // known one, which has genres, a rating, and is on the superhero list when it is one.
+ const tied=ranked.filter(x=>x.score===ranked[0].score).slice(0,3).map(x=>x.c)
+ const metas=await Promise.all(tied.map(x=>cinemetaMeta(kind,x.id)))
+ const known=(i:number)=>{const m=metas[i];return m?(m.genres.length?2:0)+(m.score?1:0)+(heroes.some(h=>h.imdb===tied[i].id)?1:0):-1}
+ let best=0;for(let i=1;i<tied.length;i++)if(known(i)>known(best))best=i
+ const hit=tied[best],meta=metas[best];if(!meta)return null
  const genres=canonicalGenres(meta.genres).filter(isCanonGenre)
- if(heroes.some(h=>h.imdb===hit!.id))genres.unshift('Superhero')
+ if(heroes.some(h=>h.imdb===hit.id))genres.unshift('Superhero')
  return{catalogGenres:[...new Set(genres)],catalogId:hit.id}
 }
 

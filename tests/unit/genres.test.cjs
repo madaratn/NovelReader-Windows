@@ -98,6 +98,17 @@ test('films: Cinemeta genres of the title found by name and year, Superhero from
   assert.strictEqual(await catalogGenresOf('Movie', { name: 'Unknown Film' }), null)
 })
 
+test('films and series: of several titles with the same name, the best known one', async () => {
+  fakeFetch([
+    [u => u.includes('/catalog/superheroes/'), { json: { movie: [], series: [{ imdb: 'tt3322312', title: 'Daredevil', year: 2015 }] } }],
+    [u => u.includes('/catalog/series/top/search=Daredevil.json'), { json: { metas: [{ imdb_id: 'tt43693953', name: 'Daredevil', releaseInfo: '2025' }, { imdb_id: 'tt3322312', name: 'Daredevil', releaseInfo: '2015–2018' }] } }],
+    [u => u.includes('/meta/series/tt43693953.json'), { json: { meta: { name: 'Daredevil', genres: [] } } }],
+    [u => u.includes('/meta/series/tt3322312.json'), { json: { meta: { name: 'Daredevil', genres: ['Action', 'Crime', 'Drama'], imdbRating: '8.6' } } }],
+  ])
+  const { catalogGenresOf: of } = load('genre-enrich.ts')
+  assert.deepStrictEqual(await of('Series', { name: 'Daredevil Season 2' }), { catalogGenres: ['Superhero', 'Action', 'Drama', 'Crime'], catalogId: 'tt3322312' })
+})
+
 test('anime: AniList genres, Superhero from its tag; a catalogue that asks to wait stops the lookups', async () => {
   const asked = fakeFetch([[u => u === 'https://graphql.anilist.co', { json: { data: { Page: { media: [
     { id: 1, title: { english: 'Naruto', romaji: 'Naruto' }, synonyms: [], seasonYear: 2002, genres: ['Action'], tags: [] },

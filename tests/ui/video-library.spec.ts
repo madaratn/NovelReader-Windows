@@ -381,7 +381,12 @@ test('genres: Discover › Genres › Superhero, films from Wikidata (posters fr
   await openVideo(page, { mode: 'movies', 'lastPage:movies': 'movieDiscover', 'discoverTab:Movie': 'genres', movieLibrary: '[]' }, { routes: () => catalogues(page, {
     heroes: [{ imdb: 'tt4154796', title: 'Avengers: Endgame', year: 2019 }, { imdb: 'tt0468569', title: 'The Dark Knight', year: 2008 }],
     metas: { tt4154796: { name: 'Avengers: Endgame', year: '2019', poster: '', imdbRating: '8.4', genres: ['Action'] } },
-    anilist: body => { if (/tag_in/.test(body.query)) { anilistQuery = body.query; return { data: { Page: { media: [{ id: 21459, title: { english: 'My Hero Academia', romaji: 'Boku no Hero Academia' }, synonyms: [], seasonYear: 2016, coverImage: { large: '' }, averageScore: 78, genres: ['Action'] }] } } } } return { data: {} } }
+    anilist: body => {
+      if (!/tag_in/.test(body.query)) return { data: {} }
+      anilistQuery = body.query
+      const m = (id: number, english: string, year: number) => ({ id, title: { english, romaji: english }, synonyms: [], seasonYear: year, coverImage: { large: '' }, averageScore: 78, genres: ['Action'] })
+      return { data: { Page: { media: [m(21459, 'My Hero Academia', 2016), m(21087, 'One-Punch Man', 2015), m(21856, 'My Hero Academia Season 2', 2017), m(100166, 'My Hero Academia: Two Heroes', 2018)] } } }
+    }
   }) })
   const chips = page.locator('.genre-chips .chip')
   await expect(chips.first()).toHaveText('Superhero')
@@ -393,7 +398,8 @@ test('genres: Discover › Genres › Superhero, films from Wikidata (posters fr
   // Anime: AniList's titles with a strong Superhero tag.
   await page.evaluate(() => { localStorage.setItem('mode', 'anime'); localStorage.setItem('lastPage:anime', 'animeDiscover'); localStorage.setItem('discoverTab:Anime', 'genres'); localStorage.setItem('discoverGenre:Anime', 'Superhero') })
   await page.reload()
-  await expect(page.locator('.resultcard h3')).toHaveText(['My Hero Academia'])
+  // One card per anime: its seasons and films are left out (AniList lists each apart).
+  await expect(page.locator('.resultcard h3')).toHaveText(['My Hero Academia', 'One-Punch Man'])
   expect(anilistQuery).toContain('tag_in:[$g],minimumTagRank:60')
 })
 
