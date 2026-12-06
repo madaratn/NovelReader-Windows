@@ -21,9 +21,6 @@ jobs:
         with:
           node-version: '22'
       - run: mkdir -p /tmp/eb && cd /tmp/eb && npm init -y >/dev/null && npm i esbuild@0.25 >/dev/null
-      - name: Which query
-        run: node scripts/sparql-probe.mjs
       - name: The weekly superhero lists (real Wikidata)
-        continue-on-error: true
         run: node app/scripts/superhero-catalog.mjs /tmp/heroes && ls -la /tmp/heroes
       - run: NODE_PATH=/tmp/eb/node_modules node scripts/genre-probe.cjs "$GITHUB_WORKSPACE/app" /tmp/heroes/superheroes.json
