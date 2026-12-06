@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import { openSettings } from '../layout-audit'
 
 // Videos on mobile data (src/lib/data-saver.ts, 0.60): the quality chosen for mobile data
@@ -17,6 +18,7 @@ const MEDIA = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-PLAYLI
 
 async function phone(page: Page, videos: any[], net: { connected: boolean, unmetered: boolean, wifi: boolean }, storage: Record<string, string> = {}) {
   const calls: string[] = []
+  await quietCatalogues(page)
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
   await page.route('http://127.0.0.1:4567/**', r => {
     const u = new URL(r.request().url()), p = u.pathname

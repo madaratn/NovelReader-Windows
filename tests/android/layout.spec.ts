@@ -1,5 +1,6 @@
 // The Android app (phone and tablet): every main page fits the screen (tests/layout-audit.ts).
 import { test, expect } from '@playwright/test'
+import { quietCatalogues } from './catalogues'
 import fs from 'fs'
 import { allProblems, openSettings, openHistory, openYear, historySeed } from '../layout-audit'
 import { mockMusicSources } from '../music-online-mock'
@@ -19,6 +20,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }
   test(`Android layout ${viewport.width}×${viewport.height}: every page fits the screen`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize(viewport)
+    await quietCatalogues(page)
     await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
     await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, body: '{}' }))
     await mockMusicSources(page)
