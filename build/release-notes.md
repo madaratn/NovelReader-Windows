@@ -1,3 +1,13 @@
+## NovelReader 0.67.0
+
+- **Les genres : Super-héros, Action, Comédie…** Dans les bibliothèques Films, Séries et Anime, les genres suivent maintenant un seul classement, dans le même ordre partout : Super-héros, Action, Aventure, Comédie, Drame, Horreur, Science-fiction… Les sites ne nomment pas les genres de la même façon (« Acción », « Action & Adventure », « كوميدي »…) : l'appli les range sous le même nom, en français. Touche un genre pour ne voir que ses titres.
+- **Chaque titre trouve ses genres, même quand le site n'en donne pas.** L'appli les cherche dans des catalogues publics, en arrière-plan et une seule fois par titre : IMDb (par Cinemeta) pour les films et les séries, AniList pour les animes. Elle compare le nom et l'année. Si elle n'est pas sûre que c'est le bon titre, elle n'invente rien.
+- **Super-héros.** Un film ou une série est classé Super-héros s'il est sur la liste des films et séries de super-héros de Wikidata : près de 500 films et 180 séries, de Marvel et DC à The Boys et Krrish. Un anime l'est s'il porte l'étiquette « Super-héros » d'AniList (My Hero Academia, One-Punch Man…). La liste est mise à jour chaque semaine pour les nouvelles sorties.
+- **Découvrir › Genres : Super-héros en premier.** Pour les films, les séries et les animes, les plus connus d'abord. « Trouver » cherche le titre sur tes sources. Les saisons et les films d'un même anime ne prennent plus qu'une carte.
+- **« Pour toi » marche pour les films et les séries.** Les suggestions « Parce que tu as aimé… » restaient vides pour les films et les séries : le catalogue ne donne pas les genres dans sa recherche. L'appli les lit maintenant sur la page du titre.
+
+---
+
 ## NovelReader 0.66.1
 
 - **Regarder ensemble : tout le monde sait qui est dans le vocal.** Chacun rejoint le vocal de son côté. Si tu y étais seul, personne ne t'entendait, et on aurait dit que ton micro était en panne. Maintenant, quand quelqu'un rejoint ou quitte le vocal, les autres le lisent dans la discussion. Ceux qui n'y sont pas voient par exemple « Ali est dans le vocal : rejoins-le pour l'entendre et lui parler », avec un bouton pour le rejoindre. Et si tu es seul dans le vocal, l'appli te le dit.
