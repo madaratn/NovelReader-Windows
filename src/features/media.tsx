@@ -19,7 +19,7 @@ import{SourceSettings}from'./source-settings'
 import{runHomeCheck,homeCheckRunning,loadInstalled,HOME_EVERY_DAYS}from'./home-check'
 import{prefetchEpisodeLinks,REMOTE_PLAYER_CONFIG}from'./media-player'
 import{sourceAdvice}from'../lib/source-advice'
-import{catalogByGenre,genresFor,type CatalogTitle}from'../lib/genre-catalog'
+import{catalogByGenre,genresFor,PER_PAGE,type CatalogTitle}from'../lib/genre-catalog'
 // ---- Media libraries: mirror the polished Books library UX -----------------
 // ---- New episodes: ask each title's source how many episodes it has now.
 // Used by the library button and by the background check in App (every 6 h).
@@ -274,9 +274,10 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind}:{kin
 function GenreBrowse({kind,library,onFind,onLibrary}:{kind:MediaKind,library:any[],onFind:(title:string)=>void,onLibrary:()=>void}){
  const posters=useCardView()[0]==='posters'
  // In a kids profile: only the allowed genres (or, if none of them is in this catalog, every genre not for adults).
- const kidsList=parental().kids?genresFor(kind).filter(g=>genreAllowed(g,parental().genres)):genresFor(kind),list=kidsList.length?kidsList:genresFor(kind).filter(g=>genreAllowed(g,[])),[genre,setGenre]=useState(()=>{const g=lsGet('discoverGenre:'+kind)||'';return list.includes(g)?g:list.includes('Action')?'Action':list[0]}),[rows,setRows]=useState<CatalogTitle[]>([]),[page,setPage]=useState(1),[loading,setLoading]=useState(false),[error,setError]=useState('')
+ const kidsList=parental().kids?genresFor(kind).filter(g=>genreAllowed(g,parental().genres)):genresFor(kind),list=kidsList.length?kidsList:genresFor(kind).filter(g=>genreAllowed(g,[])),[genre,setGenre]=useState(()=>{const g=lsGet('discoverGenre:'+kind)||'';return list.includes(g)?g:list.includes('Action')?'Action':list[0]}),[rows,setRows]=useState<CatalogTitle[]>([]),[page,setPage]=useState(1),[more,setMore]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('')
  const token=useRef(0)
- const load=async(pg:number)=>{const my=++token.current;setLoading(true);setError('');if(pg===1)setRows([]);try{const r=await catalogByGenre(kind,genre,pg);if(my!==token.current)return;setRows(x=>pg===1?r:[...x,...r.filter(y=>!x.some(z=>z.id===y.id))]);setPage(pg)}catch(e:any){if(my===token.current)setError(t('The list of this genre could not be loaded ({e}). Check your internet connection and try again.',{e:String(e?.message||e)}))}finally{if(my===token.current)setLoading(false)}}
+ // One card per title, and per franchise (the seasons and films of an anime: its first one).
+ const load=async(pg:number)=>{const my=++token.current;setLoading(true);setError('');if(pg===1){setRows([]);setMore(false)}try{const r=await catalogByGenre(kind,genre,pg);if(my!==token.current)return;setRows(x=>{const base=pg===1?[]:x,seen=new Set(base.map(y=>y.group||y.id));return[...base,...r.filter(y=>{const k=y.group||y.id;if(seen.has(k))return false;seen.add(k);return true})]});setPage(pg);setMore(r.length>=PER_PAGE)}catch(e:any){if(my===token.current)setError(t('The list of this genre could not be loaded ({e}). Check your internet connection and try again.',{e:String(e?.message||e)}))}finally{if(my===token.current)setLoading(false)}}
  useEffect(()=>{lsSet('discoverGenre:'+kind,genre);load(1)},[genre])
  const inLib=(x:CatalogTitle)=>{const names=[x.title,...x.alt].map(mediaNorm).filter(Boolean);return library.some(a=>names.includes(mediaNorm(a.name||a.title||'')))}
  return <>
@@ -287,7 +288,7 @@ function GenreBrowse({kind,library,onFind,onLibrary}:{kind:MediaKind,library:any
   {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.filter(x=>!kidsBlock(x)).map(x=>{const saved=inLib(x);return <article className="resultcard" key={x.id}><Cover src={x.cover} name={x.title}/><div className="resultmeta"><h3>{x.title}</h3><small>{[x.year,x.score?'★ '+x.score.toFixed(1):''].filter(Boolean).join(' · ')}</small><div className="resultactions">{saved?<button className="inlib linkbtn" onClick={onLibrary}>{'✓ '+t('In your library')}</button>:<button className="primary" onClick={()=>onFind(x.title)}><><Icon name="search" inline/>{t('Find')}</></button>}</div></div></article>})}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
   {loading&&rows.length===0&&<SkeletonCards posters={posters}/>}
-  {!loading&&!error&&rows.length>0&&rows.length%30===0&&<div className="discover-more"><button onClick={()=>load(page+1)}>{t('Load more')}</button></div>}
+  {!loading&&!error&&rows.length>0&&more&&<div className="discover-more"><button onClick={()=>load(page+1)}>{t('Load more')}</button></div>}
  </>}
 // Discover › For you: "Because you liked X" rows (src/lib/recommend.ts).
 function ForYouBrowse({kind,library,onFind}:{kind:MediaKind,library:any[],onFind:(title:string)=>void}){

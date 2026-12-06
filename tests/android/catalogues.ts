@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 // A test can route them again afterwards (the last route wins).
 export async function quietCatalogues(page: Page) {
   const json = (body: string) => ({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body })
+  await page.route('https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/superheroes/**', r => r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   await page.route('https://query.wikidata.org/**', r => r.fulfill(json('{"results":{"bindings":[]}}')))
   await page.route('https://v3-cinemeta.strem.io/**', r => r.fulfill(json(r.request().url().includes('/meta/') ? '{"meta":null}' : '{"metas":[]}')))
   await page.route('https://graphql.anilist.co/**', r => r.fulfill(json('{"data":{}}')))

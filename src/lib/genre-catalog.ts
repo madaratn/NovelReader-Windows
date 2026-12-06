@@ -3,8 +3,12 @@
 // looked for on your sources:
 //  - anime: AniList (popular titles of a genre),
 //  - series and movies: Cinemeta, Stremio's public catalogue (IMDb data).
+import{titleInfo}from'./title-match'
+import QUERIES from'./superhero-queries.json'
 export type CatalogKind='Anime'|'Series'|'Movie'
-export type CatalogTitle={id:string,title:string,alt:string[],year?:number,cover:string,score?:number,genres:string[]}
+// `group`: the same franchise (AniList lists each season, film and special apart: "My Hero
+// Academia Season 2", "My Hero Academia: Two Heroes"…); a list shows the first one only.
+export type CatalogTitle={id:string,title:string,alt:string[],year?:number,cover:string,score?:number,genres:string[],group?:string}
 
 // "Superhero" is no catalogue's genre: AniList has it as a tag, and films and series come from
 // Wikidata's superhero lists (superheroTitles below).
@@ -14,7 +18,7 @@ export const MOVIE_GENRES=COMMON
 export const SERIES_GENRES=[...COMMON,'Reality-TV','Talk-Show','Game-Show']
 export const genresFor=(k:CatalogKind)=>k==='Anime'?ANIME_GENRES:k==='Series'?SERIES_GENRES:MOVIE_GENRES
 
-const PER_PAGE=30
+export const PER_PAGE=30
 const cache=new Map<string,CatalogTitle[]>()
 
 async function anilist(genre:string,page:number):Promise<CatalogTitle[]>{
@@ -22,7 +26,7 @@ async function anilist(genre:string,page:number):Promise<CatalogTitle[]>{
  const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables:{g:genre,p:page}})})
  if(!r.ok)throw Error('AniList: HTTP '+r.status)
  const j=await r.json(),list=j?.data?.Page?.media||[]
- return list.map((m:any)=>({id:'al:'+m.id,title:m.title?.english||m.title?.romaji||'',alt:[m.title?.romaji,m.title?.english,...(m.synonyms||[])].filter(Boolean),year:m.seasonYear||undefined,cover:m.coverImage?.large||'',score:m.averageScore?m.averageScore/10:undefined,genres:m.genres||[]})).filter((x:CatalogTitle)=>x.title)}
+ return list.map((m:any)=>{const title=m.title?.english||m.title?.romaji||'';return{id:'al:'+m.id,title,alt:[m.title?.romaji,m.title?.english,...(m.synonyms||[])].filter(Boolean),year:m.seasonYear||undefined,cover:m.coverImage?.large||'',score:m.averageScore?m.averageScore/10:undefined,genres:m.genres||[],group:'al:'+titleInfo(title).main.join(' ')}}).filter((x:CatalogTitle)=>x.title)}
 
 async function cinemeta(kind:'movie'|'series',genre:string,page:number):Promise<CatalogTitle[]>{
  // Cinemeta pages hold 100 titles: page n of 30 is a slice of the matching one.
@@ -41,17 +45,28 @@ export async function catalogByGenre(kind:CatalogKind,genre:string,page=1):Promi
 
 // ---- Superhero films and series ------------------------------------------------------------
 // Wikidata lists them (genre "superhero film" Q1535153, "superhero television series"
-// Q141622854) with their IMDb id, the most linked (best known) first; the query takes a few
-// seconds, so the list is kept a week on the device. Cinemeta then gives each title's poster,
-// year and rating.
+// Q141622854) with their IMDb id, the most linked (best known) first. This app's repository
+// asks it once a week and publishes the lists (.github/workflows/superhero-catalog.yml, same
+// queries: superhero-queries.json): read from there, instant and light on Wikidata; Wikidata
+// itself when they cannot be read. Kept a week on the device. Cinemeta then gives each title's
+// poster, year and rating.
+export const SUPERHERO_LISTS='https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/superheroes/superheroes.json'
 const WIKIDATA='https://query.wikidata.org/sparql?format=json&query='
 // A request that gives up after `ms` (a catalogue that does not answer must not hold a list).
 export function timeoutSignal(ms:number):AbortSignal{const a=new AbortController();setTimeout(()=>a.abort(),ms);return a.signal}
-const SPARQL={
- movie:'SELECT ?imdb (SAMPLE(?l) AS ?label) (MIN(YEAR(?d)) AS ?year) (MAX(?sl) AS ?links) WHERE { ?f wdt:P31/wdt:P279* wd:Q11424; wdt:P136/wdt:P279* wd:Q1535153; wdt:P345 ?imdb; wikibase:sitelinks ?sl. OPTIONAL{?f wdt:P577 ?d} ?f rdfs:label ?l FILTER(LANG(?l)="en") } GROUP BY ?imdb ORDER BY DESC(?links) LIMIT 600',
- series:'SELECT ?imdb (SAMPLE(?l) AS ?label) (MIN(YEAR(?d)) AS ?year) (MAX(?sl) AS ?links) WHERE { VALUES ?genre { wd:Q141622854 wd:Q1535153 } ?f wdt:P31/wdt:P279* wd:Q5398426; wdt:P136 ?genre; wdt:P345 ?imdb; wikibase:sitelinks ?sl. OPTIONAL{?f wdt:P580 ?d} ?f rdfs:label ?l FILTER(LANG(?l)="en") } GROUP BY ?imdb ORDER BY DESC(?links) LIMIT 400',
-}
 export type HeroTitle={imdb:string,title:string,year?:number}
+const heroes=(list:any):HeroTitle[]=>(Array.isArray(list)?list:[]).map((x:any)=>({imdb:String(x?.imdb||''),title:String(x?.title||''),year:parseInt(String(x?.year||''),10)||undefined})).filter((x:HeroTitle)=>/^tt\d+$/.test(x.imdb))
+let published:Promise<Record<'movie'|'series',HeroTitle[]>>|null=null
+function publishedLists(){
+ if(!published){
+  published=fetch(SUPERHERO_LISTS,{headers:{Accept:'application/json'},signal:timeoutSignal(20000)}).then(r=>{if(!r.ok)throw Error('Superhero lists: HTTP '+r.status);return r.json()}).then((j:any)=>({movie:heroes(j?.movie),series:heroes(j?.series)}))
+  published.catch(()=>{published=null})}
+ return published}
+async function wikidataList(kind:'movie'|'series'):Promise<HeroTitle[]>{
+ const r=await fetch(WIKIDATA+encodeURIComponent(QUERIES[kind]),{headers:{Accept:'application/sparql-results+json'},signal:timeoutSignal(60000)})
+ if(!r.ok)throw Error('Wikidata: HTTP '+r.status)
+ const j=await r.json()
+ return heroes((j?.results?.bindings||[]).map((b:any)=>({imdb:b.imdb?.value,title:b.label?.value,year:b.year?.value})))}
 const heroLists=new Map<string,Promise<HeroTitle[]>>()
 export function superheroTitles(kind:'movie'|'series'):Promise<HeroTitle[]>{
  let p=heroLists.get(kind)
@@ -59,10 +74,9 @@ export function superheroTitles(kind:'movie'|'series'):Promise<HeroTitle[]>{
   p=(async()=>{
    const key='superheroList:'+kind
    try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Date.now()-s.at<7*86400e3&&Array.isArray(s.items)&&s.items.length)return s.items as HeroTitle[]}catch{}
-   const r=await fetch(WIKIDATA+encodeURIComponent(SPARQL[kind]),{headers:{Accept:'application/sparql-results+json'},signal:timeoutSignal(60000)})
-   if(!r.ok)throw Error('Wikidata: HTTP '+r.status)
-   const j=await r.json()
-   const items:HeroTitle[]=(j?.results?.bindings||[]).map((b:any)=>({imdb:String(b.imdb?.value||''),title:String(b.label?.value||''),year:parseInt(String(b.year?.value||''),10)||undefined})).filter((x:HeroTitle)=>/^tt\d+$/.test(x.imdb))
+   let items=await publishedLists().then(l=>l[kind]).catch(()=>[] as HeroTitle[])
+   if(!items.length)items=await wikidataList(kind)
+   if(!items.length)throw Error('No superhero list')
    try{localStorage.setItem(key,JSON.stringify({at:Date.now(),items}))}catch{}
    return items})()
   heroLists.set(kind,p);p.catch(()=>heroLists.delete(kind))}

@@ -326,11 +326,13 @@ test('genres: a video library filtered by genre; genres read from the source for
   await expect(page.locator('.libcard h2')).toHaveText(['Severance'])
 })
 
-// Public catalogues answered like the real ones: Wikidata's superhero lists, Cinemeta (search, title pages, genres), AniList.
+// Public catalogues answered like the real ones: the superhero lists published by this repository (from Wikidata),
+// Cinemeta (search, title pages, genres), AniList.
 async function catalogues(page: Page, o: { heroes?: any[], search?: Record<string, any[]>, metas?: Record<string, any>, anilist?: (body: any) => any } = {}) {
   const asked: string[] = []
   const json = (body: any) => ({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) })
-  await page.route('https://query.wikidata.org/**', r => { asked.push('wikidata'); return r.fulfill(json({ results: { bindings: (o.heroes || []).map(h => ({ imdb: { value: h.imdb }, label: { value: h.title }, year: { value: String(h.year || '') } })) } })) })
+  await page.route('https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/superheroes/superheroes.json', r => { asked.push('superhero lists'); return r.fulfill(json({ at: '2026-12-01T00:00:00Z', movie: o.heroes || [], series: o.heroes || [] })) })
+  await page.route('https://query.wikidata.org/**', r => { asked.push('wikidata'); return r.fulfill({ status: 500, body: '' }) })
   await page.route('https://v3-cinemeta.strem.io/**', r => {
     const u = decodeURIComponent(r.request().url()); asked.push(u.replace('https://v3-cinemeta.strem.io', ''))
     const meta = /\/meta\/\w+\/(tt\d+)\.json/.exec(u), search = /search=([^/]+)\.json/.exec(u)
@@ -367,6 +369,8 @@ test('genres: one classification (Super-héros, Action, Comédie…) whatever th
   expect(saved[0]).toMatchObject({ catalogGenres: ['Superhero', 'Action', 'Adventure', 'Drama', 'Sci-Fi'], catalogId: 'tt4154796' })
   expect(saved[1].catalogTried).toBeGreaterThan(0) // not found on Cinemeta: tried again in 30 days
   expect(asked).toContain('/catalog/movie/top/search=Avengers Endgame.json')
+  expect(asked.filter(x => x === 'superhero lists')).toHaveLength(1) // read once for all the titles
+  expect(asked).not.toContain('wikidata')
   // An empty shelf for this genre says so, and how to see the others.
   await page.locator('.shelftab', { hasText: 'Terminés' }).click()
   await expect(page.locator('.empty-state h2')).toHaveText('Aucun titre « Comédie » sur cette étagère.')

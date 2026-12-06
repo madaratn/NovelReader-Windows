@@ -1,0 +1,35 @@
+name: Superhero catalog
+# The superhero films and series of the "Superhero" genre (src/lib/genre-catalog.ts), asked to
+# Wikidata and published on the branch catalog/superheroes, which the app reads. Weekly (new
+# films), when the queries change, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/lib/superhero-queries.json', 'scripts/superhero-catalog.mjs', '.github/workflows/superhero-catalog.yml']
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: write
+concurrency:
+  group: superhero-catalog
+  cancel-in-progress: false
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ask Wikidata
+        run: node scripts/superhero-catalog.mjs superheroes
+      # A branch (not a release): raw.githubusercontent.com can be read by the app on the PC too.
+      - name: Publish for the app
+        run: |
+          cd superheroes && git init -q && git checkout -q -b catalog/superheroes
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "Superhero catalog $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" catalog/superheroes

@@ -109,3 +109,20 @@ test('anime: AniList genres, Superhero from its tag; a catalogue that asks to wa
   fakeFetch([[u => u === 'https://graphql.anilist.co', { status: 429, json: {} }]])
   await assert.rejects(catalogGenresOf('Anime', { name: 'Naruto' }), e => e instanceof CatalogBusy)
 })
+
+test("superhero lists: the ones this repository publishes; Wikidata's own when they cannot be read", async () => {
+  const one = { imdb: 'tt4154796', title: 'Avengers: Endgame', year: 2019 }
+  let asked = fakeFetch([[u => u.includes('/catalog/superheroes/superheroes.json'), { json: { at: '2026-12-01', movie: [one, { imdb: 'bad' }], series: [] } }]])
+  global.localStorage = new Map(); localStorage.getItem = k => localStorage.get(k) ?? null; localStorage.setItem = (k, v) => localStorage.set(k, v)
+  let cat = load('genre-catalog.ts')
+  assert.deepStrictEqual(await cat.superheroTitles('movie'), [one])
+  assert.ok(!asked.some(a => a.url.includes('wikidata')), 'Wikidata not asked')
+  assert.deepStrictEqual(JSON.parse(localStorage.getItem('superheroList:movie')).items, [one]) // kept a week
+  // Not published yet (or GitHub unreachable): Wikidata, the same query as the weekly job.
+  delete global.localStorage
+  asked = fakeFetch([[u => u.startsWith('https://query.wikidata.org/'), { json: { results: { bindings: [{ imdb: { value: 'tt0468569' }, label: { value: 'The Dark Knight' }, year: { value: '2008' } }] } } }]])
+  cat = load('genre-catalog.ts')
+  assert.deepStrictEqual(await cat.superheroTitles('movie'), [{ imdb: 'tt0468569', title: 'The Dark Knight', year: 2008 }])
+  const queries = require('../../src/lib/superhero-queries.json')
+  assert.ok(asked.some(a => decodeURIComponent(a.url).includes(queries.movie)), 'the query of superhero-queries.json')
+})

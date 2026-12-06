@@ -1,0 +1,4 @@
+{
+ "movie": "SELECT ?imdb (SAMPLE(?l) AS ?label) (MIN(YEAR(?d)) AS ?year) (MAX(?sl) AS ?links) WHERE { ?f wdt:P31/wdt:P279* wd:Q11424; wdt:P136/wdt:P279* wd:Q1535153; wdt:P345 ?imdb; wikibase:sitelinks ?sl. OPTIONAL{?f wdt:P577 ?d} ?f rdfs:label ?l FILTER(LANG(?l)=\"en\") } GROUP BY ?imdb ORDER BY DESC(?links) LIMIT 600",
+ "series": "SELECT ?imdb (SAMPLE(?l) AS ?label) (MIN(YEAR(?d)) AS ?year) (MAX(?sl) AS ?links) WHERE { VALUES ?genre { wd:Q141622854 wd:Q1535153 } ?f wdt:P31/wdt:P279* wd:Q5398426; wdt:P136 ?genre; wdt:P345 ?imdb; wikibase:sitelinks ?sl. OPTIONAL{?f wdt:P580 ?d} ?f rdfs:label ?l FILTER(LANG(?l)=\"en\") } GROUP BY ?imdb ORDER BY DESC(?links) LIMIT 400"
+}

@@ -44,6 +44,7 @@ export async function setup(page: Page, s: Setup = {}) {
   await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
   await page.route('https://www.wikidata.org/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }))
   // Genres of library titles (src/lib/genre-enrich.ts): no superhero list, no title found, unless a test says otherwise.
+  await page.route('https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/superheroes/**', r => r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   await page.route('https://query.wikidata.org/**', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"results":{"bindings":[]}}' }))
   await page.route('https://v3-cinemeta.strem.io/**', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: r.request().url().includes('/meta/') ? '{"meta":null}' : '{"metas":[]}' }))
   await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
