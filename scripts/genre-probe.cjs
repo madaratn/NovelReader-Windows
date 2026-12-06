@@ -27,6 +27,12 @@ const show = (label, x) => console.log(label.padEnd(48), JSON.stringify(x))
     const s = Date.now()
     try { const l = await cat.superheroTitles(kind); show(`heroes ${kind} (${((Date.now() - s) / 1000).toFixed(1)}s)`, { n: l.length, first: l.slice(0, 15).map(x => x.title + ' ' + (x.year || '')), endgame: l.some(x => x.imdb === 'tt4154796'), krrish3: l.some(x => x.imdb === 'tt1300854') }) } catch (e) { show('heroes ' + kind + ' FAILED', String(e)) }
   }
+  for (const q of ['Daredevil', 'Invincible']) {
+    const r = await fetch(`https://v3-cinemeta.strem.io/catalog/series/top/search=${encodeURIComponent(q)}.json`, { headers: { Accept: 'application/json' } }); const j = await r.json()
+    const list = (j.metas || []).map(m => ({ id: String(m.imdb_id || m.id || ''), names: [String(m.name || '')], year: parseInt(String(m.releaseInfo || m.year || ''), 10) || undefined }))
+    show('debug search ' + q, list.slice(0, 12).map(x => x.id + ' ' + x.names[0] + ' ' + x.year))
+    show('debug ranked ' + q, enr.rankMatches(list.filter(m => /^tt\d+$/.test(m.id)), q).map(x => x.c.id + ' ' + x.score))
+  }
   const tries = [
     ['Movie', 'Avengers.Endgame.2019.Hindi.Dubbed.1080p'], ['Movie', 'The Dark Knight (2008)'], ['Movie', 'Spider-Man: No Way Home'], ['Movie', 'Inception'], ['Movie', 'Joker'],
     ['Movie', 'Deadpool & Wolverine'], ['Movie', 'Black Panther: Wakanda Forever'], ['Movie', 'Le Dîner de cons'], ['Movie', 'Krrish 3'], ['Movie', '1917'], ['Movie', 'Dune Part Two'],
