@@ -44,8 +44,10 @@ export async function catalogByGenre(kind:CatalogKind,genre:string,page=1):Promi
  cache.set(key,list);return list}
 
 // ---- Superhero films and series ------------------------------------------------------------
-// Wikidata lists them (genre "superhero film" Q1535153, "superhero television series"
-// Q141622854) with their IMDb id, the most linked (best known) first. This app's repository
+// Wikidata lists them (genre "superhero film" Q1535153 or one of its kinds, "superhero
+// television series" Q141622854) with their IMDb id, the most linked (best known) first (the
+// genre's kinds are asked apart, "?g wdt:P279* …": the shorter path form misses The Dark Knight,
+// Iron Man…). This app's repository
 // asks it once a week and publishes the lists (.github/workflows/superhero-catalog.yml, same
 // queries: superhero-queries.json): read from there, instant and light on Wikidata; Wikidata
 // itself when they cannot be read. Kept a week on the device. Cinemeta then gives each title's

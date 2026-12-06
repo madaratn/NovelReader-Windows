@@ -30,9 +30,10 @@ async function ask(kind) {
 const movie = await ask('movie'), series = await ask('series')
 // Not published when a list looks cut short: the app keeps the last good one.
 const expect = (ok, what) => { if (!ok) throw Error('Not published: ' + what) }
-expect(movie.length >= 200, `only ${movie.length} films`)
-expect(series.length >= 50, `only ${series.length} series`)
-for (const [id, name] of [['tt4154796', 'Avengers: Endgame'], ['tt0468569', 'The Dark Knight']]) expect(movie.some(x => x.imdb === id), name + ' missing')
+expect(movie.length >= 300, `only ${movie.length} films`)
+expect(series.length >= 100, `only ${series.length} series`)
+for (const [id, name] of [['tt4154796', 'Avengers: Endgame'], ['tt0468569', 'The Dark Knight'], ['tt0371746', 'Iron Man'], ['tt0451279', 'Wonder Woman']]) expect(movie.some(x => x.imdb === id), name + ' missing')
+for (const [id, name] of [['tt1190634', 'The Boys'], ['tt3322312', 'Daredevil'], ['tt9140554', 'Loki']]) expect(series.some(x => x.imdb === id), name + ' missing')
 console.log('films, the best known first:', movie.slice(0, 12).map(x => `${x.title} (${x.year || '?'})`).join(', '))
 console.log('series, the best known first:', series.slice(0, 12).map(x => `${x.title} (${x.year || '?'})`).join(', '))
 fs.mkdirSync(out, { recursive: true })
