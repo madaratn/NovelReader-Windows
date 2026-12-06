@@ -1,0 +1,35 @@
+// Temporary: the genre classification of claude/genres against the real catalogues.
+const path = require('path')
+const { buildSync } = require('esbuild')
+const root = process.argv[2]
+const store = new Map()
+globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
+const load = f => { const code = buildSync({ entryPoints: [path.join(root, 'src/lib', f)], bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent' }).outputFiles[0].text; const m = { exports: {} }; new Function('module', 'exports', 'require', code)(m, m.exports, require); return m.exports }
+const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + 's'
+const cat = load('genre-catalog.ts'), enr = load('genre-enrich.ts'), rec = load('recommend.ts')
+const show = (label, x) => console.log(label.padEnd(48), JSON.stringify(x))
+;(async () => {
+  for (const kind of ['movie', 'series']) {
+    const s = Date.now()
+    try { const l = await cat.superheroTitles(kind); show(`heroes ${kind} (${((Date.now() - s) / 1000).toFixed(1)}s)`, { n: l.length, first: l.slice(0, 15).map(x => x.title + ' ' + (x.year || '')), endgame: l.some(x => x.imdb === 'tt4154796'), krrish3: l.some(x => x.imdb === 'tt1300854') }) } catch (e) { show('heroes ' + kind + ' FAILED', String(e)) }
+  }
+  const tries = [
+    ['Movie', 'Avengers.Endgame.2019.Hindi.Dubbed.1080p'], ['Movie', 'The Dark Knight (2008)'], ['Movie', 'Spider-Man: No Way Home'], ['Movie', 'Inception'], ['Movie', 'Joker'],
+    ['Movie', 'Deadpool & Wolverine'], ['Movie', 'Black Panther: Wakanda Forever'], ['Movie', 'Le Dîner de cons'], ['Movie', 'Krrish 3'], ['Movie', '1917'], ['Movie', 'Dune Part Two'],
+    ['Movie', 'Guardians of the Galaxy Vol. 3'], ['Movie', 'Superman (2025)'], ['Movie', 'Thunderbolts*'],
+    ['Series', 'Daredevil Season 2'], ['Series', 'The Boys'], ['Series', 'Breaking Bad'], ['Series', 'Loki S02'], ['Series', 'Peacemaker'], ['Series', 'Lanterns'], ['Series', 'Invincible'], ['Series', 'Stranger Things'], ['Series', 'Daredevil: Born Again'],
+    ['Anime', 'Boku no Hero Academia Season 2 (Dub)'], ['Anime', 'One Punch Man'], ['Anime', 'Frieren'], ['Anime', 'Naruto Shippuden'], ['Anime', 'Jujutsu Kaisen'], ['Anime', 'Mob Psycho 100'], ['Anime', 'Solo Leveling'], ['Anime', 'Kaiju No. 8'], ['Anime', 'Spy x Family'], ['Anime', 'Sakamoto Days'],
+  ]
+  for (const [kind, name] of tries) {
+    const s = Date.now()
+    try { show(`${kind} ${name} (${((Date.now() - s) / 1000).toFixed(1)}s)`, await enr.catalogGenresOf(kind, { name })) } catch (e) { show(`${kind} ${name} FAILED`, String(e)) }
+  }
+  for (const kind of ['Movie', 'Series', 'Anime']) {
+    const s = Date.now()
+    try { const l = await cat.catalogByGenre(kind, 'Superhero', 1); show(`Discover ${kind} Superhero (${((Date.now() - s) / 1000).toFixed(1)}s)`, { n: l.length, covers: l.filter(x => x.cover).length, first: l.slice(0, 12).map(x => x.title + ' ' + (x.year || '')) }) } catch (e) { show('Discover ' + kind + ' FAILED', String(e)) }
+  }
+  try { const r = await fetch('https://v3-cinemeta.strem.io/catalog/series/top/search=Dark.json'); const j = await r.json(); show('Cinemeta search keys', Object.keys((j.metas || [])[0] || {})) } catch (e) { show('Cinemeta search FAILED', String(e)) }
+  try { const g = await rec.forYou('Series', [{ name: 'Dark', shelf: 'completed', shelfAt: 1 }]); show('For you series (Dark)', g.map(x => ({ because: x.because, n: x.items.length, first: x.items.slice(0, 5).map(i => i.title) }))) } catch (e) { show('For you FAILED', String(e)) }
+  try { const g = await rec.forYou('Movie', [{ name: 'Avengers: Endgame', shelf: 'completed', shelfAt: 1 }]); show('For you movie (Endgame)', g.map(x => ({ because: x.because, n: x.items.length, first: x.items.slice(0, 5).map(i => i.title) }))) } catch (e) { show('For you FAILED', String(e)) }
+  console.log('done in', at())
+})()
