@@ -4,7 +4,7 @@
 // two buttons are drawn over one another (tests/layout-audit.ts).
 import { test, expect, type Page } from '@playwright/test'
 import { setup, novel } from './helpers'
-import { allProblems, popupProblems, themeDifferences, tourOverlays, SIZES, openSettings, openHistory, openYear, openLists, openList, historySeed } from '../layout-audit'
+import { allProblems, popupProblems, themeDifferences, tourOverlays, SIZES, openSettings, openHistory, openYear, openLists, openList, historySeed, tourSettings } from '../layout-audit'
 
 const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, thumbnail: '', episodes: kind === 'movie' ? 1 : 8, genres: ['Drama', 'Mystery'], addedAt: Date.now() - i * 3600_000 })
@@ -66,14 +66,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     // Settings, each tab
     await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') })
     await page.reload()
-    await openSettings(page)
-    const tabs = page.locator('.settings-tabs [role=tab]')
-    await tabs.first().waitFor()
-    for (let i = 0; i < await tabs.count(); i++) { await tabs.nth(i).click(); await check('settings › ' + (await tabs.nth(i).innerText()).trim()) }
-    // Settings › Sources: the sources of each section
-    await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click()
-    const kinds = page.locator('.sources-kinds [role=tab]')
-    for (let i = 0; i < await kinds.count(); i++) { await kinds.nth(i).click(); await page.waitForTimeout(300); await check('settings › sources › ' + (await kinds.nth(i).innerText()).trim()) }
+    await tourSettings(page, check)
     // Menus, panels and dialogs of the library
     await page.reload(); await page.locator('.libcard').first().waitFor(); await tourOverlays(page, check)
     // History and Your year

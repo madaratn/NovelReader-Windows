@@ -41,7 +41,7 @@ export function useSubFinder({ref,streamUrl,info,haveSubs,addSub}:{ref:React.Ref
   if(!info?.title)return
   setBusy('search');setError('')
   try{const r=await nr().subsSearch({...info,langs,key:wyzieKey()});setResults(r.results||[]);if(!r.imdb)setError(t('This title was not found in the film and series database.'));return r.results||[]}
-  catch(e){const m=clean(e);setError(m==='NO_KEY'?t('Add your free Wyzie Subs key in Settings › Subtitles first.'):m==='BAD_KEY'?t('The Wyzie Subs key was refused. Check it in Settings › Subtitles.'):m==='LIMIT'?t('Daily limit of the subtitle service reached. Try again tomorrow, or use the AI.'):m);setResults([]);return[]}
+  catch(e){const m=clean(e);setError(m==='NO_KEY'?t('Add your free Wyzie Subs key in Settings › Video › Subtitles first.'):m==='BAD_KEY'?t('The Wyzie Subs key was refused. Check it in Settings › Video › Subtitles.'):m==='LIMIT'?t('Daily limit of the subtitle service reached. Try again tomorrow, or use the AI.'):m);setResults([]);return[]}
   finally{setBusy('')}
  }
  async function useOnline(s:OnlineSub){setBusy(s.id);setError('');try{const text=await nr().subsFetch({url:s.url,encoding:s.encoding});addSub('online:'+s.id,subLangName(s.language)+' · '+t('online'),s.language,text);setOpen(false)}catch(e){setError(t('Could not download these subtitles: {e}',{e:clean(e)}))}finally{setBusy('')}}
@@ -90,7 +90,7 @@ export function useSubFinder({ref,streamUrl,info,haveSubs,addSub}:{ref:React.Ref
  const panel=open?<div className="sub-finder" role="dialog" aria-label={t('Find subtitles')}>
   <div className="sub-finder-lang"><SubLangPicker/><small>{t('Used for the online search and to translate subtitles.')}</small></div>
   <section><b><Icon name="search" inline/>{t('Online')}</b>
-   {!wyzieKey()?<p className="cast-help">{t('Films and series: add your free Wyzie Subs key in Settings › Subtitles to search existing subtitles.')}</p>:
+   {!wyzieKey()?<p className="cast-help">{t('Films and series: add your free Wyzie Subs key in Settings › Video › Subtitles to search existing subtitles.')}</p>:
     busy==='search'?<p className="cast-help"><span className="spinner"/> {t('Searching subtitles…')}</p>:
     results&&results.length?<ul className="sub-results">{results.slice(0,12).map(s=><li key={s.id}><button disabled={!!busy} onClick={()=>useOnline(s)}><span className="lang-tag">{subLangName(s.language)}</span><span className="sub-rel">{s.release||s.source}</span>{s.hi&&<small title={t('For the deaf and hard of hearing')}>SDH</small>}{busy===s.id&&<span className="spinner"/>}</button></li>)}</ul>:
     results?<p className="cast-help">{t('No subtitles found online for this video.')}</p>:<button onClick={searchOnline}>{t('Search online')}</button>}
@@ -106,7 +106,7 @@ export function useSubFinder({ref,streamUrl,info,haveSubs,addSub}:{ref:React.Ref
  return{button,panel}
 }
 
-// Settings › Subtitles
+// Settings › Video › Subtitles
 export function SubtitleSettings(){
  const[key,setKey]=useState(wyzieKey()),[saved,setSaved]=useState(false),[,bump]=useState(0)
  const flag=(k:string,def:boolean)=>lsGet(k)==null?def:lsGet(k)==='1'

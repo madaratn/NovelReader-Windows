@@ -7,7 +7,7 @@ const BOOK = 'Chapter 1\nThe lighthouse keeper counted the ships.\n\nChapter 2\n
 
 async function settingsLibrary(page: Page) {
   await nav(page, 'Settings')
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Backup & storage' }).click()
 }
 
 test('a backup carries the text of my own books; restored elsewhere, the book opens with its text', async ({ page }) => {

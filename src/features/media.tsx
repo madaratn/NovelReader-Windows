@@ -181,10 +181,11 @@ export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,onHint,
 // ---- Video sources: test installed extensions and remove the dead ones ----------
 // Result of the weekly automatic check, for sources not tested on this PC.
 // Sources page: the installed sources that were set aside, and the way back.
-export function SetAsideNotice(){
+// (section: in Settings › Sources, the tab of a section shows the sources of that section.)
+export function SetAsideNotice({section}:{section?:VideoSection}={}){
  const[names,setNames]=useState<string[]>([])
- useEffect(()=>{let alive=true;const load=()=>engineFetch('/api/v1/sources').then((sr:any)=>{if(!alive)return;const l=(Array.isArray(sr)?sr:(sr?.anime||sr?.sources||sr?.items||[]));setNames(Array.from(new Set(l.map((x:any)=>String(x?.name||'')).filter((n:string)=>n&&setAside(n)))))}).catch(()=>{})
-  load();window.addEventListener('nr-sources-changed',load);window.addEventListener('nr-source-scan',load);return()=>{alive=false;window.removeEventListener('nr-sources-changed',load);window.removeEventListener('nr-source-scan',load)}},[])
+ useEffect(()=>{let alive=true;const load=()=>engineFetch('/api/v1/sources').then((sr:any)=>{if(!alive)return;const l=(Array.isArray(sr)?sr:(sr?.anime||sr?.sources||sr?.items||[]));setNames(Array.from(new Set(l.map((x:any)=>String(x?.name||'')).filter((n:string)=>n&&setAside(n)&&(!section||sourceSections(n).includes(section))))))}).catch(()=>{})
+  load();window.addEventListener('nr-sources-changed',load);window.addEventListener('nr-source-scan',load);return()=>{alive=false;window.removeEventListener('nr-sources-changed',load);window.removeEventListener('nr-source-scan',load)}},[section])
  if(!names.length)return null
  return <section className="panel set-aside" role="status"><h2>{plural(names.length,'{n} source set aside','{n} sources set aside')}</h2>
   <Help text={t('The weekly check has found these sources not working for more than {n} days. They are left out of searches and Discover so results come faster; they come back by themselves when they work again.',{n:DEAD_DAYS})}/>
@@ -213,13 +214,21 @@ const sectionOf=(kind:MediaKind):VideoSection=>kind==='Anime'?'anime':kind==='Se
 // ---- Source check: list → episodes → video streams, one title per extension ----
 type HealthRow={pkg:string,name:string,sources:any[],state:'idle'|'testing'|'ok'|'warn'|'dead',error?:string,detail?:string,step?:string}
 function readHealthRows():HealthRow[]{try{const h=JSON.parse(lsGet('videoSourceHealth')||'{}');return Object.entries(h).filter(([,v]:any)=>v&&typeof v.state==='string').map(([pkg,v]:any)=>({pkg,name:v.name||pkg,sources:(v.sourceIds||[]).map((id:string)=>({id})),state:v.state,detail:v.detail,error:v.error}))}catch{return[]}}
-export function VideoSourceHealth(){
- const[rows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(()=>!!homeCheckRunning()),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState(''),[open,setOpen]=useState<string|null>(null)
+export function VideoSourceHealth({section}:{section?:VideoSection}={}){
+ const[allRows,setRows]=useState<HealthRow[]>(()=>readHealthRows()),[running,setRunning]=useState(()=>!!homeCheckRunning()),[confirm,setConfirm]=useState(false),[msg,setMsg]=useState(''),[open,setOpen]=useState<string|null>(null)
  const[weekly,setWeekly]=useState(()=>lsGet('homeCheck')!=='0'),[auto,setAuto]=useState(()=>homeCheckRunning()?.auto||false)
  // Show the installed sources (and their sections) before any test.
- useEffect(()=>{if(!rows.length)load().then(list=>setRows(rs=>rs.length?rs:list)).catch(()=>{})},[])
+ useEffect(()=>{if(!allRows.length)load().then(list=>setRows(rs=>rs.length?rs:list)).catch(()=>{})},[])
  // The weekly test running by itself (features/home-check.ts): its progress, then its results.
  useEffect(()=>{const on=(e:any)=>{const p=e?.detail;setRunning(!!p);setAuto(!!p?.auto);if(!p)setRows(rs=>{const saved=readHealthRows();return saved.length?saved:rs})};window.addEventListener('nr-home-check',on);return()=>window.removeEventListener('nr-home-check',on)},[])
+ // The sources of this section (Settings › Sources › Anime, Series or Films). Which ones they are is read
+ // when the tab opens: a source taken out of the section with its chips stays in sight until then.
+ const[shownPkgs,setShownPkgs]=useState<Set<string>|null>(null),pkgKey=allRows.map(r=>r.pkg).join('|')
+ const ofSection=(list:HealthRow[])=>list.filter(r=>!!section&&sourceSections(r.name).includes(section)).map(r=>r.pkg)
+ useEffect(()=>{setShownPkgs(section?new Set(ofSection(allRows)):null)},[section])
+ useEffect(()=>{if(section)setShownPkgs(prev=>new Set([...(prev||[]),...ofSection(allRows)]))},[pkgKey])
+ const rows=section?allRows.filter(r=>(shownPkgs?shownPkgs.has(r.pkg):sourceSections(r.name).includes(section))):allRows
+ const others=allRows.length-rows.length
  const load=async()=>(await loadInstalled()).map(r=>({...r,state:'idle' as const}))
  const test=async()=>{setRunning(true);setMsg('');setConfirm(false);try{const list=await load();setRows(list.map(r=>({...r,state:'testing',step:''})))
    await runHomeCheck({rows:list,onRow:(pkg,patch)=>setRows(rs=>rs.map(x=>x.pkg===pkg?{...x,...patch}:x))})
@@ -233,6 +242,7 @@ export function VideoSourceHealth(){
   <label className="settings-check home-weekly"><input type="checkbox" checked={weekly} onChange={e=>{setWeekly(e.target.checked);lsSet('homeCheck',e.target.checked?'1':'0')}}/> {t('Test them automatically every week, from this connection (on the phone: on Wi-Fi only)')}<Help text={t('The weekly check of NovelReader runs from servers that many sites turn away. This test, from here, says what works for you: the sources that work are tried first, and are never set aside. It runs when the app is open and no video plays, every {n} days.',{n:HOME_EVERY_DAYS})}/></label>
   {rows.length>0&&<div className="health-list">{rows.map(r=><React.Fragment key={r.pkg}><div className={'health-row '+r.state}><span className="health-dot" aria-hidden="true"/><div><b>{r.name}</b>{r.state==='testing'&&r.step?<small>{r.step}</small>:r.detail?<small className="health-steps">{r.detail}</small>:<WeeklyScan pkg={r.pkg} name={r.name}/>}<PlayedHere name={r.name}/>{(r.state==='dead'||r.state==='warn')&&r.error&&<AdviceLine msg={r.error}/>}</div><SectionChips name={r.name}/><span className="health-state">{r.state==='testing'?t('Testing…'):r.state==='ok'?t('Plays'):r.state==='warn'?t('Partly'):r.state==='dead'?t('Not responding'):''}</span><span className="health-btns">{r.sources.length>0&&<button className="health-settings" aria-expanded={open===r.pkg} aria-label={t('Settings of {name}',{name:r.name})} onClick={()=>setOpen(o=>o===r.pkg?null:r.pkg)}><Icon name="gear"/>{t('Settings')}</button>}{r.state==='dead'&&<button className="removebtn" onClick={()=>uninstall([r.pkg])}>{t('Uninstall')}</button>}</span></div>
    {open===r.pkg&&<SourceSettings name={r.name} sources={r.sources.map((x:any)=>({id:String(x.id),name:x.name,lang:x.lang}))} onClose={()=>setOpen(null)}/>}</React.Fragment>)}</div>}
+  {section&&others>0&&<p className="settings-help health-others">{plural(others,'{n} more installed source is in the tabs of the other sections.','{n} more installed sources are in the tabs of the other sections.')}</p>}
   {!running&&dead.length>0&&<div className="libraryactions health-actions">{confirm?<><span>{plural(dead.length,'Uninstall {n} source that is not responding?','Uninstall {n} sources that are not responding?')}</span><button className="removebtn" onClick={()=>uninstall(dead.map(r=>r.pkg))}>{t('Yes, uninstall')}</button><button onClick={()=>setConfirm(false)}>{t('Cancel')}</button></>:<button className="removebtn" onClick={()=>setConfirm(true)}>{plural(dead.length,'Remove {n} dead source','Remove {n} dead sources')}</button>}</div>}
   {msg&&<p className="lib-update-status" role="status">{msg}</p>}
  </section>

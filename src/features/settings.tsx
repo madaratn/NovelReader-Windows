@@ -15,7 +15,7 @@ import type{Lang}from'../i18n'
 import{fmtDateTime,fmtUnit,lsGet,lsSet}from'../lib/util'
 import{Help,NoticeText,Icon}from'../ui/common'
 import{ReportPanel}from'./report'
-import{ProfilesPanel}from'./profiles'
+import{ProfilesPanel,profilesSupported}from'./profiles'
 import{AniListPanel}from'./anilist'
 import{MALPanel}from'./mal'
 import{TvSettings}from'./tv'
@@ -49,9 +49,15 @@ export async function applyBackup(payload:BackupPayload){
 }
 
 export type ImportResult={added:number,exists:number,skipped:number,unknown:string[]}
-// Settings in five tabs (one shown at a time). The last tab opened is kept.
-export const SETTINGS_TABS=[{id:'general',label:'General'},{id:'sources',label:'Sources'},{id:'library',label:'Library & sync'},{id:'notifications',label:'Notifications'},{id:'video',label:'Video'},{id:'about',label:'About'}] as const
+// Settings in sections (one shown at a time). The last section opened is kept.
+// The sections of Settings, in the order a person looks for them: how the app looks, who uses it,
+// where the books and videos come from, how videos play, what it tells you, your other devices,
+// your data, and the app itself. On the PC they are tabs on the left; on the phone, a list first.
+export const SETTINGS_TABS=[{id:'general',label:'General',icon:'gear'},{id:'profiles',label:'Profiles',icon:'users'},{id:'sources',label:'Sources',icon:'plug'},{id:'video',label:'Video',icon:'play'},{id:'notifications',label:'Notifications',icon:'bell'},{id:'sync',label:'Sync',icon:'swap'},{id:'data',label:'Backup & storage',icon:'archive'},{id:'about',label:'About',icon:'info'}] as const
 export type SettingsTab=typeof SETTINGS_TABS[number]['id']
+// What each section holds (the phone's list of sections says it under each name).
+const tabSummary=(id:SettingsTab,android:boolean)=>id==='general'?(android?t('Appearance, language'):t('Appearance, language, TV mode')):id==='profiles'?t('Who uses NovelReader, kids profile and parent code'):id==='sources'?t('Books, anime, series and films'):id==='video'?t('Quality, next episode, subtitles'):id==='notifications'?t('New chapters and episodes'):id==='sync'?(android?t('Your PC, AniList and MyAnimeList'):t('Your other PCs, your phone, AniList and MyAnimeList')):id==='data'?(android?t('Backup, offline chapters'):t('Backup, LNReader import, offline chapters')):t('Version, updates, report a problem')
+const usePhone=()=>{const q='(max-width:600px)',[m,setM]=useState(()=>typeof matchMedia==='function'&&matchMedia(q).matches);useEffect(()=>{if(typeof matchMedia!=='function')return;const mq=matchMedia(q),f=()=>setM(mq.matches);f();mq.addEventListener?.('change',f);return()=>mq.removeEventListener?.('change',f)},[]);return m}
 // Settings › Sources: the sources of the four sections in one place (the books' sources and the
 // video sources of anime, series and films). What each one shows comes from the app (main.tsx).
 export type SourcesKind='books'|'anime'|'series'|'movies'
@@ -68,7 +74,9 @@ function SourcesSettings({kind,onKind,render}:SourcesTab){
    {render(kind)}
   </div>
  </>}
-export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportLNReader,onShowLibrary,sync,sources}:{lang:Lang,onLang:(l:Lang)=>void,onWelcome:()=>void,onShortcuts?:()=>void,update:UpdateStatus|null,onImportLNReader:()=>Promise<ImportResult|null>,onShowLibrary:()=>void,sync?:FolderSync,sources?:SourcesTab}){
+// nav (the phone): a section opened from the list is one step for the app's Back (main.tsx pushSub).
+export type SettingsNav={enter:()=>void,back:()=>void,leave:()=>void}
+export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportLNReader,onShowLibrary,sync,sources,nav}:{lang:Lang,onLang:(l:Lang)=>void,onWelcome:()=>void,onShortcuts?:()=>void,update:UpdateStatus|null,onImportLNReader:()=>Promise<ImportResult|null>,onShowLibrary:()=>void,sync?:FolderSync,sources?:SourcesTab,nav?:SettingsNav}){
  const[imp,setImp]=useState<ImportResult|null>(null),[impBusy,setImpBusy]=useState(false),[usage,setUsage]=useState<{bytes:number,chapters:number,novels:number}|null>(null),[clearConfirm,setClearConfirm]=useState(false)
  useEffect(()=>{window.novelReader.offlineUsage?.().then(setUsage).catch(()=>{})},[])
  const[theme,setTheme]=useState<ThemePref>(getThemePref),version=useAppVersion(),[notify,setNotify]=useState(()=>lsGet('notifyNewChapters')!=='0'),[autoEp,setAutoEp]=useState(()=>lsGet('autoCheckEpisodes')!=='0'),[notifyEp,setNotifyEp]=useState(()=>lsGet('notifyNewEpisodes')!=='0'),[keepOn,setKeepOn]=useState(()=>lsGet('runInBackground')!=='0'),[atLogin,setAtLogin]=useState(()=>lsGet('startWithWindows')==='1')
@@ -88,14 +96,30 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
  const android=document.documentElement.classList.contains('android'),ios=document.documentElement.classList.contains('ios')
  const[tab,setTabState]=useState<SettingsTab>(()=>{const v=lsGet('settingsTab');return(SETTINGS_TABS.some(x=>x.id===v)?v:'general') as SettingsTab})
  const setTab=(v:SettingsTab)=>{setTabState(v);lsSet('settingsTab',v)}
- // Another part of the app can open a tab directly (e.g. "Settings › Sync with your PC").
- useEffect(()=>{const go=(e:Event)=>{const v=(e as CustomEvent).detail;if(SETTINGS_TABS.some(x=>x.id===v))setTab(v)};window.addEventListener('nr-settings-tab',go);return()=>window.removeEventListener('nr-settings-tab',go)},[])
- const on=(v:SettingsTab)=>tab===v
- return <>
+ // The phone shows the list of the sections first, unless the app asked for one (openSettings in
+ // main.tsx: "Open Sources", "Manage profiles"…). A section chosen in the list is one step for Back.
+ const phone=usePhone()
+ const[open,setOpen]=useState(()=>{const go=sessionStorage.getItem('settingsGo');sessionStorage.removeItem('settingsGo');return !!go})
+ const[viaList,setViaList]=useState(false)
+ const pick=(v:SettingsTab)=>{setTab(v);if(phone){setOpen(true);setViaList(true);nav?.enter();window.scrollTo({top:0})}}
+ const toList=()=>{if(viaList)nav?.back();else{setOpen(false);window.scrollTo({top:0})}}
+ useEffect(()=>{const f=(e:Event)=>{if((e as CustomEvent).detail==='settings'){setOpen(false);setViaList(false)}};window.addEventListener('nr-sub-back',f);return()=>{window.removeEventListener('nr-sub-back',f);nav?.leave()}},[])
+ // Another part of the app can open a section directly (e.g. "Settings › Sources").
+ useEffect(()=>{const go=(e:Event)=>{const v=(e as CustomEvent).detail;if(SETTINGS_TABS.some(x=>x.id===v)){setTab(v);setOpen(true)}};window.addEventListener('nr-settings-tab',go);return()=>window.removeEventListener('nr-settings-tab',go)},[])
+ const tabs=SETTINGS_TABS.filter(x=>x.id!=='profiles'||profilesSupported())
+ // (A section kept from an older version, or one this device does not have: General.)
+ const cur:SettingsTab=tabs.some(x=>x.id===tab)?tab:'general'
+ const on=(v:SettingsTab)=>cur===v
+ const label=(v:SettingsTab)=>t(SETTINGS_TABS.find(x=>x.id===v)!.label)
+ if(phone&&!open)return <>
   <header><div><h1>{t('Settings')}</h1></div></header>
+  <nav className="settings-home" aria-label={t('Settings')}>{tabs.map(x=><button key={x.id} className="settings-home-item" onClick={()=>pick(x.id)}><span className="sh-icon" aria-hidden="true"><Icon name={x.icon}/></span><span className="sh-text"><b>{t(x.label)}</b><small>{tabSummary(x.id,android)}</small></span><Icon name="chevright"/></button>)}</nav>
+ </>
+ return <>
+  {phone?<header className="settings-section-head"><button className="backbtn" onClick={toList}>{'← '+t('Settings')}</button><h1>{label(cur)}</h1></header>:<header><div><h1>{t('Settings')}</h1></div></header>}
   <div className="settings-layout">
-  <nav className="settings-tabs" role="tablist" aria-label={t('Settings')}>{SETTINGS_TABS.map(x=><button key={x.id} role="tab" id={'stab-'+x.id} aria-selected={on(x.id)} aria-controls="settings-panel" className={on(x.id)?'on':''} onClick={()=>setTab(x.id)}>{t(x.label)}</button>)}</nav>
-  <div className="settings-panel" id="settings-panel" role="tabpanel" aria-labelledby={'stab-'+tab}>
+  {!phone&&<nav className="settings-tabs" role="tablist" aria-label={t('Settings')}>{tabs.map(x=><button key={x.id} role="tab" id={'stab-'+x.id} aria-selected={on(x.id)} aria-controls="settings-panel" className={on(x.id)?'on':''} onClick={()=>pick(x.id)}><Icon name={x.icon} inline/><span>{t(x.label)}</span></button>)}</nav>}
+  <div className="settings-panel" id="settings-panel" role={phone?undefined:'tabpanel'} aria-labelledby={phone?undefined:'stab-'+cur}>
   {on('general')&&<>
   <section className="panel settings-block"><h2>{t('Appearance')}</h2>
    <div className="rs-seg settings-seg" role="radiogroup" aria-label={t('Appearance')}>{(['system','dark','light'] as ThemePref[]).map(v=><button key={v} role="radio" aria-checked={theme===v} className={theme===v?'on':''} onClick={()=>{setThemePref(v);setTheme(v)}}>{v==='system'?(android?t('Like the phone'):t('Like Windows')):v==='dark'?t('Dark'):t('Light')}</button>)}</div>
@@ -104,12 +128,11 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
   <section className="panel settings-block"><h2>{t('Language')}</h2>
    <div className="rs-seg settings-seg" role="radiogroup" aria-label={t('Language')}>{LANGS.map(l=><button key={l.id} role="radio" aria-checked={lang===l.id} className={lang===l.id?'on':''} onClick={()=>onLang(l.id)}>{l.label}</button>)}</div>
   </section>
-  <UpdateSettings status={update} version={version}/>
-  <ProfilesPanel/>
   <TvSettings/>
   </>}
+  {on('profiles')&&<ProfilesPanel/>}
   {on('sources')&&sources&&<SourcesSettings {...sources}/>}
-  {on('library')&&<>
+  {on('data')&&<>
   {(!android||typeof (window.novelReader as any).backupExport==='function')&&<section className="panel settings-block backup-block"><h2>{t('Backup and restore')}</h2>
    <Help text={t('Your library, reading progress and preferences are stored on this PC. Export a backup file to keep them safe or to move them to another computer.')}/>
    {booksN>0&&<label className="settings-check backup-books"><input type="checkbox" checked={withBooks} onChange={e=>{setWithBooks(e.target.checked);lsSet('backupBooks',e.target.checked?'1':'0')}}/> {plural(booksN,'With the text of my own book (EPUB / TXT)','With the text of my {n} own books (EPUB / TXT)')}</label>}
@@ -125,11 +148,13 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
    <div className="libraryactions"><button className="primary" disabled={impBusy} onClick={async()=>{setImpBusy(true);setMsg(null);setImp(null);try{setImp(await onImportLNReader())}catch(e:any){setMsg({ok:false,text:t(String(e?.message||e).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/,''))})}finally{setImpBusy(false)}}}>{impBusy?t('Importing…'):t('Import an LNReader backup…')}</button></div>
    {imp&&<div className="anime-toast ok" role="status"><span>{plural(imp.added,'{n} novel imported','{n} novels imported')}{imp.exists?' · '+plural(imp.exists,'{n} already in your library','{n} already in your library'):''}{imp.unknown.length?' · '+t('{n} skipped (source not available: {list})',{n:imp.unknown.length,list:imp.unknown.slice(0,4).join(', ')}):''}</span><button className="undo-btn" onClick={onShowLibrary}>{t('Open library')}</button></div>}
   </section>}
-  {sync&&<SyncSettings sync={sync}/>}{!android&&<PcShareSettings/>}
   <section className="panel settings-block"><h2>{t('Offline chapters')}</h2>
    <p className="settings-help">{usage&&usage.chapters?t('{chapters} for {novels} use {size} on this PC.',{chapters:plural(usage.chapters,'{n} chapter','{n} chapters'),novels:plural(usage.novels,'{n} novel','{n} novels'),size:fmtUnit(usage.bytes/1048576,1,'MB')}):t('No chapter downloaded yet. Use Download on a novel page to read without an internet connection.')}</p>
    {usage&&usage.chapters>0&&<div className="libraryactions"><button className={clearConfirm?'danger':undefined} onClick={async()=>{if(!clearConfirm){setClearConfirm(true);setTimeout(()=>setClearConfirm(false),6000);return}await window.novelReader.offlineClear?.();setClearConfirm(false);setUsage({bytes:0,chapters:0,novels:0})}}>{clearConfirm?t('Confirm: delete all downloads'):t('Delete all downloaded chapters')}</button></div>}
   </section>
+  </>}
+  {on('sync')&&<>
+  {sync&&<SyncSettings sync={sync}/>}{!android&&<PcShareSettings/>}
   <AniListPanel onSearch={q=>window.dispatchEvent(new CustomEvent('nr-search-anime',{detail:q}))}/>
   <MALPanel onSearch={q=>window.dispatchEvent(new CustomEvent('nr-search-anime',{detail:q}))}/>
   </>}
@@ -149,6 +174,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
   {on('video')&&<><PlaybackSettings/><SubtitleSettings/><EngineBoxSettings/></>}
   {on('about')&&<>
   <section className="panel settings-block"><h2>{t('About')}</h2><p className="settings-help">NovelReader · {android?(document.documentElement.classList.contains('ios')?'iPhone':'Android'):'Windows'} · {version?'v'+version:''}</p><div className="libraryactions"><button onClick={onWelcome}>{t('Show the welcome guide again')}</button>{onShortcuts&&!android&&<button onClick={onShortcuts}>{t('Keyboard shortcuts')+' (?)'}</button>}</div></section>
+  <UpdateSettings status={update} version={version}/>
   <ReportPanel/>
   </>}
   </div></div>

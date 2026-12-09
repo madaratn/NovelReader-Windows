@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setup, novel } from './helpers'
-import { openSettings, openHistory, openYear, openLists, openList, historySeed, tourOverlays } from '../layout-audit'
+import { openSettings, openHistory, openYear, openLists, openList, historySeed, tourOverlays, tourSettings } from '../layout-audit'
 
 const LONG = 'The Extraordinarily Long Title Of A Story'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, genres: ['Drama'], addedAt: Date.now() - i * 1000 })
@@ -84,10 +84,8 @@ for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true],
     }
     await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') }); await page.reload()
     await page.locator('.libcard').first().waitFor(); await tourOverlays(page, where => axeProblems(page, where, found))
-    await openSettings(page); await axeProblems(page, 'settings', found)
-    // Settings › Sources: the books' sources and the video sources
-    await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await page.waitForTimeout(300); await axeProblems(page, 'settings › sources (books)', found)
-    await page.locator('.sources-kinds [role=tab]', { hasText: 'Anime' }).click(); await page.waitForTimeout(400); await axeProblems(page, 'settings › sources (anime)', found)
+    // Settings: each section (the list first on a phone), and Sources for each section of the app
+    await tourSettings(page, where => axeProblems(page, where, found))
     await page.reload(); await openHistory(page); await axeProblems(page, 'history', found)
     await page.reload(); await openYear(page); await axeProblems(page, 'your year', found)
     await page.reload(); await openLists(page); await axeProblems(page, 'my lists', found)

@@ -5,7 +5,7 @@ import { quietCatalogues } from './catalogues'
 import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
-import { openSettings } from '../layout-audit'
+import { openSettings, openSettingsSection } from '../layout-audit'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
 
@@ -116,8 +116,7 @@ test('Android: search with no video source points to Sources', async ({ page }) 
   await page.locator('.no-source').getByRole('button', { name: 'Open Sources' }).click()
   await expect(page.locator('.no-source')).toHaveCount(0)
   // Settings › Sources, on Anime (the section of the search)
-  await expect(page.locator('main h1')).toHaveText('Settings')
-  await expect(page.locator('.settings-tabs [role=tab][aria-selected=true]')).toHaveText('Sources')
+  await expect(page.locator('.settings-section-head h1')).toHaveText('Sources')
   await expect(page.locator('.sources-kinds [role=tab][aria-selected=true]')).toHaveText('Anime')
   await expect(page.locator('.sources-intro')).toHaveText('The sites your anime come from.')
 })
@@ -183,6 +182,7 @@ test('Android: update found on GitHub, downloaded, Install opens the installer',
   await page.goto('/')
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'About')
   await page.locator('main').getByRole('button', { name: 'Check for updates' }).click()
   await expect(page.locator('.update-banner')).toContainText('NovelReader 99.0.0 is downloaded. Tap Install and confirm')
   // Scrolled down, the banner stays visible under the top bar (not hidden behind it).
@@ -215,6 +215,7 @@ test('Android: update check falls back to the GitHub API when the latest release
   await page.goto('/')
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'About')
   await page.locator('main').getByRole('button', { name: 'Check for updates' }).click()
   await expect(page.locator('.update-banner')).toContainText('99.0.0')
   expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234, sha256: 'ef'.repeat(32) }])
@@ -250,6 +251,7 @@ test('Android: beta channel is opt-in, persistent and can be turned off safely',
   await page.goto('/')
   await page.locator('.m-bottom').getByRole('button',{name:'More'}).click()
   await page.locator('.m-sheet').getByRole('button',{name:'Settings'}).click()
+  await openSettingsSection(page, 'About')
   const toggle=page.locator('main').getByRole('checkbox',{name:/Receive beta versions/})
   await expect(toggle).not.toBeChecked()
   await page.locator('main').getByRole('button',{name:'Check for updates'}).click()
@@ -271,6 +273,7 @@ test('Android: beta channel is opt-in, persistent and can be turned off safely',
   await page.reload()
   await page.locator('.m-bottom').getByRole('button',{name:'More'}).click()
   await page.locator('.m-sheet').getByRole('button',{name:'Settings'}).click()
+  await openSettingsSection(page, 'About')
   await expect(page.locator('main').getByRole('checkbox',{name:/Receive beta versions/})).not.toBeChecked()
 })
 
@@ -350,8 +353,14 @@ test('Android: phone navigation fits the screen and gets out of the way to read'
   await expect(page.locator('.m-sheet')).not.toContainText('Internet Archive')
   await expect(page.locator('.m-sheet')).toContainText('Downloads')
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  // The list of the sections first; each one in the words of the phone
+  await expect(page.locator('.settings-home-item b')).toHaveText(['General', 'Profiles', 'Sources', 'Video', 'Notifications', 'Sync', 'Backup & storage', 'About'])
+  await openSettingsSection(page, 'General')
   await expect(page.locator('main')).toContainText('Like the phone')
+  await openSettingsSection(page, 'Notifications')
   await expect(page.locator('main')).not.toContainText('Windows notification')
+  await openSettingsSection(page, 'Sync')
+  await expect(page.locator('main')).toContainText('Sync with your PC')
   await expect(page.locator('main')).not.toContainText('Sync between PCs')
   // Read a chapter: no bars around the text.
   await page.locator('.m-top').getByRole('tab', { name: 'Books' }).click()
@@ -488,7 +497,7 @@ test('Android: sync with the PC through the file the PC wrote (library, position
   await page.evaluate(() => { localStorage.setItem('animeLibrary', JSON.stringify([{ id: 'a1', name: 'Phone Anime', sourceId: '7', sourceName: 'S', url: '/a/1', episodes: 1, addedAt: Date.now() }])) })
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await openSettingsSection(page, 'Sync')
   await page.locator('.sync-file').getByRole('button', { name: 'Choose the sync file…' }).click()
   const block = page.locator('.settings-block', { hasText: 'Sync with your PC' })
   await expect(block).toContainText('library-sync.json')
@@ -568,7 +577,7 @@ test('Android: notifications setting, and the list of titles checked while the a
   // Settings: the choice exists on Android, without the word "Windows"; turning it off stops the check.
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Notifications' }).click()
+  await openSettingsSection(page, 'Notifications')
   const box = page.getByLabel('Show a notification when new episodes are found')
   await expect(box).toBeChecked()
   await box.uncheck()
@@ -631,7 +640,7 @@ test('Android: direct sync with the PC on the home Wi-Fi (link typed once), quie
   await page.evaluate(() => { localStorage.setItem('animeLibrary', JSON.stringify([{ id: 'a1', name: 'Phone Anime', sourceId: '7', url: '/a/1', episodes: 1, addedAt: Date.now() }])) })
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await openSettingsSection(page, 'Sync')
   const block = page.locator('.pc-link')
   await expect(block).toContainText('Sync with your PC')
   // The camera (faked: a picture of the PC's QR code) reads the link: nothing to type.
@@ -694,7 +703,7 @@ test('Android: sync with the PC from anywhere: through the internet when its Wi-
   await page.evaluate(() => { localStorage.setItem('animeLibrary', JSON.stringify([{ id: 'a1', name: 'Phone Anime', sourceId: '7', url: '/a/1', episodes: 1, addedAt: Date.now() }])) })
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await openSettingsSection(page, 'Sync')
   const block = page.locator('.pc-link')
   await block.getByRole('button', { name: 'Sync now' }).click()
   // Both ways, as at home: the PC's series here, the phone's anime on the PC.
@@ -729,7 +738,7 @@ test('Android: backup saved to a file the person chooses, and restored from one'
   await page.evaluate(() => (window as any).novelReader.offlineSave('local:0123456789abcdef01234567', 'c1', '<p>The harbour lights.</p>', 'Harbour'))
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await openSettingsSection(page, 'Backup & storage')
   const block = page.locator('.backup-block')
   await expect(block).toContainText('stored on this device')
   await expect(block).not.toContainText('Automatic backups')
@@ -962,6 +971,7 @@ test('Android: profiles — each person has their own library, the sources stay 
   // Settings › Profiles is there on the phone
   await page.locator('.m-bottom button').last().click()
   await page.locator('.m-sheet-item', { hasText: 'Settings' }).click()
+  await openSettingsSection(page, 'Profiles')
   const panel = page.locator('.profiles-panel')
   await expect(panel.locator('.pf-row')).toHaveCount(2)
   await Promise.all([page.waitForEvent('load'), panel.locator('.pf-row').nth(1).getByRole('button', { name: 'Switch' }).click()])
@@ -1052,6 +1062,7 @@ test('Android: kids profile — parent code for Settings and for leaving, stored
   await expect(gate.getByRole('alert')).toHaveText('Wrong code.')
   await gate.getByLabel('Parent code').fill('1234')
   await gate.getByRole('button', { name: 'Unlock' }).click()
+  await openSettingsSection(page, 'Profiles')
   await expect(page.locator('.profiles-panel')).toBeVisible()
   await expect(page.locator('.profiles-panel .pf-row').nth(1)).toContainText('In use')
   // Leaving the kids profile without the code is refused by the profile store itself
@@ -1112,8 +1123,7 @@ test('Android: Video sources › Advanced stays inside the screen (long reposito
   })
   await page.goto('/')
   // Settings › Sources (the section in use: Anime), under More
-  await openSettings(page)
-  await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click()
+  await openSettingsSection(page, 'Sources')
   await expect(page.locator('.sources-advanced-body')).toBeVisible()
   const over = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth
@@ -1209,7 +1219,7 @@ test('Android: report a problem: the phone\'s versions and logs, copied or share
   await page.evaluate(() => console.warn('relay login ali-relay / s3cretpass failed'))
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'About' }).click()
+  await openSettingsSection(page, 'About')
   const panel = page.locator('.report-panel')
   await panel.locator('.report-what').fill('Servers keep changing')
   await panel.getByRole('button', { name: 'Copy the report' }).click()

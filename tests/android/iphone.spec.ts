@@ -2,6 +2,7 @@ import fs from 'fs'
 import { test, expect } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
 import { sealedPc } from './pc-mock'
+import { openSettingsSection } from '../layout-audit'
 
 // iPhone (same interface, platform "ios"): no video engine in the app; anime, series
 // and movies go through NovelReader on the PC once its link is typed in Settings.
@@ -44,7 +45,7 @@ test('iPhone: videos through the PC (link typed in Settings, engine calls and st
   expect(await page.evaluate(() => ['updateCheck', 'castScan', 'dlStart', 'syncChoose'].filter(k => typeof (window as any).novelReader[k] === 'function'))).toEqual([])
   await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
   await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await openSettingsSection(page, 'Sync')
   const block = page.locator('.pc-link')
   await expect(block).toContainText('Videos and sync through your PC')
   await expect(page.locator('.pc-share')).toHaveCount(0)
