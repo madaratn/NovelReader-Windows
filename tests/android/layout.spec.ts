@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
 import fs from 'fs'
-import { allProblems, openSettings, openHistory, openYear, openLists, openList, historySeed } from '../layout-audit'
+import { allProblems, openSettings, openSettingsSection, openHistory, openYear, openLists, openList, historySeed } from '../layout-audit'
 import { mockMusicSources } from '../music-online-mock'
 const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
@@ -51,8 +51,9 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }
     }
     const extra = async (name: string, go: () => Promise<any>) => { await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') }); await page.reload(); await go(); await page.waitForTimeout(300); const p = await problems(); if (p.length) { found[name] = p; console.log('LAYOUT ' + viewport.width + ' | ' + name + ' | ' + p.join(' ; ')) } }
     await extra('settings', () => openSettings(page))
-    // Settings › Sources, each section
-    for (const kind of ['Books', 'Anime', 'Series', 'Movies']) await extra('settings › sources › ' + kind, async () => { await openSettings(page); await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await page.locator('.sources-kinds [role=tab]', { hasText: kind }).click(); await page.waitForTimeout(300) })
+    // Each section of Settings, and Sources for each section of the app
+    for (const name of ['General', 'Profiles', 'Sources', 'Video', 'Notifications', 'Sync', 'Backup & storage', 'About']) await extra('settings › ' + name, () => openSettingsSection(page, name))
+    for (const kind of ['Anime', 'Series', 'Movies']) await extra('settings › sources › ' + kind, () => openSettingsSection(page, 'Sources', kind))
     await extra('history', () => openHistory(page))
     await extra('your year', () => openYear(page))
     await extra('my lists', () => openLists(page))

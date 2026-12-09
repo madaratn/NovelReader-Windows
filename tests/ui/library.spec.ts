@@ -177,14 +177,14 @@ test('long chapter lists are kept apart: the library stays small in storage, not
   await expect(page.locator('main')).toContainText('2500 chapters') // the end of the list is drawn while scrolling
   // A backup carries the chapter lists (a restore elsewhere has them)
   await page.locator('aside.sidebar').getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('tab', { name: 'Library & sync' }).click()
+  await page.getByRole('tab', { name: 'Backup & storage' }).click()
   await page.getByRole('button', { name: 'Back up now' }).click()
   await expect.poll(() => page.evaluate(() => { const a = JSON.parse(sessionStorage.getItem('__autos') || '[]'); return a.length ? JSON.parse(a[0].p.data.library)[3].chapters?.length : 0 })).toBe(2500)
   // Restoring it on an empty library: the chapters are there after the restart
   await page.evaluate(() => localStorage.setItem('library', '[]'))
   await page.reload()
   await page.locator('aside.sidebar').getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('tab', { name: 'Library & sync' }).click()
+  await page.getByRole('tab', { name: 'Backup & storage' }).click()
   const restore = page.locator('.settings-row').first().locator('button')
   await restore.click()
   await Promise.all([page.waitForEvent('load'), restore.click()])

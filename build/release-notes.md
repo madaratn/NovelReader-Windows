@@ -1,3 +1,17 @@
+## NovelReader 0.71.0
+
+- **Réglages rangés en 8 parties, chacune avec son icône :** Général, Profils, Sources, Vidéo, Notifications, Synchronisation, Sauvegarde et stockage, À propos.
+  - Les **mises à jour de NovelReader** sont maintenant dans À propos, à côté de la version et de « Signaler un problème ».
+  - Les **profils** ont leur propre partie.
+  - L'ancienne partie « Bibliothèque et synchro » est coupée en deux : **Synchronisation** (ton PC, ton téléphone, AniList, MyAnimeList) et **Sauvegarde et stockage** (sauvegardes, import LNReader, chapitres hors ligne).
+- **Sur le téléphone, Réglages s'ouvre sur la liste des parties**, avec une ligne sous chacune qui dit ce qu'elle contient. Touche une partie pour l'ouvrir. « ← Réglages » ou le bouton Retour du téléphone te ramène à la liste.
+- **Anime, Séries et Films ont les mêmes parties dans Réglages › Sources :** les packs à installer, puis « Mes sources » (les mises à jour de tes sources et tes sources installées), puis Avancé (moteur vidéo, Cloudflare, dépôts). Avant, la recherche des mises à jour des sources n'était que dans Anime : elle est maintenant dans les trois onglets, et les dépôts aussi.
+- **Chaque onglet montre les sources de sa section :** Films montre tes sources de films, Anime tes sources d'anime. Une ligne te dit combien de tes autres sources sont dans les autres onglets. Le catalogue des dépôts ne montre aussi que les sources de la section.
+- Sur le téléphone, les lignes des sources installées et des mises à jour ne sont plus écrasées : les boutons passent dessous au lieu d'écrire « Mettre à jour » à la verticale.
+- Le résultat du test des sources s'écrit « 1 en marche, 0 en partie, 0 sans réponse ».
+
+---
+
 ## NovelReader 0.70.0
 
 - **Toutes les sources au même endroit : Réglages › Sources.** Livres, Anime, Séries et Films y ont chacun leur onglet. Tu y retrouves tout ce qui était dans « Sources » : les packs à installer, tes sources installées et leur test, les mises à jour, et la partie Avancé (moteur vidéo, protection Cloudflare, dépôts).

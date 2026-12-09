@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
-import { openSettings } from '../layout-audit'
+import { openSettingsSection } from '../layout-audit'
 
 // Videos on mobile data (src/lib/data-saver.ts, 0.60): the quality chosen for mobile data
 // (480p at most by default), less kept in advance, the next episode not prepared ahead; Wi-Fi
@@ -92,8 +92,8 @@ test('Android, HLS: 480p at most on mobile data, less in advance; Wi-Fi brings 7
 })
 
 test('Android, Settings › Video: the quality on mobile data, and the connection now', async ({ page }) => {
-  await phone(page, [], MOBILE, { settingsTab: 'video' })
-  await openSettings(page)
+  await phone(page, [], MOBILE)
+  await openSettingsSection(page, 'Video')
   const row = page.locator('.mobile-quality select')
   await expect(row).toHaveValue('480')
   await expect(page.locator('.mobile-data-now')).toContainText('Now: mobile data.')

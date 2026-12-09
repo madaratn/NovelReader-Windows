@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { setup, nav } from './helpers'
+import { setup, nav, openSourcesSettings } from './helpers'
 
 // Anime / Series / Movies: libraries, statuses, resume banner, new episodes,
 // detail page, remembered server, skip intro and installed source health.
@@ -140,7 +140,7 @@ test('advertisement escape explains when the only stream is affected', async ({ 
 
 test('video sources: test installed sources and remove the dead one', async ({ page }) => {
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
-  await nav(page, 'Sources')
+  await openSourcesSettings(page, 'Movies')
   // The first bytes of the first stream come, and are a video.
   const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
@@ -640,7 +640,7 @@ test('AniList: finished episode updates the AniList progress; the AniList list l
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('animeLibrary') || '[]')[0].anilistId)).toBe(5)
   // Settings: the AniList list, and a title searched in the sources
   await page.locator('.sidebar').getByText('Settings').click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Sync', exact: true }).click()
   const panel = page.locator('.anilist-panel')
   await expect(panel).toContainText('Connected to AniList')
   await expect(panel).toContainText('AniList: Lanterns → episode 3')
@@ -678,7 +678,7 @@ test('MyAnimeList: finished episode updates the MAL progress; the MAL list leads
   await expect.poll(() => page.evaluate(() => (window as any).__mal.length)).toBe(5)
   expect(await page.evaluate(() => (window as any).__mal[3].name)).toBe('entry')
   await page.locator('.sidebar').getByText('Settings').click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Sync', exact: true }).click()
   const panel = page.locator('.mal-panel')
   await expect(panel).toContainText('Connected to MyAnimeList')
   await expect(panel).toContainText('MyAnimeList: Lanterns → episode 3')
@@ -693,7 +693,7 @@ test('MyAnimeList: sign-in steps shown when not connected', async ({ page }) => 
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
   await page.evaluate(() => Object.assign((window as any).novelReader, (window as any).__malPatch))
   await page.locator('.sidebar').getByText('Settings').click()
-  await page.locator('.settings-tabs').getByRole('tab', { name: 'Library & sync' }).click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Sync', exact: true }).click()
   const panel = page.locator('.mal-panel')
   await expect(panel).toContainText('http://localhost/novelreader-mal')
   const btn = panel.getByRole('button', { name: 'Sign in with MyAnimeList' })
@@ -713,12 +713,18 @@ test('sections: anime sources only in Anime, movie/series sources in Series and 
   await page.locator('.mode-switch').getByRole('tab', { name: /Anime/ }).click()
   await page.locator('.sidebar .nav-item', { hasText: 'Discover' }).click()
   await expect.poll(options).toEqual(['Partial (EN)', 'Gogoanime (EN)'])
-  // The Sources page shows each source's sections; adding Anime to Mapple
+  // Settings › Sources › Anime lists the sources of Anime only (the others are counted)
   await nav(page, 'Sources')
+  await expect(page.locator('.health-row', { hasText: 'Mapple' })).toHaveCount(0)
+  await expect(page.locator('.health-others')).toContainText('more installed source')
+  // Each source shows its sections; adding Anime to Mapple (from the Movies tab, where it is)
+  await page.locator('.sources-kinds [role=tab]', { hasText: 'Movies' }).click()
   const mapple = page.locator('.health-row', { hasText: 'Mapple' })
   await expect(mapple.locator('.sec-chip.on')).toHaveText(['Series', 'Movies'])
   await mapple.getByRole('button', { name: 'Anime' }).click()
   await expect(mapple.locator('.sec-chip.on')).toHaveText(['Anime', 'Series', 'Movies'])
+  await page.locator('.sources-kinds [role=tab]', { hasText: 'Anime' }).click()
+  await expect(page.locator('.health-row', { hasText: 'Mapple' })).toHaveCount(1)
   await page.locator('.sidebar .nav-item', { hasText: 'Discover' }).click()
   await expect.poll(options).toContain('Mapple (EN)')
 })
@@ -727,7 +733,7 @@ test('weekly source check: shown for sources not tested on this PC', async ({ pa
   await page.addInitScript(() => { (window as any).__scan = { at: '2026-11-02T03:20:00Z', results: [{ name: 'Mapple', pkg: 'mapple', lang: 'en', repo: 'r', state: 'ok', detail: '2 streams' }, { name: 'LaMovie', pkg: 'lamovie', lang: 'es', repo: 'r', state: 'dead', detail: 'host unknown' }, { name: 'Partial', pkg: 'partial', lang: 'en', repo: 'r', state: 'blocked', detail: 'list: HTTP 500 Pending Cloudflare challenge at https://partial.test/' }] } })
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
   await page.evaluate(() => { (window as any).novelReader.sourceStatus = async () => (window as any).__scan })
-  await nav(page, 'Sources')
+  await openSourcesSettings(page, 'Movies')
   await expect(page.locator('.health-row', { hasText: 'Mapple' }).locator('.scan-line')).toContainText('✓ Weekly check')
   await expect(page.locator('.health-row', { hasText: 'Mapple' }).locator('.scan-line')).toContainText('plays videos')
   await expect(page.locator('.health-row', { hasText: 'LaMovie' }).locator('.scan-line.dead')).toContainText('not responding')
@@ -1275,7 +1281,7 @@ test('Cloudflare protection: Start waits for FlareSolverr, and says why when it 
 // A stream that answers with a web page (a blocked or moved video host) is not "working".
 test('video sources: a stream that sends a web page instead of the video is only partly working', async ({ page }) => {
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
-  await nav(page, 'Sources')
+  await openSourcesSettings(page, 'Movies')
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 200, body: '<!DOCTYPE html><html><body>Blocked</body></html>', headers: { 'Content-Type': 'text/html', 'Access-Control-Allow-Origin': '*' } }))
   await page.getByRole('button', { name: 'Test my sources' }).click()
   const mapple = page.locator('.health-row', { hasText: 'Mapple' })
@@ -1288,7 +1294,7 @@ test('video sources: a stream that sends a web page instead of the video is only
 test('video sources: tested automatically every week, then shown as such; the switch turns it off', async ({ page }) => {
   await page.clock.install()
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
-  await nav(page, 'Sources')
+  await openSourcesSettings(page, 'Movies')
   const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
   expect(await page.evaluate(() => localStorage.getItem('videoSourceHealthAt'))).toBeNull()

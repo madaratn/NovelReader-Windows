@@ -21,9 +21,9 @@ export function PcShareSettings(){
  return <section className="panel settings-block pc-share"><h2>{t('Phone link')}</h2>
   <Help text={t('Links NovelReader on your phone or tablet to this PC, on the home Wi-Fi: your library and positions are shared directly (no cloud folder needed), and an iPhone uses this PC to find and play anime, series and movies. This PC must be on, with NovelReader open.')}/>
   {!st?.enabled?<div className="libraryactions"><button className="primary" disabled={busy} onClick={run(api.shareEnable)}>{t('Turn on the phone link')}</button></div>:<>
-   {st.link&&<div className="pc-share-qr"><QrCode text={st.link} label={t('QR code of the phone link')}/><Help text={t('On the phone: Settings › Sync with your PC › Scan the QR code.')}/></div>}
+   {st.link&&<div className="pc-share-qr"><QrCode text={st.link} label={t('QR code of the phone link')}/><Help text={t('On the phone: Settings › Sync › Sync with your PC › Scan the QR code.')}/></div>}
    <p className="settings-help sync-line"><b>{t('Or type this link on the phone:')}</b> <code className="pc-share-link">{st.link||t('No network found')}</code></p>
-   <p className="settings-help">{t('On the phone: Settings › Sync with your PC. Windows may ask to allow NovelReader on the network: choose Allow (private networks).')}{st.lastSeen?' '+t('Last used by {device}, {when}.',{device:st.lastFrom==='internet'?t('a phone, through the internet'):st.lastFrom||t('a phone'),when:timeAgo(st.lastSeen)}):''}</p>
+   <p className="settings-help">{t('On the phone: Settings › Sync › Sync with your PC. Windows may ask to allow NovelReader on the network: choose Allow (private networks).')}{st.lastSeen?' '+t('Last used by {device}, {when}.',{device:st.lastFrom==='internet'?t('a phone, through the internet'):st.lastFrom||t('a phone'),when:timeAgo(st.lastSeen)}):''}</p>
    {api.shareSetRemote&&<label className="settings-check pc-share-remote"><input type="checkbox" checked={st.remote!==false} disabled={busy} onChange={e=>{const on=e.target.checked;run(()=>api.shareSetRemote(on))()}}/> {t('Reachable from anywhere: away from home, the phone reaches this PC through the internet, while NovelReader is open on it.')}</label>}
    <div className="libraryactions"><button disabled={busy} onClick={run(api.shareRenew)}>{t('New code')}</button><button disabled={busy} onClick={run(api.shareDisable)}>{t('Turn off')}</button></div>
   </>}
@@ -50,8 +50,8 @@ export function PcLinkSettings({sync}:{sync?:any}){
  const test=async()=>{setBusy(true);setMsg(null);const problem=await check(base);setBusy(false);setMsg(problem?{ok:false,text:problem}:{ok:true,text:t('Your PC answers.')})}
  const forget=()=>{localStorage.removeItem('pcEngine');localStorage.removeItem('pcStream');setBase('');setMsg(null);changed()}
  return <section className="panel settings-block pc-link"><h2>{ios?t('Videos and sync through your PC'):t('Sync with your PC')}</h2>
-  <p className="settings-help">{ios?t('Books and Tunisian TV work on the iPhone alone. Anime, series and movies use NovelReader on your PC, and your library is shared with it, on the same Wi-Fi: on the PC, open Settings › Phone link, turn it on, and type the link shown there.')
-   :t('Your library, reading positions, notes, videos and where you stopped watching, shared with your PC on the home Wi-Fi. On the PC, open Settings › Phone link, turn it on, and type the link shown there.')}</p>
+  <p className="settings-help">{ios?t('Books and Tunisian TV work on the iPhone alone. Anime, series and movies use NovelReader on your PC, and your library is shared with it, on the same Wi-Fi: on the PC, open Settings › Sync › Phone link, turn it on, and type the link shown there.')
+   :t('Your library, reading positions, notes, videos and where you stopped watching, shared with your PC on the home Wi-Fi. On the PC, open Settings › Sync › Phone link, turn it on, and type the link shown there.')}</p>
   {base?<><p className="settings-help sync-line"><b>{t('Linked PC:')}</b> <code>{base.replace(/^http:\/\//,'').replace(/\/e\/.*$/,'')}</code></p>
    {lastRoute()==='internet'&&<p className="settings-help sync-line pc-link-route">{t('Reached through the internet: you are not on the Wi-Fi of the PC.')}</p>}
    {sync&&<p className="settings-help sync-line">{sync.running?<><span className="spinner" aria-hidden="true"/>{t('Syncing…')}</>:sync.lastAt?t('Last synced {when}.',{when:timeAgo(sync.lastAt)}):t('Not synced yet.')}</p>}
