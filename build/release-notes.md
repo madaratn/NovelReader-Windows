@@ -1,3 +1,15 @@
+## NovelReader 0.68.0
+
+- **« Changer de source » dans l'erreur d'un chapitre.** Quand un chapitre ne charge pas, l'erreur propose de passer le roman sur une autre de tes sources. L'appli y cherche le même titre, et tu gardes ta page, tes notes et tes téléchargements. Une fois la source choisie, le chapitre s'ouvre directement là-bas.
+- **Les erreurs se voient là où tu es.** Avant, si un chapitre tout en bas de la liste ne chargeait pas, l'erreur s'affichait en haut de la page, hors de l'écran, et rien ne semblait se passer. Pareil à la fin d'un long chapitre. Elle apparaît maintenant en bas de l'écran. Le message prend toute la largeur, avec les détails techniques en dessous.
+- **Sur le téléphone, la vidéo d'abord.** Sur la page d'une série, d'un anime ou d'un film, la vidéo vient juste sous « Retour ». Le choix de la source passe sous le titre au lieu de pousser la vidéo au milieu de l'écran. Les boutons du lecteur (Sous-titres, Caster, Plein écran, ⋯) tiennent sur une ligne.
+- **Finitions sur tous les écrans du téléphone :**
+  - les rangées qui défilent sur le côté (étagères, genres, onglets des réglages) s'estompent à droite pour montrer qu'il y a d'autres choix, et l'onglet que tu touches vient au centre ;
+  - plus de textes coupés : la recherche de la bibliothèque, les infos des cartes (« 60 chapitres · pas commencé »), la question du rapport de problème, la qualité vidéo automatique ;
+  - les explications sous une case à cocher (AniSkip) se lisent sous la case, au lieu d'être serrées à côté.
+
+---
+
 ## NovelReader 0.67.2
 
 - **Les mises à jour Android ne bloquent plus sur « GitHub HTTP 403 ».** Le téléphone demandait les nouvelles versions à l'API de GitHub, qui n'accepte que 60 demandes par heure et par adresse internet. Sur beaucoup de réseaux, plusieurs abonnés partagent la même adresse, et la limite était vite atteinte. Le téléphone lit maintenant la dernière version dans les fichiers de téléchargement de GitHub, qui n'ont pas cette limite. Comme avant, le fichier téléchargé est vérifié avant l'installation.

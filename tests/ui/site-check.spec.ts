@@ -38,3 +38,16 @@ test('other chapter errors do not offer a site check', async ({ page }) => {
   await expect(page.locator('[role=alert]')).toContainText('Could not load chapter:')
   await expect(page.getByRole('button', { name: 'Pass the site check' })).toHaveCount(0)
 })
+
+test('the error of a chapter far down the list is seen where the reader is (not at the top of the page)', async ({ page }) => {
+  await open(page, { library: [novel('n1', 'The Lantern Road', 80, { source: SOURCE } as any)] })
+  await page.evaluate(() => { (window as any).novelReader.parseChapter = async () => { throw new Error('Content not found (404), it may have been removed from this source.') } })
+  await page.locator('.libcard', { hasText: 'The Lantern Road' }).locator('.libtitle').click()
+  const far = page.locator('.chapterrow', { hasText: 'Chapter 70:' })
+  await far.scrollIntoViewIfNeeded()
+  await far.click()
+  const alert = page.locator('[role=alert]')
+  await expect(alert).toContainText('Could not load chapter:')
+  await expect(alert).toBeInViewport()
+  await expect(alert.getByRole('button', { name: 'Change source' })).toBeVisible()
+})

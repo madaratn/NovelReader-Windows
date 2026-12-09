@@ -79,7 +79,7 @@ export function ReportPanel(){
  const share=async()=>{const r=text&&!what?text:await make();try{await nr.reportShare(r)}catch(e:any){setMsg(String(e?.message||e))}}
  return <section className="panel settings-block report-panel"><h2>{t('Report a problem')}</h2>
   <p className="settingsnote">{t('Something does not work? Describe it in one line, then copy the report and paste it in your message. It contains versions and recent logs only — your home folder and passwords in links are hidden.')}</p>
-  <input className="report-what" value={what} onChange={e=>{setWhat(e.target.value);setText('')}} placeholder={t('What happened? (e.g. Spider-Man does not start on Movies Mod)')}/>
+  <input className="report-what" value={what} onChange={e=>{setWhat(e.target.value);setText('')}} placeholder={t('What happened?')} aria-label={t('What happened? (e.g. Spider-Man does not start on Movies Mod)')}/>
   <div className="libraryactions"><button className="primary" disabled={busy} onClick={copy}>{busy?t('Preparing…'):t('Copy the report')}</button>{nr.reportShare?<button disabled={busy} onClick={share}>{t('Share…')}</button>:<button disabled={busy} onClick={save}>{t('Save as a file…')}</button>}<button disabled={busy} onClick={make}>{t('Preview')}</button></div>
   {msg&&<p className="lib-update-status" role="status">{msg}</p>}
   {text&&<textarea className="report-preview" readOnly value={text} aria-label={t('Report preview')}/>}
