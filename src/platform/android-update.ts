@@ -4,6 +4,20 @@
 // downloads a newer NovelReader-<v>.apk in the background, then "Install" opens
 // Android's installer (Android always asks to confirm; the library stays).
 const RELEASES='https://api.github.com/repos/madaratn/NovelReader-Windows/releases?per_page=15'
+// The latest stable version, read from github.com's release downloads (no hourly limit): the
+// checksum file published with its APK names it ("<sha256>  NovelReader-<v>.apk"). The GitHub
+// API (RELEASES) allows 60 requests an hour per internet address, often used up on phone networks
+// where many phones share one address ("GitHub HTTP 403"): it is asked for beta versions, or when
+// that file cannot be read.
+const LATEST_SUMS='https://github.com/madaratn/NovelReader-Windows/releases/latest/download/SHA256SUMS-android.txt'
+type Found={v:string,url:string,size:number,name:string,sha256:string}
+/** The APK named in the latest release's checksum file: {found:false} when it names none; best: null when not newer. */
+export function latestFromSums(sums:string,installed:string):{found:boolean,best:Found|null}{
+ for(const line of String(sums||'').split(/\r?\n/)){
+  const m=/^([0-9a-f]{64})\s+\*?(NovelReader-(\d+\.\d+\.\d+)\.apk)\s*$/i.exec(line.trim())
+  if(m)return{found:true,best:newer(m[3],installed)?{v:m[3],name:m[2],sha256:m[1].toLowerCase(),size:0,url:`https://github.com/madaratn/NovelReader-Windows/releases/download/v${m[3]}/${m[2]}`}:null}
+ }
+ return{found:false,best:null}}
 type Status={state:string,version:string,next?:string,percent?:number,error?:string|null,checkedAt?:number,android?:true,needsPermission?:boolean}
 
 const BETA_KEY='androidBetaUpdates'
@@ -50,16 +64,26 @@ export function createAndroidUpdater(version:string){
    if(status.state==='ready')return status
    set({state:'checking',error:null})
    try{
-    const r=await fetch(RELEASES,{headers:{Accept:'application/vnd.github+json'}})
-    if(!r.ok)throw Error('GitHub HTTP '+r.status)
-    const list=await r.json()
+    const fromLatest=async():Promise<Found|null>=>{
+     const r=await fetch(LATEST_SUMS);if(!r.ok)throw Error('GitHub HTTP '+r.status)
+     const x=latestFromSums(await r.text(),version);if(!x.found)throw Error('No Android version in the latest release')
+     return x.best}
+    const fromApi=async(beta:boolean):Promise<Found|null>=>{
+     const r=await fetch(RELEASES,{headers:{Accept:'application/vnd.github+json'}})
+     if(!r.ok)throw Error('GitHub HTTP '+r.status)
+     const best=selectAndroidRelease(await r.json(),version,beta);if(!best)return null
+     const sums=best.sums?await fetch(best.sums).then(r=>r.ok?r.text():'').catch(()=>''):''
+     return{...best,sha256:apkChecksum(sums,best.name)}}
+    // Stable: the latest release first, the API if it cannot be read. Beta: the API (it lists
+    // the beta versions), the latest stable one if the API refuses. The first error is told.
+    const beta=androidBetaEnabled(),[first,second]=beta?[()=>fromApi(true),fromLatest]:[fromLatest,()=>fromApi(false)]
+    let best:Found|null
+    try{best=await first()}catch(e){try{best=await second()}catch{throw e}}
     if(thisEpoch!==channelEpoch)return status
-    const best=selectAndroidRelease(list,version,androidBetaEnabled())
     if(!best){set({state:'up-to-date',checkedAt:Date.now(),next:undefined,percent:undefined});return status}
     // Installed only if it matches the checksum published with it (and, checked by the native
     // side, if it is signed with the same key as this app).
-    const sums=best.sums?await fetch(best.sums).then(r=>r.ok?r.text():'').catch(()=>''):''
-    const sha256=apkChecksum(sums,best.name)
+    const sha256=best.sha256
     if(!sha256)throw Error('This update has no published checksum: it is not installed.')
     set({state:'downloading',next:best.v,percent:0})
     if(!listening){listening=true;up.addListener?.('progress',(p:any)=>{if(status.state==='downloading')set({percent:Number(p?.percent)||0})})}
