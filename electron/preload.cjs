@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('novelReader',{
  pluginGenres:(plugin)=>ipcRenderer.invoke('plugin:genres',{plugin}),
  parseNovel:(plugin,path)=>ipcRenderer.invoke('plugin:parseNovel',{plugin,path}),
  parseChapter:(plugin,path)=>ipcRenderer.invoke('plugin:parseChapter',{plugin,path}),
+ siteCheck:url=>ipcRenderer.invoke('books:siteCheck',{url}),
  miwayomiStatus:()=>ipcRenderer.invoke('anime:miwayomiStatus'),miwayomiDebug:()=>ipcRenderer.invoke('anime:miwayomiDebug'),
  miwayomiFetch:(path,method='GET',body)=>ipcRenderer.invoke('anime:miwayomiFetch',{path,method,body}),
  dlStart:(p)=>ipcRenderer.invoke('dl:start',p),dlList:()=>ipcRenderer.invoke('dl:list'),dlCancel:(id)=>ipcRenderer.invoke('dl:cancel',id),dlRemove:(id)=>ipcRenderer.invoke('dl:remove',id),dlClear:()=>ipcRenderer.invoke('dl:clear'),dlUsage:()=>ipcRenderer.invoke('dl:usage'),dlConfigure:(o)=>ipcRenderer.invoke('dl:configure',o),dlBase:()=>ipcRenderer.invoke('dl:base'),dlOpenFolder:()=>ipcRenderer.invoke('dl:openFolder'),

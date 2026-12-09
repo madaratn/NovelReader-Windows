@@ -99,6 +99,9 @@ ipcMain.handle('plugin:popular',async(_e,{plugin,page,latest,genre})=>runner.pop
 ipcMain.handle('plugin:genres',async(_e,{plugin})=>runner.genres(plugin))
 ipcMain.handle('plugin:parseNovel',async(_e,{plugin,path})=>runner.parseNovel(plugin,path))
 ipcMain.handle('plugin:parseChapter',async(_e,{plugin,path})=>runner.parseChapter(plugin,path))
+// "Pass the site check" (a chapter refused with "Captcha error, please open in webview"): the
+// site's page in a check window shown at once; true once the check has passed.
+ipcMain.handle('books:siteCheck',async(_e,{url})=>{if(!bookWeb||typeof url!=='string'||!bookWeb.allowed(url))return false;return bookWeb.solve(url,true,{byHand:true})})
 
 const MIWAYOMI_BASE = process.env.MIWAYOMI_URL || 'http://127.0.0.1:4567';
 let miwayomiProcess=null;

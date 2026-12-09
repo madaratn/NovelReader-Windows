@@ -158,6 +158,8 @@ export function installAndroidBridge(version:string,ios=false){
   pluginGenres:(p:any)=>plugins.genres(p),
   parseNovel:(p:any,path:string)=>plugins.parseNovel(p,path),
   parseChapter:(p:any,path:string)=>plugins.parseChapter(p,path),
+  // "Pass the site check": the site's page in the app's check window, at once (plugin-runtime.ts).
+  siteCheck:(url:string)=>plugins.openSiteCheck(url),
   translate,
   appVersion:async()=>version,
   // A picture of a manhwa or manga chapter that the site gives only to its own pages: asked for

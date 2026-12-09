@@ -8,7 +8,7 @@
 //    serves every later request. If the check wants a click, the window is shown
 //    (only when allowed: never during the automatic source check).
 const PARTITION = 'persist:books'
-const CHALLENGE_TITLE = /just a moment|attention required|un instant|un momento|einen moment|ddos-guard|security check|checking your browser|проверка безопасности|please wait/i
+const CHALLENGE_TITLE = /just a moment|attention required|un instant|un momento|einen moment|ddos-guard|security check|checking your browser|проверка безопасности|please wait|^\s*bot verification\s*$/i
 
 // 'strict': a real anti-bot check (Cloudflare, DDoS-Guard, Anubis…) that may want a
 // click, so its window can be shown. 'script': a small page that only runs a script
@@ -20,7 +20,7 @@ function challengeKind(status, headers, text) {
   const body = String(text || '')
   const title = (body.match(/<title[^>]*>([^<]{0,120})/i) || [])[1] || ''
   if ([403, 429, 503].includes(status) && (CHALLENGE_TITLE.test(title) || /challenge-platform|cf_chl_|ddos-guard/i.test(body.slice(0, 20000)))) return 'strict'
-  if (/making sure you(&#39;|')re not a bot/i.test(title)) return 'strict'
+  if (/making sure you(&#39;|')re not a bot|^\s*bot verification\s*$/i.test(title)) return 'strict'
   if (body.length < 12000 && (SCRIPT_TITLE.test(title) || /document\.cookie\s*=/.test(body) && /location\.(href|reload|replace)/.test(body))) return 'script'
   if (status === 403 && body.length < 200) return 'script'
   return ''
@@ -95,13 +95,19 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
   const windows = new WeakSet()
   const isCheckWindow = contents => windows.has(contents)
   const solving = new Map()
+  const busyShow = new Map() // origin -> shows the check window that is already open (asked by hand)
 
   const useless = new Map() // origin -> until when a check is not tried again (it did not help)
-  function solve(url, strict = true) {
+  // byHand: the person asked for it ("Pass the site check"): the window is shown at once and
+  // waits three minutes, even after a check that did not help.
+  function solve(url, strict = true, { byHand = false } = {}) {
     let origin = ''
     try { origin = new URL(url).origin } catch { return Promise.resolve(false) }
+    // (By hand while a check of this site runs unseen: that window is shown. One that ended a
+    // moment ago is not reused: a new one opens.)
+    if (byHand) { useless.delete(origin); const show = busyShow.get(origin); if (show && solving.has(origin)) { show(); return solving.get(origin) } solving.delete(origin) }
     if (solving.has(origin)) return solving.get(origin)
-    if (Date.now() < (useless.get(origin) || 0)) return Promise.resolve(false)
+    if (!byHand && Date.now() < (useless.get(origin) || 0)) return Promise.resolve(false)
     const job = new Promise(resolve => {
       const win = new BrowserWindow({ show: false, width: 520, height: 640, title: 'NovelReader – ' + new URL(url).host, autoHideMenuBar: true, webPreferences: { partition: PARTITION, backgroundThrottling: false, sandbox: true, contextIsolation: true } })
       windows.add(win.webContents)
@@ -121,12 +127,14 @@ function createBookWeb({ session, BrowserWindow, showWhenStuck = true, allowLoca
         } catch {}
       }
       const timer = setInterval(check, 700)
+      const showNow = () => { if (!done && !shown) { shown = true; try { win.show(); win.focus() } catch {} } }
+      busyShow.set(origin, showNow)
       // Still on the check page after 12 s: it probably wants a click.
-      const showTimer = setTimeout(() => { if (!done && showWhenStuck && strict) { shown = true; try { win.show() } catch {} } }, 12000)
-      const giveUp = setTimeout(() => finish(false), showWhenStuck && strict ? 120000 : strict ? 25000 : 12000)
+      const showTimer = setTimeout(() => { if (byHand || showWhenStuck && strict) showNow() }, byHand ? 0 : 12000)
+      const giveUp = setTimeout(() => finish(false), byHand ? 180000 : showWhenStuck && strict ? 120000 : strict ? 25000 : 12000)
       win.on('closed', () => finish(false))
       win.loadURL(url, { userAgent: ua }).catch(() => {})
-    }).finally(() => setTimeout(() => solving.delete(origin), 2000))
+    }).finally(() => { busyShow.delete(origin); setTimeout(() => solving.delete(origin), 2000) })
     solving.set(origin, job)
     return job
   }
