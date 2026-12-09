@@ -1,0 +1,145 @@
+{
+ "ok": 6,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":0,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeXin",
+   "version": "14.33",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 5
+  },
+  {
+   "name": "LMAnime",
+   "version": "14.31",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Magic Chef Of Ice And Fire\")",
+    "156 episodes",
+    "2 links",
+    "HLS playlist 200 253957 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "7296222662412524790",
+    "sourceName": "LMAnime",
+    "url": "/the-magic-chef-of-ice-and-fire/",
+    "title": "The Magic Chef Of Ice And Fire",
+    "episodes": 156
+   },
+   "seconds": 6
+  },
+  {
+   "name": "StreamingCommunity",
+   "version": "14.25",
+   "steps": [
+    "installed (4 source)",
+    "popular 10 (\"Spider-Man: Brand New Day\")",
+    "1 episodes",
+    "2 links",
+    "HLS playlist 200 527603 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "665657603807796138",
+    "sourceName": "StreamingUnity (Movie)",
+    "url": "12824-spider-man-brand-new-day",
+    "title": "Spider-Man: Brand New Day",
+    "episodes": 1
+   },
+   "seconds": 4
+  },
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"DARK MACHINE -The Animation-\")",
+    "9 episodes",
+    "1 links",
+    "video bytes 206 8156 ✓"
+   ],
+   "kind": "dash",
+   "ok": true,
+   "play": {
+    "sourceId": "8542735178285060053",
+    "sourceName": "AnimeOnsen",
+    "url": "5Xry9yUgt3lNAlZD",
+    "title": "DARK MACHINE -The Animation-",
+    "episodes": 9
+   },
+   "seconds": 2
+  },
+  {
+   "name": "AnimeParadise",
+   "version": "16.4",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"Sousou no Frieren\")",
+    "28 episodes",
+    "1 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "3319373396687010408",
+    "sourceName": "AnimeParadise",
+    "url": "{\"slug\":\"sousou-no-frieren\",\"id\":\"NIUsb960SxtXls4h\"}",
+    "title": "Sousou no Frieren",
+    "episodes": 28
+   },
+   "seconds": 2
+  },
+  {
+   "name": "UHD Movies",
+   "version": "16.22",
+   "steps": [
+    "installed (1 source)",
+    "popular 12 (\"How to Rob a Bank (2026) Dual Audio {Hin\")",
+    "1 episodes",
+    "4 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "582068848290425167",
+    "sourceName": "UHD Movies",
+    "url": "/download-how-to-rob-a-bank-2026-dual-audio-hindi-english-2160p-4k-1080p-10bit-hevc-web-dl-esubs/",
+    "title": "How to Rob a Bank (2026) Dual Audio {Hindi-English} 2160p || 4k || 1080p 10Bit || HEVC || WEB-DL Esubs",
+    "episodes": 1
+   },
+   "seconds": 5
+  },
+  {
+   "name": "UniqueStream",
+   "version": "16.11",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"One Piece\")",
+    "1230 episodes",
+    "1 links",
+    "HLS playlist 200 998 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "1915898919039572670",
+    "sourceName": "UniqueStream",
+    "url": "/series/olTmHHez",
+    "title": "One Piece",
+    "episodes": 1230
+   },
+   "seconds": 15
+  }
+ ]
+}
