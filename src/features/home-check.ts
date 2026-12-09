@@ -4,8 +4,8 @@
 // phone: on Wi-Fi only), each installed video source is tried as a person would: its list, a
 // title's episodes, the first server that gives a video, and the first bytes of that video.
 // The results are what Sources › Installed sources shows; a source that works here is not set
-// aside (lib/source-kinds.ts workedHere), and the sources that work here are tried first when
-// one fails (main.tsx).
+// aside (lib/source-kinds.ts workedHere), and the sources that work here are tried first
+// (lib/source-health.ts: searches, other sources, the fallback while playing).
 import{t}from'../i18n'
 import{engineFetch}from'../lib/engine'
 import{cleanEngineError,orderedEpisodes}from'../lib/media'
@@ -140,8 +140,3 @@ export function scheduleHomeCheck(busy:()=>boolean){
  const first=setTimeout(tryNow,3*60e3),again=setInterval(tryNow,6*3600e3)
  return()=>{clearTimeout(first);clearInterval(again)}}
 
-/** Sources that worked here lately first, those that failed here last (others in between). */
-export function byHomeHealth<T>(list:T[],nameOf:(x:T)=>string):T[]{
- let h:any={};try{h=JSON.parse(lsGet('videoSourceHealth')||'{}')||{}}catch{}
- const now=Date.now(),score=(x:T)=>{const n=String(nameOf(x)||'').toLowerCase();const r:any=Object.values(h).find((v:any)=>String(v?.name||'').toLowerCase()===n);if(!r||now-(Number(r.at)||0)>21*86400e3)return 1;return r.state==='ok'?0:r.state==='dead'?3:2}
- return list.map((x,i)=>({x,i,s:score(x)})).sort((a,b)=>a.s-b.s||a.i-b.i).map(y=>y.x)}

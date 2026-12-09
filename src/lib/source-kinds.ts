@@ -25,6 +25,8 @@ const KNOWN:Record<string,VideoSection[]>={
  luciferdonghua:['anime'],donghuastream:['anime'],chineseanime:['anime'],animexin:['anime'],animeonsen:['anime'],lmanime:['anime'],yfantasy:['anime'],seanime:['anime'],
 }
 const key=(name:string)=>String(name||'').replace(/^Aniyomi:\s*/i,'').toLowerCase().replace(/[^a-z0-9]/g,'')
+/** A source's name as the lists of this file keep it ("Aniyomi: Anime-Sama" -> "animesama"). */
+export const nameKey=key
 
 const overrides=():Record<string,VideoSection[]>=>{try{return JSON.parse(localStorage.getItem('sourceSections')||'{}')||{}}catch{return{}}}
 export function setSourceSections(name:string,sections:VideoSection[]){const o=overrides();if(sections.length)o[key(name)]=sections;else delete o[key(name)];localStorage.setItem('sourceSections',JSON.stringify(o));window.dispatchEvent(new Event('nr-source-sections'))}
@@ -100,8 +102,10 @@ export function trackDead(s:ScanStatus,now=Date.now()){
 // on their connection: the weekly check, run from data centres that many sites turn away, does not
 // set it aside for HOME_DAYS after that.
 export const HOME_DAYS=14
+// A video that played from it lately on this device counts the same (lib/source-health.ts).
 export function workedHere(name:string,now=Date.now()):boolean{
- const k=key(name),h=readJson('videoSourceHealth',{})
+ const k=key(name),h=readJson('videoSourceHealth',{}),run=readJson('videoSourceRuns',{})?.[k]
+ if(run&&Number(run.ok)>0&&now-Number(run.ok)<HOME_DAYS*86400e3&&!(Number(run.n)>=2&&Number(run.fail)>Number(run.ok)))return true
  return Object.values<any>(h&&typeof h==='object'?h:{}).some(x=>x&&x.state==='ok'&&key(String(x.name||''))===k&&now-(Number(x.at)||0)<HOME_DAYS*86400e3)}
 export function setAside(name:string,now=Date.now()):boolean{
  const k=key(name),since=readJson('deadSources',{})[k]

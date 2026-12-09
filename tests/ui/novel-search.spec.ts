@@ -101,7 +101,7 @@ test('phone: the novel page keeps "Continue" in sight, the other actions under "
   await expect(page.locator('.novelhead .libraryactions > button')).toHaveText(['Reprendre · Ch. 13'])
   await expect(page.locator('.offlinebar').getByRole('button', { name: 'Supprimer les téléchargements' })).toHaveCount(0)
   await page.locator('.novel-more .more-btn').click()
-  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Voir le chapitre en cours', 'Changer de source', 'Partager', 'Exporter en EPUB', 'Supprimer les téléchargements'])
+  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Voir le chapitre en cours', 'Changer de source', 'Partager', 'Ajouter à une liste', 'Exporter en EPUB', 'Supprimer les téléchargements'])
   await page.keyboard.press('Escape')
   // The order: short on a phone ("1 → 40"), its full name read out.
   await expect(page.getByRole('radio', { name: 'Plus récents d’abord' })).toHaveText('40 → 1')

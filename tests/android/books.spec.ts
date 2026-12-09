@@ -1135,7 +1135,7 @@ test('Android: a long novel opens around the chapter being read; "Show current c
   // with the other actions of the novel: "Continue" stays alone in sight, and the chapters start higher.
   await expect(page.locator('.novelhead .libraryactions > button')).toHaveText(['Continue · Ch. 800'])
   await page.locator('.novel-more').getByRole('button', { name: 'More actions' }).click()
-  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Show current chapter', 'Change source', 'Share', 'Export as EPUB'])
+  await expect(page.locator('.novel-more .more-pop > button')).toHaveText(['Show current chapter', 'Change source', 'Share', 'Add to a list', 'Export as EPUB'])
   await page.getByRole('button', { name: 'Show current chapter' }).click()
   await expect(page.locator('.chapterrow.current')).toBeInViewport()
   await expect(page.locator('.chapterrow.current')).toContainText('Reading · Ch. 800')

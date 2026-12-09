@@ -17,14 +17,20 @@
 //   latest kept), newest first, 1000 lines; lines older than a "Clear" on any device
 //   (historyClearedAt, the latest) are dropped.
 // - watchStats: per day, the larger value.
+// - userLists / userListsRemoved (your own lists, lib/lists.ts mergeLists): union by list, and in
+//   a list by title; a title taken out after it was added stays out; a deleted list goes away
+//   unless it was changed after; the latest name wins.
 // Preferences (theme, language, layout…) stay per PC and are not synced.
+
+import { mergeLists, LISTS_KEY, REMOVED_KEY } from './lists'
 
 export type SyncData = Record<string, string>
 
 export const MEDIA_LIBS = ['animeLibrary', 'seriesLibrary', 'movieLibrary']
 export const isSyncedKey = (k: string) =>
   k === 'library' || k === 'libraryRemoved' || k === 'annotations' || k === 'annotationsRemoved' || k === 'readingStats' || k.startsWith('reading:') ||
-  MEDIA_LIBS.includes(k) || k === 'mediaRemoved' || k === 'watchStats' || k.startsWith('mediapos:') || k.startsWith('lastEpInfo:') || k.startsWith('lastEp:') || k.startsWith('prefServer:') || k === 'lastPlay' || k === 'history' || k === 'historyClearedAt'
+  MEDIA_LIBS.includes(k) || k === 'mediaRemoved' || k === 'watchStats' || k.startsWith('mediapos:') || k.startsWith('lastEpInfo:') || k.startsWith('lastEp:') || k.startsWith('prefServer:') || k === 'lastPlay' || k === 'history' || k === 'historyClearedAt' ||
+  k === LISTS_KEY || k === REMOVED_KEY
 
 export function pickSynced(all: Record<string, string>): SyncData {
   const out: SyncData = {}
@@ -106,6 +112,12 @@ export function mergeSync(local: SyncData, remote: SyncData): SyncData {
   }
   out.readingStats = JSON.stringify(stats)
   mergeMedia(local, remote, out)
+  // Your own lists.
+  if (local[LISTS_KEY] != null || remote[LISTS_KEY] != null || local[REMOVED_KEY] != null || remote[REMOVED_KEY] != null) {
+    const m = mergeLists(parse(local[LISTS_KEY], []), parse(remote[LISTS_KEY], []), parse(local[REMOVED_KEY], {}), parse(remote[REMOVED_KEY], {}))
+    out[LISTS_KEY] = JSON.stringify(m.lists)
+    out[REMOVED_KEY] = JSON.stringify(m.removed)
+  }
   return out
 }
 

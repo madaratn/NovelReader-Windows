@@ -10,6 +10,8 @@ import{keepPictures}from'../lib/comic'
 import{isLocalBook,LocalBookBar,useEpubExport}from'./local-books'
 import{useMedia,PHONE_QUERY}from'../ui/shell'
 import{novelShareLink}from'../lib/app-links'
+import{AddToListButton,openAddToList}from'./lists'
+import{itemFromNovel}from'../lib/lists'
 import{NovelSearch}from'./novel-search'
 
 // ---- Novel library ----------------------------------------------------------
@@ -58,7 +60,7 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
      {(()=>{const tr=onMove?novelTrouble(n):null;return tr&&<p className="lib-trouble" role="note"><Icon name="alert" inline/>{plural(troubleDays(tr),'Source silent for {n} day','Source silent for {n} days')}<button className="linkbtn" onClick={e=>{e.stopPropagation();onMove!(n)}}>{t('Change source')}</button></p>})()}
      <div className="libbar" title={t('{done} of {total} chapters',{done,total})}><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
      <small>{r?`${done} / ${total} · ${t('{n} left',{n:left})}${r.at?' · '+timeAgo(r.at):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
-     <div className="libraryactions"><button className="primary" onClick={()=>onOpen(n)} aria-label={posters&&r?t('Continue · Ch. {n}',{n:r.index+1}):undefined}>{posters?<><Icon name="playsolid" inline/>{r?t('Ch. {n}',{n:r.index+1}):t('Read')}</>:r?t('Continue · Ch. {n}',{n:r.index+1}):t('Start reading')}</button><MoreMenu><label className="more-field"><span>{t('Shelf')}</span><select className="shelfselect" value={sh} aria-label={t('Shelf')} onChange={e=>onShelf(n,e.target.value as Shelf)}>{SHELVES.map(x=><option key={x.id} value={x.id}>{t(x.label)}</option>)}</select></label><button className="removebtn" onClick={()=>setUndo(onRemove(n))}><Icon name="trash" inline/>{t('Remove from the library')}</button></MoreMenu></div>
+     <div className="libraryactions"><button className="primary" onClick={()=>onOpen(n)} aria-label={posters&&r?t('Continue · Ch. {n}',{n:r.index+1}):undefined}>{posters?<><Icon name="playsolid" inline/>{r?t('Ch. {n}',{n:r.index+1}):t('Read')}</>:r?t('Continue · Ch. {n}',{n:r.index+1}):t('Start reading')}</button><MoreMenu><label className="more-field"><span>{t('Shelf')}</span><select className="shelfselect" value={sh} aria-label={t('Shelf')} onChange={e=>onShelf(n,e.target.value as Shelf)}>{SHELVES.map(x=><option key={x.id} value={x.id}>{t(x.label)}</option>)}</select></label><button onClick={()=>openAddToList(itemFromNovel(n))}><Icon name="listadd" inline/>{t('Add to a list')}</button><button className="removebtn" onClick={()=>setUndo(onRemove(n))}><Icon name="trash" inline/>{t('Remove from the library')}</button></MoreMenu></div>
     </div></article>)}</section>{showMore.more}</>}
   </>}
   {undo&&<div className="anime-toast ok lib-undo" role="status"><span>{t('Removed “{name}”.',{name:undo.novel.name})}</span><div><button className="undo-btn" onClick={()=>{onRestore(undo);setUndo(null)}}>{t('Undo')}</button><button aria-label={t('Dismiss')} onClick={()=>setUndo(null)}>×</button></div></div>}
@@ -145,10 +147,11 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
        {notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}
        {onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}
        {canShare&&<button onClick={share}><Icon name="share" inline/>{t('Share')}</button>}
+       <button onClick={()=>openAddToList(itemFromNovel(novel))}><Icon name="listadd" inline/>{t('Add to a list')}</button>
        <button disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>
        {!local&&offline.size>0&&<button className="removebtn" onClick={removeDownloads}><Icon name="trash" inline/>{t('Delete downloads')}</button>}
       </MoreMenu>:<>
-       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}{canShare&&<button className="share-btn" onClick={share}><Icon name="share" inline/>{shared?t('Link copied'):t('Share')}</button>}<button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}{shared&&phone&&<p className="share-copied" role="status">{t('Link copied: send it to a friend.')}</p>}</div>
+       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}{canShare&&<button className="share-btn" onClick={share}><Icon name="share" inline/>{shared?t('Link copied'):t('Share')}</button>}<AddToListButton item={itemFromNovel(novel)}/><button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}{shared&&phone&&<p className="share-copied" role="status">{t('Link copied: send it to a friend.')}</p>}</div>
    </div>
   </section>
   <section className="chapterarea">
