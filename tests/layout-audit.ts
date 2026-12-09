@@ -221,6 +221,19 @@ export async function openHistory(page: Page) {
   await page.locator('.home-panel').getByRole('button', { name: 'Whole history' }).click()
   await page.locator('.history-page').waitFor()
 }
+// Your own lists: "My lists" (the sidebar on the PC, More on the phone), then one list.
+export async function openLists(page: Page) {
+  await page.locator('main').waitFor()
+  const side = page.locator('aside.sidebar').getByRole('button', { name: 'My lists' })
+  if (await side.isVisible().catch(() => false)) await side.click()
+  else { await page.locator('.m-bottom button').last().click(); await page.locator('.m-sheet-item', { hasText: 'My lists' }).click() }
+  await page.locator('.lists-page').waitFor()
+}
+export async function openList(page: Page) {
+  await openLists(page)
+  await page.locator('.ul-card').first().click()
+  await page.locator('.list-page .ul-head').waitFor()
+}
 export async function openYear(page: Page) {
   await openHistory(page)
   await page.locator('.history-page').getByRole('button', { name: /^🎉/ }).click()
@@ -248,6 +261,14 @@ export function historySeed() {
   const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
   return {
     history: JSON.stringify([0, 1, 2, 3].map(i => ({ at: now - i * 3600e3, kind: 'books', id: 'n1', name: LONG, sub: 'Chapter ' + (10 - i), on: i % 2 ? 'phone' : 'pc' }))),
+    // Two lists: a long name and four kinds of titles; one with a single title.
+    userLists: JSON.stringify([
+      { id: 'audit001', name: 'À voir avec mon cousin pendant les vacances de printemps', at: now - 86400e3, nameAt: now - 86400e3, gone: {}, items: [
+        { kind: 'movie', id: 'cat:tt0001', name: LONG, year: 2019, at: now - 5000, pos: 1 },
+        { kind: 'series', id: 'series:42:/s/1', name: 'Lanterns', sourceId: '42', sourceName: 'Mapple', url: '/s/1', at: now - 4000, pos: 2 },
+        { kind: 'anime', id: '/a/1', name: 'Frieren', sourceId: '7', sourceName: 'Anime-Sama', url: '/a/1', at: now - 3000, pos: 3 },
+        { kind: 'book', id: 'n1', name: LONG, author: 'Someone', at: now - 2000, pos: 4 }] },
+      { id: 'audit002', name: 'Marvel', at: now - 3600e3, nameAt: now - 3600e3, gone: {}, items: [{ kind: 'movie', id: 'cat:tt0002', name: 'Iron Man', year: 2008, at: now - 1000, pos: 1 }] }]),
     readingStats: JSON.stringify({ [d(0)]: { c: 3, s: 1800 }, [d(1)]: { c: 2, s: 900 } }),
     watchStats: JSON.stringify({ [d(0)]: { e: 1, s: 1500 } }),
     _year: String(y),

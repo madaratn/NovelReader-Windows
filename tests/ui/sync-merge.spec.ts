@@ -94,3 +94,25 @@ test('video libraries: union, removals, statuses, positions and watch stats', ()
   expect(JSON.parse(m.watchStats)).toEqual({ '2026-10-01': { s: 600, e: 2 }, '2026-10-02': { s: 120, e: 0 } })
   expect(Object.keys(pickSynced({ seriesLibrary: '[]', 'mediapos:x': '{}', theme: 'dark' }))).toEqual(['seriesLibrary', 'mediapos:x'])
 })
+
+test('your own lists: both devices\' titles, a title taken out stays out, a deleted list goes away', () => {
+  const item = (id: string, name: string, at: number) => ({ kind: 'movie', id, name, at, pos: at })
+  const local = {
+    userLists: JSON.stringify([
+      { id: 'marvel01', name: 'Marvel', at: 1, nameAt: 1, items: [item('m1', 'Iron Man', 10), item('m2', 'Thor', 20)], gone: { 'movie:m3': 50 } },
+      { id: 'old00001', name: 'Old', at: 1, nameAt: 1, items: [item('m9', 'Old film', 5)], gone: {} }
+    ])
+  }
+  const remote = {
+    userLists: JSON.stringify([{ id: 'marvel01', name: 'Marvel films', at: 1, nameAt: 99, items: [item('m3', 'Hulk', 30), item('m4', 'Black Panther', 40)], gone: {} }]),
+    userListsRemoved: JSON.stringify({ old00001: 60 })
+  }
+  const m = mergeSync(local, remote)
+  const lists = JSON.parse(m.userLists)
+  expect(lists.map((l: any) => l.name)).toEqual(['Marvel films'])
+  expect(lists[0].items.map((i: any) => i.name)).toEqual(['Iron Man', 'Thor', 'Black Panther'])
+  expect(JSON.parse(m.userListsRemoved)).toEqual({ old00001: 60 })
+  expect(Object.keys(pickSynced({ userLists: '[]', userListsRemoved: '{}', listSort: 'year' }))).toEqual(['userLists', 'userListsRemoved'])
+  // Nothing about lists on either side: nothing written.
+  expect(mergeSync({}, {}).userLists).toBeUndefined()
+})

@@ -46,6 +46,7 @@ export function useFolderSync({ library, onLibrary }: { library: any[], onLibrar
       if (changed.includes('annotations')) window.dispatchEvent(new Event('nr-annotations'))
       if (changed.includes('lastPlay')) window.dispatchEvent(new Event('nr-last-play'))
       if (changed.includes('history')) window.dispatchEvent(new Event('nr-history'))
+      if (changed.includes('userLists')) window.dispatchEvent(new Event('nr-lists'))
       if (changed.some(k => ['animeLibrary', 'seriesLibrary', 'movieLibrary'].includes(k) || k.startsWith('mediapos:') || k.startsWith('lastEpInfo:'))) window.dispatchEvent(new Event('nr-media-synced'))
       await api.syncWrite(merged)
       const from = remote && remote.deviceId !== status.deviceId ? remote.deviceName : ''
@@ -66,7 +67,9 @@ export function useFolderSync({ library, onLibrary }: { library: any[], onLibrar
     const onNotes = () => { clearTimeout((onNotes as any).tm); (onNotes as any).tm = setTimeout(() => syncRef.current(), 10_000) }
     window.addEventListener('nr-annotations', onNotes)
     window.addEventListener('nr-media-changed', onNotes)
-    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('nr-annotations', onNotes); window.removeEventListener('nr-media-changed', onNotes) }
+    // (Your own lists too: a list made or changed here reaches the other devices soon.)
+    window.addEventListener('nr-lists', onNotes)
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('nr-annotations', onNotes); window.removeEventListener('nr-media-changed', onNotes); window.removeEventListener('nr-lists', onNotes) }
   }, [])
   // Push shortly after library changes (adds, removals, shelves, new chapters).
   const first = useRef(true)

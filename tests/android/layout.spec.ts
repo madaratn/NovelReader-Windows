@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
 import fs from 'fs'
-import { allProblems, openSettings, openHistory, openYear, historySeed } from '../layout-audit'
+import { allProblems, openSettings, openHistory, openYear, openLists, openList, historySeed } from '../layout-audit'
 import { mockMusicSources } from '../music-online-mock'
 const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
@@ -53,6 +53,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }
     await extra('settings', () => openSettings(page))
     await extra('history', () => openHistory(page))
     await extra('your year', () => openYear(page))
+    await extra('my lists', () => openLists(page))
+    await extra('a list', () => openList(page))
     expect(found, JSON.stringify(found, null, 1)).toEqual({})
   })
 }

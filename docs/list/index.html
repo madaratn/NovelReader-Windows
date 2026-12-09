@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Une liste pour toi · NovelReader</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0f1218;--card:#161a24;--line:#2a3042;--text:#e6e8ef;--muted:#9aa0b4;--accent:#8b7cff;--chip:#0b0d12}
+@media (prefers-color-scheme:light){:root{--bg:#f3f4f8;--card:#fff;--line:#dde0ea;--text:#1b1e27;--muted:#5d6273;--accent:#5b4bd6;--chip:#1b1e27}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:start center;padding:24px 16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(760px,100%);padding:28px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.top{text-align:center}
+.kicker{margin:0;color:var(--muted);font-size:14px}
+h1{margin:6px 0 4px;font-size:26px;line-height:1.25;overflow-wrap:anywhere}
+p{margin:8px 0;color:var(--muted)}
+a.btn{display:block;width:min(420px,100%);margin:18px auto 10px;padding:12px 16px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none;text-align:center}
+a.alt{display:inline-block;margin-top:6px;color:var(--accent)}
+small{display:block;margin-top:16px;color:var(--muted);font-size:13px}
+ul{list-style:none;margin:22px 0 4px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:16px 12px}
+li{min-width:0}
+.cover{position:relative;display:block;width:100%;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--line)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .ini{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.9);font-weight:800;font-size:24px}
+.kind{position:absolute;top:6px;right:6px;padding:1px 7px;border-radius:999px;background:rgba(9,10,13,.86);color:#fff;font-size:11px;font-weight:700}
+.name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:12px}
+.more{grid-column:1/-1;text-align:center;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <div class="top">
+  <p class="kicker">📋 On te partage une liste</p>
+  <h1 id="name">Une liste</h1>
+  <p id="count"></p>
+  <a class="btn" id="open" href="#">Ouvrir dans NovelReader</a>
+  <p>Pas encore NovelReader ? C'est gratuit.</p>
+  <a class="alt" href="https://github.com/madaratn/NovelReader-Windows/releases/latest">Télécharger pour Windows ou Android</a>
+ </div>
+ <ul id="items" aria-label="Les titres de la liste"></ul>
+ <small id="help">Si rien ne s'ouvre : lance NovelReader, va dans « Mes listes », puis « Ouvrir un lien », et colle l'adresse de cette page.</small>
+</main>
+<script>
+// The list is in the address, after "#": "z." then the list deflated in base64url (or "j." then
+// the list as it is). Nothing is sent anywhere: this page only shows it, as text, and passes it to
+// the app (novelreader://list?d=…). Covers only from https addresses.
+const data=location.hash.slice(1).trim()
+const KIND={m:'Film',s:'Série',a:'Anime',b:'Roman'}
+const COUNT={Film:['film','films'],Série:['série','séries'],Anime:['anime','anime'],Roman:['roman','romans']}
+const count=(n,[one,many])=>n+' '+(n>1?many:one)
+// "4 titres · 2 films, 1 série, 1 roman" (or "3 films" when they are all of a kind), as the app says it.
+function kindsLine(items){const parts=Object.keys(COUNT).map(k=>[k,items.filter(x=>x.kind===k).length]).filter(([,n])=>n>0);if(!parts.length)return'Cette liste est vide';if(parts.length===1)return count(parts[0][1],COUNT[parts[0][0]]);return count(items.length,['titre','titres'])+' · '+parts.map(([k,n])=>count(n,COUNT[k])).join(', ')}
+const clip=(v,n)=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n)
+const unb64=s=>{const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+async function inflate(bytes){
+ const r=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(),parts=[];let size=0
+ for(;;){const{done,value}=await r.read();if(done)break;size+=value.length;if(size>1<<20){try{await r.cancel()}catch(e){}throw Error('too big')}parts.push(value)}
+ const out=new Uint8Array(size);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+async function decode(d){
+ const m=/^([zj])\.([\w-]{1,200000})$/.exec(d);if(!m)return null
+ let bytes=unb64(m[2]);if(m[1]==='z')bytes=await inflate(bytes)
+ const o=JSON.parse(new TextDecoder().decode(bytes))
+ if(!o||o.v!==1||!/^[\w-]{4,40}$/.test(String(o.i||''))||!Array.isArray(o.x))return null
+ return{name:clip(o.n,80)||'Une liste',items:o.x.filter(Array.isArray).slice(0,500).map(r=>({kind:KIND[r[0]]||'',name:clip(r[2],200),cover:/^https:\/\/[^\s"'<>\\]+$/i.test(String(r[3]||''))?String(r[3]).slice(0,600):'',year:Number(r[4])>1870&&Number(r[4])<2100?Math.round(r[4]):''})).filter(x=>x.kind&&x.name)}}
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h%360}
+const initials=s=>s.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const btn=document.getElementById('open')
+function broken(){document.getElementById('name').textContent='Ce lien est incomplet';document.getElementById('count').textContent='Demande à la personne qui te l’a envoyé de partager la liste à nouveau.';btn.hidden=true;document.getElementById('help').hidden=true}
+;(async()=>{
+ let list=null
+ try{list=await decode(data)}catch(e){list=null}
+ // (A browser that cannot unpack the list still opens it in the app, which can.)
+ if(!list&&!/^[zj]\.[\w-]+$/.test(data)){broken();return}
+ const android=/Android/i.test(navigator.userAgent)
+ btn.href=android?'intent://list?d='+data+'#Intent;scheme=novelreader;package=com.madaratn.novelreader;S.browser_fallback_url='+encodeURIComponent('https://github.com/madaratn/NovelReader-Windows/releases/latest')+';end':'novelreader://list?d='+data
+ if(!list){document.getElementById('name').textContent='Une liste NovelReader';return}
+ document.title=list.name+' · NovelReader'
+ document.getElementById('name').textContent=list.name
+ const n=list.items.length
+ document.getElementById('count').textContent=kindsLine(list.items)
+ const ul=document.getElementById('items')
+ for(const x of list.items.slice(0,120)){
+  const li=el('li'),cov=el('span','cover'),h=hue(x.name)
+  cov.style.background='linear-gradient(150deg,hsl('+h+' 45% 32%),hsl('+((h+40)%360)+' 50% 18%))'
+  const ini=el('span','ini',initials(x.name));cov.appendChild(ini)
+  if(x.cover){const img=el('img');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.src=x.cover;img.onload=()=>{ini.hidden=true};img.onerror=()=>{img.remove()};cov.appendChild(img)}
+  cov.appendChild(el('span','kind',x.kind))
+  li.appendChild(cov);li.appendChild(el('div','name',x.name))
+  if(x.year)li.appendChild(el('div','sub',String(x.year)))
+  ul.appendChild(li)}
+ if(n>120)ul.appendChild(el('li','more','… et '+(n-120)+' autres dans l’application'))
+})()
+</script>
+</body>
+</html>

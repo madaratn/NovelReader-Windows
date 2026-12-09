@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setup, novel } from './helpers'
-import { openSettings, openHistory, openYear, historySeed, tourOverlays } from '../layout-audit'
+import { openSettings, openHistory, openYear, openLists, openList, historySeed, tourOverlays } from '../layout-audit'
 
 const LONG = 'The Extraordinarily Long Title Of A Story'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, genres: ['Drama'], addedAt: Date.now() - i * 1000 })
@@ -87,6 +87,8 @@ for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true],
     await openSettings(page); await axeProblems(page, 'settings', found)
     await page.reload(); await openHistory(page); await axeProblems(page, 'history', found)
     await page.reload(); await openYear(page); await axeProblems(page, 'your year', found)
+    await page.reload(); await openLists(page); await axeProblems(page, 'my lists', found)
+    await page.reload(); await openList(page); await axeProblems(page, 'a list', found)
     await page.reload(); await page.locator('.libcard').first().locator('.libcard-cover').click(); await axeProblems(page, 'book page', found)
     await page.getByRole('button', { name: /Continue · Ch\.|Start reading/ }).first().click(); await page.locator('.readerpage').waitFor(); await axeProblems(page, 'reader', found)
     await page.evaluate(() => { localStorage.setItem('mode', 'series'); localStorage.setItem('lastPage:series', 'series') }); await page.reload()

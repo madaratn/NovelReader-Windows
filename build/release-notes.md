@@ -1,3 +1,18 @@
+## NovelReader 0.69.0
+
+- **Tes listes à toi.** Fais des listes comme « Marvel » ou « À voir avec mon cousin », avec des films, des séries, des animes et des romans ensemble. Pour y mettre un titre :
+  - sur sa page, « Ajouter à une liste » ;
+  - dans tes bibliothèques, le menu ⋯ de sa carte ;
+  - dans Découvrir › Genres, le petit bouton à côté de « Trouver ».
+- **« Mes listes »** est dans la barre de gauche sur le PC, et dans « Plus » sur le téléphone. Dans une liste, tu peux trier par ordre d'ajout, par titre ou par année, et ne voir que les films, les séries, les animes ou les romans. Un titre déjà dans ta bibliothèque s'ouvre directement. Sinon, l'appli l'ouvre sur sa source ou le cherche sur les tiennes.
+- **Partage une liste avec tes amis.** « Partager » donne un lien. S'ils ont NovelReader, ils l'ouvrent en un geste et la liste rejoint les leurs. S'ils te renvoient la même liste avec d'autres titres, les nouveaux s'ajoutent à la tienne. Sans l'appli, le lien leur montre la liste et où télécharger NovelReader. La liste est écrite dans le lien lui-même : rien ne passe par un serveur.
+- Tes listes passent du PC au téléphone avec la synchronisation, comme ta bibliothèque.
+- **Les sources qui marchent d'abord.** L'appli retient ce qui marche chez toi. Une source qui vient de lancer une vidéo passe devant les autres. Une source qui a échoué deux fois de suite, pendant qu'une autre marchait, passe derrière. Les recherches, « Trouver sur d'autres sources » et la lecture essaient d'abord les sources qui marchent, et les sources en panne en dernier.
+- **Une source en panne se voit.** Sur la carte du titre : « Source en panne en ce moment », avec « Autre source ». Sur sa page : la raison, et « Regarder sur … » quand une autre de ses sources marche. À la lecture, l'appli passe d'elle-même par une source qui marche et te dit laquelle.
+- **Dans Sources › Sources installées**, chaque source dit si une vidéo s'est lancée depuis elle sur cet appareil, ou combien de fois elle a échoué d'affilée. Une source qui a marché chez toi ces deux dernières semaines n'est plus mise de côté, même si la vérification de la semaine la trouve en panne.
+
+---
+
 ## NovelReader 0.68.0
 
 - **« Changer de source » dans l'erreur d'un chapitre.** Quand un chapitre ne charge pas, l'erreur propose de passer le roman sur une autre de tes sources. L'appli y cherche le même titre, et tu gardes ta page, tes notes et tes téléchargements. Une fois la source choisie, le chapitre s'ouvre directement là-bas.
