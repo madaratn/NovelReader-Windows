@@ -11,8 +11,8 @@ import { openSettings, openHistory, openYear, openLists, openList, historySeed, 
 const LONG = 'The Extraordinarily Long Title Of A Story'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, genres: ['Drama'], addedAt: Date.now() - i * 1000 })
 const PAGES: [string, string][] = [
-  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'sources'], ['books', 'notes'],
-  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
+  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'notes'],
+  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['movies', 'movies'], ['movies', 'localVideos'],
   ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
@@ -85,6 +85,9 @@ for (const [theme, phone] of [['dark', false], ['light', false], ['dark', true],
     await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') }); await page.reload()
     await page.locator('.libcard').first().waitFor(); await tourOverlays(page, where => axeProblems(page, where, found))
     await openSettings(page); await axeProblems(page, 'settings', found)
+    // Settings › Sources: the books' sources and the video sources
+    await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await page.waitForTimeout(300); await axeProblems(page, 'settings › sources (books)', found)
+    await page.locator('.sources-kinds [role=tab]', { hasText: 'Anime' }).click(); await page.waitForTimeout(400); await axeProblems(page, 'settings › sources (anime)', found)
     await page.reload(); await openHistory(page); await axeProblems(page, 'history', found)
     await page.reload(); await openYear(page); await axeProblems(page, 'your year', found)
     await page.reload(); await openLists(page); await axeProblems(page, 'my lists', found)

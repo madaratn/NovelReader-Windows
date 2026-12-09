@@ -139,7 +139,8 @@ test('advertisement escape explains when the only stream is affected', async ({ 
 })
 
 test('video sources: test installed sources and remove the dead one', async ({ page }) => {
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
+  await nav(page, 'Sources')
   // The first bytes of the first stream come, and are a video.
   const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
@@ -177,7 +178,8 @@ test('anime source pack: installs the recommended anime sources that worked in t
   ]
   await page.route('**/index.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(index) }))
   await page.addInitScript((idx: any[]) => { (window as any).__repoIndex = idx }, index)
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]), sourceScan: JSON.stringify({ at: new Date().toISOString(), results: [{ name: 'Anikoto', pkg: 'p.anikoto', lang: 'all', repo: 'x', state: 'partial', detail: 'no stream' }, { name: 'Hianimes', pkg: 'p.hianimes', lang: 'en', repo: 'x', state: 'ok', detail: '6 streams' }] }), sourceScanFetched: String(Date.now()) })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]), sourceScan: JSON.stringify({ at: new Date().toISOString(), results: [{ name: 'Anikoto', pkg: 'p.anikoto', lang: 'all', repo: 'x', state: 'partial', detail: 'no stream' }, { name: 'Hianimes', pkg: 'p.hianimes', lang: 'en', repo: 'x', state: 'ok', detail: '6 streams' }] }), sourceScanFetched: String(Date.now()) })
+  await nav(page, 'Sources')
   await page.evaluate(() => { const w = window as any, f = w.novelReader.miwayomiFetch; w.__installs = []; w.novelReader.miwayomiFetch = async (p: string, m?: string, b?: any) => { if (p.startsWith('/api/v1/extensions/repo')) return w.__repoIndex; if (p === '/api/v1/extensions/install') { w.__installs.push(b.apk); return { ok: true } } return f(p, m, b) } })
   await page.getByRole('button', { name: 'Install the anime pack' }).click()
   await expect(page.locator('.anime-toast')).toContainText('Source pack ready: 3 sources installed or already available.')
@@ -712,7 +714,7 @@ test('sections: anime sources only in Anime, movie/series sources in Series and 
   await page.locator('.sidebar .nav-item', { hasText: 'Discover' }).click()
   await expect.poll(options).toEqual(['Partial (EN)', 'Gogoanime (EN)'])
   // The Sources page shows each source's sections; adding Anime to Mapple
-  await page.locator('.sidebar .nav-item', { hasText: 'Sources' }).click()
+  await nav(page, 'Sources')
   const mapple = page.locator('.health-row', { hasText: 'Mapple' })
   await expect(mapple.locator('.sec-chip.on')).toHaveText(['Series', 'Movies'])
   await mapple.getByRole('button', { name: 'Anime' }).click()
@@ -725,7 +727,7 @@ test('weekly source check: shown for sources not tested on this PC', async ({ pa
   await page.addInitScript(() => { (window as any).__scan = { at: '2026-11-02T03:20:00Z', results: [{ name: 'Mapple', pkg: 'mapple', lang: 'en', repo: 'r', state: 'ok', detail: '2 streams' }, { name: 'LaMovie', pkg: 'lamovie', lang: 'es', repo: 'r', state: 'dead', detail: 'host unknown' }, { name: 'Partial', pkg: 'partial', lang: 'en', repo: 'r', state: 'blocked', detail: 'list: HTTP 500 Pending Cloudflare challenge at https://partial.test/' }] } })
   await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
   await page.evaluate(() => { (window as any).novelReader.sourceStatus = async () => (window as any).__scan })
-  await page.locator('.sidebar .nav-item', { hasText: 'Sources' }).click()
+  await nav(page, 'Sources')
   await expect(page.locator('.health-row', { hasText: 'Mapple' }).locator('.scan-line')).toContainText('✓ Weekly check')
   await expect(page.locator('.health-row', { hasText: 'Mapple' }).locator('.scan-line')).toContainText('plays videos')
   await expect(page.locator('.health-row', { hasText: 'LaMovie' }).locator('.scan-line.dead')).toContainText('not responding')
@@ -771,7 +773,8 @@ test('video source catalog: language chips like Books', async ({ page }) => {
     { name: 'Aniyomi: Anime-Sama', pkg: 'p.s', apk: 's.apk', lang: 'fr' }
   ]
   await page.route('**/index.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(index) }))
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await nav(page, 'Sources')
   // Repositories and their catalogue are in the closed "Advanced" block.
   await page.locator('.sources-advanced summary').click()
   await page.getByRole('button', { name: 'Load all sources' }).click()
@@ -796,7 +799,8 @@ test('Turkish series pack: installs the sources that have Turkish series (intern
   ]
   await page.route('**/index.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(index) }))
   await page.addInitScript((idx: any[]) => { (window as any).__repoIndex = idx }, index)
-  await openVideo(page, { mode: 'series', 'lastPage:series': 'seriesSources', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await openVideo(page, { mode: 'series', 'lastPage:series': 'series', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await nav(page, 'Sources')
   await page.evaluate(() => { const w = window as any, f = w.novelReader.miwayomiFetch; w.__installs = []; w.novelReader.miwayomiFetch = async (p: string, m?: string, b?: any) => { if (p.startsWith('/api/v1/extensions/repo')) return w.__repoIndex; if (p === '/api/v1/extensions/install') { w.__installs.push(b.apk); return { ok: true } } return f(p, m, b) } })
   await page.getByRole('button', { name: 'Install the Turkish pack' }).click()
   await expect(page.locator('.anime-toast')).toContainText('Source pack ready: 4 sources installed or already available.')
@@ -815,7 +819,8 @@ test('Arabic pack: installs the Arabic film and series sites only', async ({ pag
   ]
   await page.route('**/index.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(index) }))
   await page.addInitScript((idx: any[]) => { (window as any).__repoIndex = idx }, index)
-  await openVideo(page, { mode: 'movies', 'lastPage:movies': 'movieSources', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await openVideo(page, { mode: 'movies', 'lastPage:movies': 'movies', animeRepos: JSON.stringify([{ name: 'Test repo', url: 'https://raw.githubusercontent.com/test/anime-repo/repo/index.min.json', enabled: true }]) })
+  await nav(page, 'Sources')
   await page.evaluate(() => { const w = window as any, f = w.novelReader.miwayomiFetch; w.__installs = []; w.novelReader.miwayomiFetch = async (p: string, m?: string, b?: any) => { if (p.startsWith('/api/v1/extensions/repo')) return w.__repoIndex; if (p === '/api/v1/extensions/install') { w.__installs.push(b.apk); return { ok: true } } return f(p, m, b) } })
   await page.getByRole('button', { name: 'Install the Arabic pack' }).click()
   await expect(page.locator('.anime-toast')).toContainText('Source pack ready: 5 sources installed or already available.')
@@ -868,7 +873,7 @@ test('a source the weekly check finds broken but that works at home is not set a
       return f(p, m, b)
     }
   })
-  await page.locator('.sidebar').getByText('Sources', { exact: true }).click()
+  await nav(page, 'Sources')
   const box = page.locator('.set-aside')
   await expect(box).toContainText('1 source set aside')
   await expect(box).toContainText('AnimeFLV')
@@ -902,7 +907,7 @@ test('sources broken for more than 10 days are set aside from searches, listed i
     }
   })
   // The new weekly check is read: "Gone" works again in one repository, so it is forgotten.
-  await page.locator('.sidebar').getByText('Sources', { exact: true }).click()
+  await nav(page, 'Sources')
   await expect(page.locator('.set-aside')).toContainText('1 source set aside')
   await expect(page.locator('.set-aside')).toContainText('Vostfree')
   await expect(page.locator('.set-aside')).not.toContainText('AnimeFLV')
@@ -914,7 +919,7 @@ test('sources broken for more than 10 days are set aside from searches, listed i
   await expect(page.locator('.resultcard')).toHaveCount(1)
   expect((await page.evaluate(() => (window as any).__searched)).sort()).toEqual(['50', '52', '54'])
   // "Use anyway" brings it back.
-  await page.locator('.sidebar').getByText('Sources', { exact: true }).click()
+  await nav(page, 'Sources')
   await page.locator('.set-aside').getByRole('button', { name: 'Use anyway' }).click()
   await expect(page.locator('.set-aside')).toHaveCount(0)
   await page.locator('.qs-open').click().then(()=>page.locator('.qs-all').click())
@@ -1239,7 +1244,7 @@ test('subtitles stay white (or yellow) on the video in the light theme too', asy
 })
 
 test('Cloudflare protection: Start waits for FlareSolverr, and says why when it stops', async ({ page }) => {
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources', sourcesAdvanced: '1' })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime', sourcesAdvanced: '1' })
   await page.addInitScript(() => {
     const w = window as any; w.__starts = 0
     const iv = setInterval(() => { if (!w.novelReader) return; clearInterval(iv)
@@ -1254,6 +1259,7 @@ test('Cloudflare protection: Start waits for FlareSolverr, and says why when it 
     }, 0)
   })
   await page.goto('/')
+  await nav(page, 'Sources')
   const panel = page.locator('.anime-status', { hasText: 'Cloudflare protection' })
   await expect(panel).toContainText('FlareSolverr is installed but not running.')
   await panel.getByRole('button', { name: 'Start' }).click()
@@ -1268,7 +1274,8 @@ test('Cloudflare protection: Start waits for FlareSolverr, and says why when it 
 
 // A stream that answers with a web page (a blocked or moved video host) is not "working".
 test('video sources: a stream that sends a web page instead of the video is only partly working', async ({ page }) => {
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
+  await nav(page, 'Sources')
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 200, body: '<!DOCTYPE html><html><body>Blocked</body></html>', headers: { 'Content-Type': 'text/html', 'Access-Control-Allow-Origin': '*' } }))
   await page.getByRole('button', { name: 'Test my sources' }).click()
   const mapple = page.locator('.health-row', { hasText: 'Mapple' })
@@ -1280,7 +1287,8 @@ test('video sources: a stream that sends a web page instead of the video is only
 // Every week, by itself: once the app has been open a few minutes, no video playing.
 test('video sources: tested automatically every week, then shown as such; the switch turns it off', async ({ page }) => {
   await page.clock.install()
-  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'animeSources' })
+  await openVideo(page, { mode: 'anime', 'lastPage:anime': 'anime' })
+  await nav(page, 'Sources')
   const clip = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'clip.webm'))
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 206, body: clip.subarray(0, 65536), headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))
   expect(await page.evaluate(() => localStorage.getItem('videoSourceHealthAt'))).toBeNull()

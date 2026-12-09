@@ -24,7 +24,7 @@ test('welcome guide: choosing Series offers the recommended sources in one click
   await expect(page.locator('.welcome h1')).toHaveText('Get your sources')
   // No video engine in this test: the guide says so plainly and lets you go on.
   await page.locator('.welcome-install .primary').click()
-  await expect(page.locator('.welcome-err')).toContainText('You can do it later from Sources')
+  await expect(page.locator('.welcome-err')).toContainText('You can do it later from Settings › Sources')
   await page.locator('.welcome-actions button', { hasText: 'Explore on my own' }).click()
   await expect(page.locator('.mode-switch [aria-selected=true]')).toHaveText('Series')
   await expect(page.locator('.welcome')).toHaveCount(0)

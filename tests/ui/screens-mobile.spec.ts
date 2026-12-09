@@ -28,7 +28,7 @@ for (const [name, w, h] of SIZES) {
     await go('Discover'); await page.waitForTimeout(800); await shot('2-discover')
     if (await page.locator('.m-bottom').isVisible().catch(() => false)) await go('Global Search'); else { await page.locator('.qs-open').click(); await page.locator('.qs-all').click() }
     await page.fill('main input', 'shadow'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); await shot('3-search')
-    await go('Sources'); await shot('4-sources')
+    await go('Settings'); await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await shot('4-sources')
     await go('Settings'); await shot('5-settings')
     await go('Library'); await page.locator('.libtitle').first().click(); await page.waitForTimeout(500); await shot('6-novel')
     await page.locator('.chapterrow').first().click(); await page.waitForTimeout(800); await shot('7-reader')

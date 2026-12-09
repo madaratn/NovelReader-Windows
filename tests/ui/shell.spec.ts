@@ -4,7 +4,7 @@ import { open, nav, novel } from './helpers'
 test('sidebar: modes, active page, remembered page per mode and after restart', async ({ page }) => {
   await open(page)
   // One search: the Search button (Ctrl K) leads to the source search, no second entry.
-  await expect(page.locator('.nav-list .nav-item')).toHaveText(['Library', 'Discover', 'Bookmarks & notes', 'Sources'])
+  await expect(page.locator('.nav-list .nav-item')).toHaveText(['Library', 'Discover', 'Bookmarks & notes']) // (Sources: in Settings)
   await page.locator('.qs-open').click().then(()=>page.locator('.qs-all').click())
   await expect(page.locator('.qs-open')).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveTitle('Global Search · NovelReader')

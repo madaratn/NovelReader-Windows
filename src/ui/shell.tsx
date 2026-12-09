@@ -8,11 +8,12 @@ import{Icon}from'../ui/common'
 // ---- App shell: navigation model, sidebar, shortcuts ---------------------
 export type Mode='books'|'anime'|'series'|'movies'|'music'
 export type NavItem={page:string,label:string,icon:string}
+// The sources of every section are in one place: Settings › Sources (features/settings.tsx).
 export const NAV:Record<Mode,{label:string,icon:string,items:NavItem[]}>={
- books:{label:'Books',icon:'book',items:[{page:'library',label:'Library',icon:'grid'},{page:'discover',label:'Discover',icon:'compass'},{page:'search',label:'Global Search',icon:'search'},{page:'notes',label:'Bookmarks & notes',icon:'bookmark'},{page:'sources',label:'Sources',icon:'plug'}]},
- anime:{label:'Anime',icon:'play',items:[{page:'anime',label:'Anime Library',icon:'grid'},{page:'animeDiscover',label:'Discover',icon:'compass'},{page:'animeSearch',label:'Global Search',icon:'search'},{page:'animeSources',label:'Sources',icon:'plug'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'},{page:'localVideos',label:'Local Videos',icon:'folder'},{page:'archive',label:'Internet Archive',icon:'archive'}]},
- series:{label:'Series',icon:'tv',items:[{page:'series',label:'Series Library',icon:'grid'},{page:'seriesDiscover',label:'Discover',icon:'compass'},{page:'seriesSearch',label:'Global Search',icon:'search'},{page:'seriesSources',label:'Sources',icon:'plug'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'}]},
- movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'movieSources',label:'Sources',icon:'plug'},{page:'downloads',label:'Downloads',icon:'download'}]},
+ books:{label:'Books',icon:'book',items:[{page:'library',label:'Library',icon:'grid'},{page:'discover',label:'Discover',icon:'compass'},{page:'search',label:'Global Search',icon:'search'},{page:'notes',label:'Bookmarks & notes',icon:'bookmark'}]},
+ anime:{label:'Anime',icon:'play',items:[{page:'anime',label:'Anime Library',icon:'grid'},{page:'animeDiscover',label:'Discover',icon:'compass'},{page:'animeSearch',label:'Global Search',icon:'search'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'},{page:'localVideos',label:'Local Videos',icon:'folder'},{page:'archive',label:'Internet Archive',icon:'archive'}]},
+ series:{label:'Series',icon:'tv',items:[{page:'series',label:'Series Library',icon:'grid'},{page:'seriesDiscover',label:'Discover',icon:'compass'},{page:'seriesSearch',label:'Global Search',icon:'search'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'}]},
+ movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'downloads',label:'Downloads',icon:'download'}]},
  // Music (features/music.tsx): it keeps playing in the other sections, from the small player.
  music:{label:'Music',icon:'music',items:[{page:'music',label:'Stations',icon:'radio'},{page:'musicDiscover',label:'Discover',icon:'compass'},{page:'musicLibrary',label:'My music',icon:'grid'},{page:'musicLists',label:'Playlists',icon:'list'}]}
 }
@@ -126,9 +127,9 @@ export function Welcome({lang,onLang,onClose,onStart,onInstall}:{lang:Lang,onLan
    <div className="rs-seg welcome-lang" role="radiogroup" aria-label={t('Language')}>{LANGS.map(l=><button key={l.id} role="radio" aria-checked={lang===l.id} className={lang===l.id?'on':''} onClick={()=>onLang(l.id)}>{l.label}</button>)}</div></>,
   <><h1>{t('What do you want to start with?')}</h1><p>{t('You can switch at any time with the tabs at the top.')}</p>
    <div className="welcome-choices" role="radiogroup" aria-label={t('Section')}>{MODES.map(m=><button key={m} role="radio" aria-checked={choice===m} className={choice===m?'on':''} onClick={()=>{setChoice(m);setInst({state:'idle'})}}><Icon name={NAV[m].icon}/><b>{t(NAV[m].label)}</b><span>{t(WHAT[m])}</span></button>)}</div></>,
-  video?<><h1>{t('Get your sources')}</h1><p>{t('Videos come from sources (sites). Install the recommended ones in one click; you can add or remove some later in Sources.')}</p>
+  video?<><h1>{t('Get your sources')}</h1><p>{t('Videos come from sources (sites). Install the recommended ones in one click; you can add or remove some later in Settings › Sources.')}</p>
    <div className="welcome-install">{inst.state==='done'?<p className="welcome-ok" role="status"><Icon name="check" inline/>{inst.text||t('Sources installed. You are ready.')}</p>:<button className="primary" disabled={inst.state==='busy'} onClick={install}>{inst.state==='busy'?t('Installing…'):t('Install the recommended sources')}</button>}
-   {inst.state==='error'&&<p className="welcome-err" role="alert">{t('The sources could not be installed now. You can do it later from Sources.')}</p>}</div></>
+   {inst.state==='error'&&<p className="welcome-err" role="alert">{t('The sources could not be installed now. You can do it later from Settings › Sources.')}</p>}</div></>
   :choice==='music'?<><h1>{t('You are ready')}</h1><ol className="welcome-steps">
    <li><span>1</span>{t('Start a station: its music is composed on your device.')}</li>
    <li><span>2</span>{t('Add your own audio files in My music.')}</li>
