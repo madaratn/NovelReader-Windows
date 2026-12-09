@@ -8,6 +8,7 @@ import dayjs from 'dayjs'
 import * as htmlparser2 from 'htmlparser2'
 import{FilterTypes,NovelStatus,makeStorage,aes,constants,genreFilter,withGenre}from'./plugin-libs'
 import{challengeKind,staticCookies}from'../lib/site-check'
+import{siteAddress}from'../lib/book-url'
 import{t}from'../i18n'
 
 const UA='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 NovelReader'
@@ -32,22 +33,28 @@ const savePasses=()=>{try{localStorage.setItem('siteChecks',JSON.stringify(passe
 const solving=new Map<string,Promise<boolean>>(),useless=new Map<string,number>()
 const siteCheck=():any=>(globalThis as any).Capacitor?.Plugins?.SiteCheck
 function passFor(host:string):Pass|null{const p=passes[host];return p&&Date.now()-p.at<6*3600e3?p:null}
-async function solve(url:string,strict:boolean):Promise<boolean>{
+async function solve(url:string,strict:boolean,byHand=false):Promise<boolean>{
  const P=siteCheck();if(!P)return false
  const u=new URL(url),host=u.host
- if(Date.now()<(useless.get(host)||0))return false
- if(solving.has(host))return solving.get(host)!
- const job=(async()=>{try{const r=await P.solve({url,show:strict,title:t('Site check: {site}',{site:host}),hint:t('This site checks that you are not a robot. Tick the box if one appears; this window closes by itself afterwards.'),cancel:t('Cancel')});if(r?.ok&&r.cookie){passes[host]={cookie:r.cookie,ua:r.userAgent||UA,at:Date.now()};savePasses();return true}
-  useless.set(host,Date.now()+(strict?3:30)*60e3);return false}catch{return false}finally{setTimeout(()=>solving.delete(host),1500)}})()
+ if(byHand)useless.delete(host)
+ else if(Date.now()<(useless.get(host)||0))return false
+ // (By hand while a check of this site runs, or just after one that did not pass: a new one, shown.)
+ if(solving.has(host)){const r=await solving.get(host)!;if(r||!byHand)return r;solving.delete(host)}
+ const job=(async()=>{try{const r=await P.solve({url,show:strict||byHand,showNow:byHand,title:t('Site check: {site}',{site:host}),hint:t('This site checks that you are not a robot. Tick the box if one appears; this window closes by itself afterwards.'),cancel:t('Cancel')});if(r?.ok&&r.cookie){passes[host]={cookie:r.cookie,ua:r.userAgent||UA,at:Date.now()};savePasses();return true}
+  useless.set(host,Date.now()+(strict?3:30)*60e3);return false}catch{return false}finally{setTimeout(()=>{if(solving.get(host)===job)solving.delete(host)},1500)}})()
  solving.set(host,job);return job}
 export function siteCheckBusy(){return solving.size>0}
+/** The site's check, opened by the person ("Pass the site check"): shown at once. */
+export async function openSiteCheck(url:string):Promise<boolean>{if(!allowedBookUrl(url))return false;return solve(url,true,true)}
 async function rawFetch(url:string,init:any){
  const host=(()=>{try{return new URL(url).host}catch{return''}})(),pass=passFor(host)
  const given=init.headers instanceof Headers?Object.fromEntries(init.headers.entries()):(init.headers||{})
  const headers:any={'User-Agent':pass?.ua||UA,Accept:'*/*','Accept-Language':'*','Sec-Fetch-Mode':'cors',...given}
  if(pass){headers['User-Agent']=pass.ua;const own=Object.keys(headers).find(k=>k.toLowerCase()==='cookie');headers[own||'Cookie']=(own?headers[own]+'; ':'')+pass.cookie}
  return fetch(url,{...init,headers})}
-async function fetchApi(url:string,init:any={}){if(!allowedBookUrl(url))throw Error('Address not allowed for a book source: '+String(url).slice(0,80))
+// (Each answer carries the site's address, not the phone's own one: lib/book-url.ts siteAddress.)
+async function fetchApi(url:string,init:any={}){return siteAddress(await fetchSite(url,init),String(url),location.origin)}
+async function fetchSite(url:string,init:any={}){if(!allowedBookUrl(url))throw Error('Address not allowed for a book source: '+String(url).slice(0,80))
  let r=await rawFetch(url,init)
  if(siteCheck()&&(r.status!==200||Number(r.headers.get('content-length')||0)<12000)){
   let text='';try{text=await r.clone().text()}catch{}

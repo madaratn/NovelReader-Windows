@@ -1,3 +1,11 @@
+## NovelReader 0.67.1
+
+- **Fini le faux « Captcha error » sur le téléphone.** Certaines sources de romans vérifient l'adresse qui leur répond : FreeWebNovel, LibRead, ReadNovelFull, NovelFull, AllNovelFull, Wuxiaworld.site… Sur Android, le téléphone leur répondait avec sa propre adresse, et la source croyait à une vérification anti-robot : « Captcha error, please open in webview » au lieu du chapitre. Elles reçoivent maintenant l'adresse du site.
+- **« Passer la vérification du site ».** Quand un site demande vraiment de prouver que tu n'es pas un robot et que l'appli n'y arrive pas toute seule, l'erreur propose ce bouton. La page du site s'ouvre tout de suite : dans une fenêtre sur PC, par-dessus l'appli sur le téléphone. Coche la case si elle apparaît : la fenêtre se ferme seule et le chapitre s'ouvre.
+- Les pages « Bot Verification » sont maintenant reconnues comme des vérifications anti-robot.
+
+---
+
 ## NovelReader 0.67.0
 
 - **Les genres : Super-héros, Action, Comédie…** Dans les bibliothèques Films, Séries et Anime, les genres suivent maintenant un seul classement, dans le même ordre partout : Super-héros, Action, Aventure, Comédie, Drame, Horreur, Science-fiction… Les sites ne nomment pas les genres de la même façon (« Acción », « Action & Adventure », « كوميدي »…) : l'appli les range sous le même nom, en français. Touche un genre pour ne voir que ses titres.
