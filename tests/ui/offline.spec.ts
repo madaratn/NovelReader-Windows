@@ -1,7 +1,7 @@
 // No internet, and the video engine not answering: every page must end its loading
 // and say what is going on — no endless spinner, no empty page, no crash.
 import { test, expect, type Page } from '@playwright/test'
-import { setup, novel } from './helpers'
+import { setup, novel, openSourcesSettings } from './helpers'
 
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, genres: ['Drama'], shelf: 'completed', addedAt: Date.now() - i * 1000 })
 
@@ -43,6 +43,8 @@ test('without internet, every page says so and stops loading', async ({ page }) 
   page.on('pageerror', e => problems.push('crash: ' + String(e.message).slice(0, 200)))
   await offline(page)
   const go = async (mode: string, p: string) => { await page.evaluate(([m, x]) => { localStorage.setItem('mode', m); localStorage.setItem('lastPage:' + m, x) }, [mode, p]); await page.reload(); await page.locator('main').waitFor() }
+  // (The sources of a section: in Settings › Sources, on that section.)
+  const sources = async (mode: string) => { await go(mode, mode === 'books' ? 'library' : mode); await openSourcesSettings(page) }
   await page.goto('/')
 
   // Books
@@ -53,17 +55,17 @@ test('without internet, every page says so and stops loading', async ({ page }) 
   await go('books', 'search'); await page.locator('main input').first().fill('alpha'); await page.locator('main input').first().press('Enter'); await settled(page, 'books search', problems)
   await go('books', 'discover'); await settled(page, 'books discover › popular', problems)
   for (const tab of ['Latest', 'For you']) { await page.getByRole('tab', { name: tab }).click({ timeout: 3000 }).catch(() => {}); await settled(page, 'books discover › ' + tab, problems) }
-  await go('books', 'sources'); await settled(page, 'book sources', problems)
+  await sources('books'); await settled(page, 'book sources', problems)
 
   // Videos
-  for (const [mode, lib, disc, search, src] of [['anime', 'anime', 'animeDiscover', 'animeSearch', 'animeSources'], ['series', 'series', 'seriesDiscover', 'seriesSearch', 'seriesSources'], ['movies', 'movies', 'movieDiscover', 'movieSearch', 'movieSources']]) {
+  for (const [mode, lib, disc, search] of [['anime', 'anime', 'animeDiscover', 'animeSearch'], ['series', 'series', 'seriesDiscover', 'seriesSearch'], ['movies', 'movies', 'movieDiscover', 'movieSearch']]) {
     await go(mode, lib); await settled(page, mode + ' library', problems)
     await page.locator('.libcard').first().locator('.libcard-cover').click({ timeout: 3000 }).catch(() => {}); await settled(page, mode + ' title page', problems)
     await page.locator('.media-hero .primary').first().click({ timeout: 3000 }).catch(() => {}); await settled(page, mode + ': play', problems)
     await go(mode, disc); await settled(page, mode + ' discover', problems)
     for (const tab of ['Latest', 'Genres', 'For you']) { await page.getByRole('tab', { name: tab }).click({ timeout: 3000 }).catch(() => {}); await settled(page, mode + ' discover › ' + tab, problems) }
     await go(mode, search); await page.locator('main input').first().fill('test'); await page.locator('main input').first().press('Enter'); await settled(page, mode + ' search', problems)
-    await go(mode, src); await settled(page, mode + ' sources', problems)
+    await sources(mode); await settled(page, mode + ' sources', problems)
   }
   await go('anime', 'calendar'); await settled(page, 'calendar', problems)
   expect(problems, problems.join('\n')).toEqual([])

@@ -14,7 +14,10 @@ for (const [w, min] of [[390, 44], [1280, 24]] as const) test(`controls are at l
   await page.getByRole('button', { name: /Continue · Ch\./ }).first().click(); await page.locator('.readerpage').waitFor(); await scan('reader')
   // The reader's panels: settings (Aa), read aloud, translation, find.
   for (const [name, sel] of [['reading settings', '.readersettings-btn'], ['read aloud', '.tts-toggle'], ['translation', '.translate-more'], ['find', '.find-toggle']]) { await page.locator(sel).click(); await scan('reader › ' + name); await page.locator(sel).click() }
-  for (const [m, p] of [['books', 'discover'], ['books', 'sources'], ['anime', 'anime'], ['anime', 'animeSources'], ['anime', 'calendar']]) { await page.evaluate(([a, b]) => { localStorage.setItem('mode', a); localStorage.setItem('lastPage:' + a, b) }, [m, p]); await page.reload(); await page.locator('main').waitFor(); await scan(p) }
+  for (const [m, p] of [['books', 'discover'], ['anime', 'anime'], ['anime', 'calendar']]) { await page.evaluate(([a, b]) => { localStorage.setItem('mode', a); localStorage.setItem('lastPage:' + a, b) }, [m, p]); await page.reload(); await page.locator('main').waitFor(); await scan(p) }
   await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') }); await page.reload(); await openSettings(page); await scan('settings')
+  // Settings › Sources: the books' sources and the anime sources
+  await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await scan('settings › sources (books)')
+  await page.locator('.sources-kinds [role=tab]', { hasText: 'Anime' }).click(); await scan('settings › sources (anime)')
   expect(small, JSON.stringify(small, null, 1)).toEqual({})
 })

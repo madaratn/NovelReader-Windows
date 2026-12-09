@@ -9,10 +9,10 @@ import { allProblems, popupProblems, themeDifferences, tourOverlays, SIZES, open
 const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, thumbnail: '', episodes: kind === 'movie' ? 1 : 8, genres: ['Drama', 'Mystery'], addedAt: Date.now() - i * 3600_000 })
 const PAGES: [string, string][] = [
-  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'sources'], ['books', 'notes'],
-  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
-  ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'], ['series', 'seriesSources'],
-  ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'movieSources'], ['movies', 'localVideos'], ['movies', 'archive'],
+  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'notes'],
+  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'calendar'], ['anime', 'downloads'],
+  ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'],
+  ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'localVideos'], ['movies', 'archive'],
   ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 
@@ -70,6 +70,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     const tabs = page.locator('.settings-tabs [role=tab]')
     await tabs.first().waitFor()
     for (let i = 0; i < await tabs.count(); i++) { await tabs.nth(i).click(); await check('settings › ' + (await tabs.nth(i).innerText()).trim()) }
+    // Settings › Sources: the sources of each section
+    await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click()
+    const kinds = page.locator('.sources-kinds [role=tab]')
+    for (let i = 0; i < await kinds.count(); i++) { await kinds.nth(i).click(); await page.waitForTimeout(300); await check('settings › sources › ' + (await kinds.nth(i).innerText()).trim()) }
     // Menus, panels and dialogs of the library
     await page.reload(); await page.locator('.libcard').first().waitFor(); await tourOverlays(page, check)
     // History and Your year

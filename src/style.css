@@ -2469,3 +2469,12 @@ a.mu-act{text-decoration:none}
 .source-picker .source-trouble{flex:1 1 100%;margin:0 0 8px}
 .lib-trouble .linkbtn{min-height:24px}
 .app.phone .lib-trouble .linkbtn{min-height:44px}
+/* Settings › Sources (features/settings.tsx): one place for the sources of the four sections. */
+.settings-seg.sources-kinds{align-self:start;justify-self:start;min-width:0}
+.sources-kinds button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sources-kinds button .icon{width:16px;height:16px}
+.sources-kind-panel{display:grid;gap:16px;min-width:0}
+.sources-kind-panel>.panel,.sources-kind-panel>section,.sources-kind-panel>details{margin:0}
+.sources-intro{margin:0;color:var(--text-3)}
+main .sources-kind-panel>h2.sources-block{margin:12px 0 -4px}
+.app.phone .settings-seg.sources-kinds{justify-self:stretch}

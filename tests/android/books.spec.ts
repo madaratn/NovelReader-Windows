@@ -5,6 +5,7 @@ import { quietCatalogues } from './catalogues'
 import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
+import { openSettings } from '../layout-audit'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
 
@@ -114,7 +115,11 @@ test('Android: search with no video source points to Sources', async ({ page }) 
   await expect(page.locator('main')).not.toContainText('Choose at least one language.')
   await page.locator('.no-source').getByRole('button', { name: 'Open Sources' }).click()
   await expect(page.locator('.no-source')).toHaveCount(0)
-  await expect(page.locator('main h1')).toContainText('Video sources')
+  // Settings › Sources, on Anime (the section of the search)
+  await expect(page.locator('main h1')).toHaveText('Settings')
+  await expect(page.locator('.settings-tabs [role=tab][aria-selected=true]')).toHaveText('Sources')
+  await expect(page.locator('.sources-kinds [role=tab][aria-selected=true]')).toHaveText('Anime')
+  await expect(page.locator('.sources-intro')).toHaveText('The sites your anime come from.')
 })
 
 test('Android: a video site behind a Cloudflare check: the app waits while the engine checks it, then gives up as usual', async ({ page }) => {
@@ -1102,10 +1107,13 @@ test('Android: download the rest of the season, on Wi-Fi only', async ({ page })
 
 test('Android: Video sources › Advanced stays inside the screen (long repository addresses)', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('mode', 'anime'); localStorage.setItem('lastPage:anime', 'animeSources'); localStorage.setItem('sourcesAdvanced', '1')
+    localStorage.setItem('mode', 'anime'); localStorage.setItem('lastPage:anime', 'anime'); localStorage.setItem('sourcesAdvanced', '1')
     localStorage.setItem('animeRepos', JSON.stringify([{ name: 'Yūzōnō', url: 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json', enabled: true }, { name: 'salmanbappi', url: 'https://raw.githubusercontent.com/salmanbappi/extensions-repository-with-a-very-long-name/main/index.min.json', enabled: true }]))
   })
   await page.goto('/')
+  // Settings › Sources (the section in use: Anime), under More
+  await openSettings(page)
+  await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click()
   await expect(page.locator('.sources-advanced-body')).toBeVisible()
   const over = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth

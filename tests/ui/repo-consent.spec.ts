@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test'
-import { setup } from './helpers'
+import { setup, openSourcesSettings } from './helpers'
 
 // Video extensions are programs that run in the engine: a repository NovelReader does not
 // know is added only once the person agrees, and stays marked as added by them.
 test('a video repository NovelReader does not know: said plainly, added only once agreed, marked', async ({ page }) => {
-  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'animeSources', sourcesAdvanced: '1' } })
+  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'anime', sourcesAdvanced: '1' } })
   await page.addInitScript(() => { const iv = setInterval(() => { const w = window as any; if (!w.novelReader) return; clearInterval(iv); w.novelReader.miwayomiStatus = async () => ({ online: true }); w.novelReader.miwayomiFetch = async () => [] }, 0) })
   await page.goto('/')
+  await openSourcesSettings(page)
   const rows = page.locator('.repo-row')
   await expect(rows).toHaveCount(3)
   await expect(page.locator('.repo-custom')).toHaveCount(0) // the repositories NovelReader starts with
@@ -38,10 +39,11 @@ test('the known repositories say what they hold; MSR is off by default, once, th
   const MSR = 'https://raw.githubusercontent.com/msrofficial/anime-repo/repo/index.min.json'
   const YUZONO = 'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json'
   // A list saved by an older version, with MSR on.
-  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'animeSources', sourcesAdvanced: '1',
+  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'anime', sourcesAdvanced: '1',
     animeRepos: JSON.stringify([{ name: 'Yūzōnō', url: YUZONO, enabled: true }, { name: 'MSR', url: MSR, enabled: true }]) } })
   await page.addInitScript(() => { const iv = setInterval(() => { const w = window as any; if (!w.novelReader) return; clearInterval(iv); w.novelReader.miwayomiStatus = async () => ({ online: true }); w.novelReader.miwayomiFetch = async () => [] }, 5) })
   await page.goto('/')
+  await openSourcesSettings(page)
   const rows = page.locator('.repo-row')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(0).locator('.repo-note')).toHaveText('About 250 sources, the most in French and Arabic. Its code is public and built automatically.')
@@ -54,5 +56,6 @@ test('the known repositories say what they hold; MSR is off by default, once, th
   // Turned back on by the person: it stays on.
   await msr.check()
   await page.reload()
+  await openSourcesSettings(page)
   await expect(page.locator('.repo-row').nth(1).getByRole('checkbox')).toBeChecked()
 })

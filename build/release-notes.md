@@ -1,3 +1,12 @@
+## NovelReader 0.70.0
+
+- **Toutes les sources au même endroit : Réglages › Sources.** Livres, Anime, Séries et Films y ont chacun leur onglet. Tu y retrouves tout ce qui était dans « Sources » : les packs à installer, tes sources installées et leur test, les mises à jour, et la partie Avancé (moteur vidéo, protection Cloudflare, dépôts).
+- L'entrée « Sources » a quitté le menu de chaque section. Quand tu ouvres Réglages › Sources, c'est l'onglet de la section où tu es qui s'affiche : Anime si tu es dans Anime, Films si tu es dans Films…
+- Les boutons qui menaient aux sources y mènent toujours, sur le bon onglet : une recherche sans source, des mises à jour de sources disponibles, et maintenant aussi Découvrir quand aucune source n'est installée.
+- Sur le téléphone, la place libérée en bas de l'écran va au Calendrier (Anime et Séries) et aux Téléchargements (Films).
+
+---
+
 ## NovelReader 0.69.0
 
 - **Tes listes à toi.** Fais des listes comme « Marvel » ou « À voir avec mon cousin », avec des films, des séries, des animes et des romans ensemble. Pour y mettre un titre :

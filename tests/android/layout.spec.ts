@@ -9,10 +9,10 @@ const NOTES = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/relea
 const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, addedAt: Date.now() - i * 3600_000 })
 const PAGES: [string, string][] = [
-  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'sources'], ['books', 'notes'],
-  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'animeSources'], ['anime', 'calendar'], ['anime', 'downloads'],
-  ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'], ['series', 'seriesSources'],
-  ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'movieSources'], ['movies', 'localVideos'],
+  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'notes'],
+  ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'calendar'], ['anime', 'downloads'],
+  ['series', 'series'], ['series', 'seriesDiscover'], ['series', 'seriesSearch'],
+  ['movies', 'movies'], ['movies', 'movieDiscover'], ['movies', 'movieSearch'], ['movies', 'localVideos'],
   ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
 ]
 
@@ -51,6 +51,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 412, height: 915 }
     }
     const extra = async (name: string, go: () => Promise<any>) => { await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'library') }); await page.reload(); await go(); await page.waitForTimeout(300); const p = await problems(); if (p.length) { found[name] = p; console.log('LAYOUT ' + viewport.width + ' | ' + name + ' | ' + p.join(' ; ')) } }
     await extra('settings', () => openSettings(page))
+    // Settings › Sources, each section
+    for (const kind of ['Books', 'Anime', 'Series', 'Movies']) await extra('settings › sources › ' + kind, async () => { await openSettings(page); await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click(); await page.locator('.sources-kinds [role=tab]', { hasText: kind }).click(); await page.waitForTimeout(300) })
     await extra('history', () => openHistory(page))
     await extra('your year', () => openYear(page))
     await extra('my lists', () => openLists(page))

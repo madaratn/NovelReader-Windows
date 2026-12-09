@@ -1,7 +1,7 @@
 // Settings of a video source (its extension's own: language, address of the site, options),
 // opened under the source in Sources › Installed sources, read and saved by the engine.
 import { test, expect, type Page } from '@playwright/test'
-import { setup } from './helpers'
+import { setup, openSourcesSettings } from './helpers'
 
 const PREFS = [
   { key: 'preferred_lang', title: 'Langue préférée', summary: '%s', type: 'list', value: 'vostfr', values: ['vostfr', 'vf'], labels: ['VOSTFR', 'VF'] },
@@ -12,7 +12,7 @@ const PREFS = [
 ]
 
 async function open(page: Page, prefs: 'ok' | 'none' | 'old') {
-  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'animeSources' } })
+  await setup(page, { storage: { mode: 'anime', 'lastPage:anime': 'anime' } })
   await page.addInitScript((prefs: string) => {
     const w = window as any, base = w.novelReader
     w.__posted = []
@@ -32,6 +32,7 @@ async function open(page: Page, prefs: 'ok' | 'none' | 'old') {
   }, prefs)
   await page.addInitScript((list: any[]) => { (window as any).__prefs = list }, PREFS)
   await page.goto('/')
+  await openSourcesSettings(page)
   await expect(page.locator('.source-health')).toBeVisible()
 }
 const posted = (page: Page) => page.evaluate(() => (window as any).__posted)
