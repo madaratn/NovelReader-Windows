@@ -106,12 +106,14 @@ export function readHealth():Record<string,Health>{try{return JSON.parse(lsGet('
 export let healthCache:Record<string,Health>|null=null,healthTimer:any=null
 export function recordHealth(id:string,ok:boolean,ms?:number){noteBookResult(id,ok);healthCache=healthCache||readHealth();healthCache[id]={ok,at:Date.now(),ms};clearTimeout(healthTimer);healthTimer=setTimeout(()=>{lsSet('sourceHealth',JSON.stringify(healthCache));healthCache=null},300)}
 export async function probeSource(plugin:Plugin):Promise<Health>{const t0=Date.now();try{await Promise.race([window.novelReader.searchPlugin(plugin,'the'),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),15000))]);const h={ok:true,at:Date.now(),ms:Date.now()-t0};recordHealth(plugin.id,true,h.ms);return h}catch{recordHealth(plugin.id,false);return{ok:false,at:Date.now()}}}
-export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error}:{plugins:Plugin[],ensurePlugins:()=>Promise<Plugin[]>,onRefresh:()=>void,refreshing:boolean,error:string}){
+// (embedded: in Settings › Sources, which has the title and the words above it.)
+export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error,embedded}:{plugins:Plugin[],ensurePlugins:()=>Promise<Plugin[]>,onRefresh:()=>void,refreshing:boolean,error:string,embedded?:boolean}){
  const[filter,setFilter]=useState(''),[state,setState]=useState<'all'|'ok'|'bad'|'untested'>('all'),[health,setHealth]=useState<Record<string,Health>>(readHealth),[testing,setTesting]=useState<Record<string,boolean>>({}),[bulk,setBulk]=useState<{done:number,total:number}|null>(null)
  const cancel=useRef(0),[,bumpAside]=useState(0)
  useEffect(()=>{const f=()=>bumpAside(x=>x+1);window.addEventListener('nr-book-scan',f);loadBookStatus().catch(()=>{});return()=>window.removeEventListener('nr-book-scan',f)},[])
  const aside=plugins.filter(p=>bookSetAside(p.id))
- useEffect(()=>{if(!plugins.length)ensurePlugins().catch(()=>{});const iv=setInterval(()=>setHealth(readHealth()),2000);return()=>{clearInterval(iv);cancel.current++}},[])
+ // (The list is asked for when the page opens: a failure shows as "Repository error", not as an endless wait.)
+ useEffect(()=>{if(!plugins.length){if(embedded)onRefresh();else ensurePlugins().catch(()=>{})}const iv=setInterval(()=>setHealth(readHealth()),2000);return()=>{clearInterval(iv);cancel.current++}},[])
  const statusOf=(p:Plugin)=>{const h=health[p.id];return !h?'untested':h.ok?'ok':'bad'}
  const myLangs:string[]=(()=>{try{const x=JSON.parse(lsGet('searchLangs')||'null');if(Array.isArray(x))return x}catch{}return [...new Set(plugins.map(p=>String(p.lang||'?')))].filter(preferredLang)})()
  const q=filter.trim().toLowerCase()
@@ -123,7 +125,7 @@ export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error}:{
   await Promise.all(Array.from({length:8},worker));if(token===cancel.current)setBulk(null)}
  const host=(u:string)=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return u||''}}
  return <>
-  <header><div><h1>{t('Sources')}</h1><p>{t('The sites the search looks in. Nothing to install: here you see which ones work.')}</p></div></header>
+  {!embedded&&<header><div><h1>{t('Sources')}</h1><p>{t('The sites the search looks in. Nothing to install: here you see which ones work.')}</p></div></header>}
   <div className="sources-actions">
    {bulk?<button className="stopbtn" onClick={()=>{cancel.current++;setBulk(null);setTesting({})}}>{t('Stop')} · {bulk.done}/{bulk.total}</button>:<button className="primary" disabled={!plugins.length} onClick={testMine}>{t('Test the sources in my languages ({n})',{n:plugins.filter(p=>myLangs.includes(String(p.lang||'?'))).length})}</button>}
    <button onClick={onRefresh} disabled={refreshing}>{refreshing?t('Refreshing…'):t('Refresh the list')}</button>

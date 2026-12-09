@@ -176,10 +176,20 @@ export async function fakeSpeech(page: Page) {
 
 // Downloads, Local Videos and Internet Archive are tabs of the "Files" entry when a mode has several.
 export const nav = async (page: Page, label: string) => {
+  // The sources of every section are in Settings › Sources (the section in use is shown first).
+  if (label === 'Sources') return openSourcesSettings(page)
   const item = page.locator('.sidebar .nav-item', { hasText: label })
   if (['Downloads', 'Local Videos', 'Internet Archive'].includes(label) && !(await item.count())) {
     await page.locator('.sidebar .nav-item', { hasText: 'Files' }).click()
     return page.locator('.files-tabs [role=tab]', { hasText: label }).click()
   }
   return item.click()
+}
+
+/** Settings › Sources, on the kind of the section in use (or [kind]: Books, Anime, Series, Movies). */
+export async function openSourcesSettings(page: Page, kind?: string) {
+  await page.locator('aside.sidebar .nav-item.subtle').last().click() // (Settings, the last one)
+  await page.locator('.settings-tabs [role=tab]', { hasText: /^Sources$/ }).click()
+  if (kind) await page.locator('.sources-kinds [role=tab]', { hasText: kind }).click()
+  await page.locator('.sources-kind-panel').waitFor()
 }

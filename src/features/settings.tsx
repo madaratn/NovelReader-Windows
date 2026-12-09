@@ -13,7 +13,7 @@ import type{FolderSync}from'./sync'
 import{t,plural,LANGS}from'../i18n'
 import type{Lang}from'../i18n'
 import{fmtDateTime,fmtUnit,lsGet,lsSet}from'../lib/util'
-import{Help,NoticeText}from'../ui/common'
+import{Help,NoticeText,Icon}from'../ui/common'
 import{ReportPanel}from'./report'
 import{ProfilesPanel}from'./profiles'
 import{AniListPanel}from'./anilist'
@@ -50,9 +50,25 @@ export async function applyBackup(payload:BackupPayload){
 
 export type ImportResult={added:number,exists:number,skipped:number,unknown:string[]}
 // Settings in five tabs (one shown at a time). The last tab opened is kept.
-export const SETTINGS_TABS=[{id:'general',label:'General'},{id:'library',label:'Library & sync'},{id:'notifications',label:'Notifications'},{id:'video',label:'Video'},{id:'about',label:'About'}] as const
+export const SETTINGS_TABS=[{id:'general',label:'General'},{id:'sources',label:'Sources'},{id:'library',label:'Library & sync'},{id:'notifications',label:'Notifications'},{id:'video',label:'Video'},{id:'about',label:'About'}] as const
 export type SettingsTab=typeof SETTINGS_TABS[number]['id']
-export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportLNReader,onShowLibrary,sync}:{lang:Lang,onLang:(l:Lang)=>void,onWelcome:()=>void,onShortcuts?:()=>void,update:UpdateStatus|null,onImportLNReader:()=>Promise<ImportResult|null>,onShowLibrary:()=>void,sync?:FolderSync}){
+// Settings › Sources: the sources of the four sections in one place (the books' sources and the
+// video sources of anime, series and films). What each one shows comes from the app (main.tsx).
+export type SourcesKind='books'|'anime'|'series'|'movies'
+export const SOURCES_KINDS:SourcesKind[]=['books','anime','series','movies']
+export type SourcesTab={kind:SourcesKind,onKind:(k:SourcesKind)=>void,render:(k:SourcesKind)=>React.ReactNode}
+const KIND_ICON:Record<SourcesKind,string>={books:'book',anime:'play',series:'tv',movies:'film'}
+const kindLabel=(k:SourcesKind)=>k==='books'?t('Books'):k==='anime'?t('Anime'):k==='series'?t('Series'):t('Movies')
+const kindIntro=(k:SourcesKind)=>k==='books'?t('The sites the search looks in. Nothing to install: here you see which ones work.'):k==='anime'?t('The sites your anime come from.'):k==='series'?t('The sites your series come from.'):t('The sites your films come from.')
+function SourcesSettings({kind,onKind,render}:SourcesTab){
+ return <>
+  <div className="rs-seg settings-seg sources-kinds" role="tablist" aria-label={t('Sources by section')}>{SOURCES_KINDS.map(k=><button key={k} role="tab" id={'skind-'+k} aria-selected={kind===k} aria-controls="sources-kind-panel" className={kind===k?'on':''} onClick={()=>onKind(k)}><Icon name={KIND_ICON[k]} inline/>{kindLabel(k)}</button>)}</div>
+  <div className="sources-kind-panel" id="sources-kind-panel" role="tabpanel" aria-labelledby={'skind-'+kind}>
+   <p className="sources-intro">{kindIntro(kind)}</p>
+   {render(kind)}
+  </div>
+ </>}
+export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportLNReader,onShowLibrary,sync,sources}:{lang:Lang,onLang:(l:Lang)=>void,onWelcome:()=>void,onShortcuts?:()=>void,update:UpdateStatus|null,onImportLNReader:()=>Promise<ImportResult|null>,onShowLibrary:()=>void,sync?:FolderSync,sources?:SourcesTab}){
  const[imp,setImp]=useState<ImportResult|null>(null),[impBusy,setImpBusy]=useState(false),[usage,setUsage]=useState<{bytes:number,chapters:number,novels:number}|null>(null),[clearConfirm,setClearConfirm]=useState(false)
  useEffect(()=>{window.novelReader.offlineUsage?.().then(setUsage).catch(()=>{})},[])
  const[theme,setTheme]=useState<ThemePref>(getThemePref),version=useAppVersion(),[notify,setNotify]=useState(()=>lsGet('notifyNewChapters')!=='0'),[autoEp,setAutoEp]=useState(()=>lsGet('autoCheckEpisodes')!=='0'),[notifyEp,setNotifyEp]=useState(()=>lsGet('notifyNewEpisodes')!=='0'),[keepOn,setKeepOn]=useState(()=>lsGet('runInBackground')!=='0'),[atLogin,setAtLogin]=useState(()=>lsGet('startWithWindows')==='1')
@@ -92,6 +108,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
   <ProfilesPanel/>
   <TvSettings/>
   </>}
+  {on('sources')&&sources&&<SourcesSettings {...sources}/>}
   {on('library')&&<>
   {(!android||typeof (window.novelReader as any).backupExport==='function')&&<section className="panel settings-block backup-block"><h2>{t('Backup and restore')}</h2>
    <Help text={t('Your library, reading progress and preferences are stored on this PC. Export a backup file to keep them safe or to move them to another computer.')}/>

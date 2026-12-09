@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { setup } from './helpers'
+import { setup, openSourcesSettings } from './helpers'
 
 // Tunisian TV: the series of Tunisian channels' official YouTube channels, served by
 // the app from the published catalog (faked here), played in YouTube's own player.
@@ -19,8 +19,9 @@ test('Tunisian TV: turned on in one click (no key), found in Global Search, epis
     return r.fulfill({ status: 404, body: '' })
   })
   await page.route('https://www.youtube-nocookie.com/**', r => r.fulfill({ contentType: 'text/html', body: '<html><body style="background:#000;color:#fff">YouTube player</body></html>' }))
-  await setup(page, { storage: { mode: 'series', 'lastPage:series': 'seriesSources', 'mediaLangs:Series': JSON.stringify(['en']) } })
+  await setup(page, { storage: { mode: 'series', 'lastPage:series': 'series', 'mediaLangs:Series': JSON.stringify(['en']) } })
   await page.goto('/')
+  await openSourcesSettings(page)
   const row = page.locator('.tntv-row')
   await expect(row).toContainText('Tunisian TV (official YouTube channels)')
   await expect(row.locator('input')).toHaveCount(0)
