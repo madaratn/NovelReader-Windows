@@ -148,16 +148,15 @@ test('Android: a video site behind a Cloudflare check: the app waits while the e
 })
 
 // In-app updates: a newer APK on GitHub is downloaded in the background, then
-// "Install" opens Android's installer (native Updater plugin, faked here).
+// "Install" opens Android's installer (native Updater plugin, faked here). The latest version is
+// read from the checksum file of the latest release (github.com's downloads: no hourly limit);
+// the GitHub API, here at its hourly limit as on a phone network many phones share, is not needed.
 test('Android: update found on GitHub, downloaded, Install opens the installer', async ({ page }) => {
-  await page.route('https://api.github.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([
-    { tag_name: 'source-status', assets: [{ name: 'source-status.json' }] },
-    { tag_name: 'v99.0.0', assets: [{ name: 'NovelReader-Setup-99.0.0.exe', browser_download_url: 'https://x/y.exe', size: 1 }, { name: 'NovelReader-99.0.0.apk', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234 }, { name: 'SHA256SUMS-android.txt', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', size: 89 }] },
-    { tag_name: 'v0.1.0', assets: [{ name: 'NovelReader-0.1.0.apk', browser_download_url: 'https://x/old.apk', size: 1 }] },
-  ]) }))
+  let api = 0
+  await page.route('https://api.github.com/**', r => { api++; return r.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"API rate limit exceeded"}' }) })
   // The checksums published with the release: the download is checked against them.
   const SHA = 'ab'.repeat(32)
-  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', r => r.fulfill({ contentType: 'text/plain', body: SHA + '  NovelReader-99.0.0.apk\n' }))
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/latest/download/SHA256SUMS-android.txt', r => r.fulfill({ contentType: 'text/plain', body: SHA + '  NovelReader-99.0.0.apk\n' }))
   await page.addInitScript(() => {
     const w = window as any
     w.__updater = { downloads: [] as any[], installs: 0 }
@@ -181,9 +180,32 @@ test('Android: update found on GitHub, downloaded, Install opens the installer',
   await expect(page.locator('.update-banner')).toBeInViewport()
   await expect(page.locator('main')).toContainText('Version 99.0.0 is downloaded: tap Install, Android asks you to confirm.')
   await expect(page.locator('main')).not.toContainText('idle for 15 minutes')
-  expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234, sha256: SHA }])
+  expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 0, sha256: SHA }])
+  expect(api).toBe(0)
   await page.locator('.update-banner').getByRole('button', { name: 'Install' }).click()
   await expect.poll(() => page.evaluate(() => (window as any).__updater.installs)).toBe(1)
+})
+
+// The latest release's file cannot be read (a release without the Android build, GitHub down…):
+// the GitHub API's list is used instead.
+test('Android: update check falls back to the GitHub API when the latest release names no APK', async ({ page }) => {
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/latest/download/SHA256SUMS-android.txt', r => r.fulfill({ status: 404, body: 'Not Found' }))
+  await page.route('https://api.github.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([
+    { tag_name: 'source-status', assets: [{ name: 'source-status.json' }] },
+    { tag_name: 'v99.0.0', assets: [{ name: 'NovelReader-99.0.0.apk', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234 }, { name: 'SHA256SUMS-android.txt', browser_download_url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', size: 89 }] },
+  ]) }))
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/SHA256SUMS-android.txt', r => r.fulfill({ contentType: 'text/plain', body: 'ef'.repeat(32) + '  NovelReader-99.0.0.apk\n' }))
+  await page.addInitScript(() => {
+    const w = window as any
+    w.__updater = { downloads: [] as any[] }
+    w.Capacitor.Plugins = { Updater: { addListener: () => ({ remove() {} }), download: async (o: any) => { w.__updater.downloads.push(o) }, install: async () => ({ started: true }), canInstall: async () => ({ allowed: true }) } }
+  })
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'More' }).click()
+  await page.locator('.m-sheet').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('main').getByRole('button', { name: 'Check for updates' }).click()
+  await expect(page.locator('.update-banner')).toContainText('99.0.0')
+  expect(await page.evaluate(() => (window as any).__updater.downloads)).toEqual([{ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/v99.0.0/NovelReader-99.0.0.apk', size: 1234, sha256: 'ef'.repeat(32) }])
 })
 
 // Beta releases are opt-in. Switching back to stable must invalidate any queued
@@ -201,6 +223,8 @@ test('Android: beta channel is opt-in, persistent and can be turned off safely',
     ])})
   })
   await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/*/SHA256SUMS-android.txt',r=>{const v=/download\/v([\d.]+)\//.exec(r.request().url())![1];return r.fulfill({contentType:'text/plain',body:'cd'.repeat(32)+'  NovelReader-'+v+'.apk\n'})})
+  // (the stable channel reads the latest release's checksum file, without the API)
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/latest/download/SHA256SUMS-android.txt',r=>r.fulfill({contentType:'text/plain',body:'cd'.repeat(32)+'  NovelReader-99.0.0.apk\n'}))
   await page.addInitScript(()=>{
     const w=window as any
     w.__updater={downloads:[] as any[],installs:0}
@@ -230,7 +254,7 @@ test('Android: beta channel is opt-in, persistent and can be turned off safely',
   expect(await page.evaluate(()=>localStorage.getItem('androidBetaUpdates'))).toBe('0')
   await page.locator('.update-banner').getByRole('button',{name:'Install'}).click()
   expect(await page.evaluate(()=>(window as any).__updater.installs)).toBe(1)
-  expect(requests).toBeGreaterThanOrEqual(3)
+  expect(requests).toBeGreaterThanOrEqual(1) // (the beta channel asks the API; the stable one does not)
 
   await page.reload()
   await page.locator('.m-bottom').getByRole('button',{name:'More'}).click()
