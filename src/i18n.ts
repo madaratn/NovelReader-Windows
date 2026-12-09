@@ -1090,6 +1090,8 @@ const FR: Record<string, string> = {
   'Popular on AniList. “Find” looks for the title on your sources.': 'Populaires sur AniList. « Trouver » cherche le titre sur tes sources.',
   'Popular on IMDb (Cinemeta catalogue). “Find” looks for the title on your sources.': 'Populaires sur IMDb (catalogue Cinemeta). « Trouver » cherche le titre sur tes sources.',
   'The list of this genre could not be loaded ({e}). Check your internet connection and try again.': 'La liste de ce genre n\'a pas pu être chargée ({e}). Vérifie ta connexion internet et réessaie.',
+  'Pass the site check': 'Passer la vérification du site',
+  'The site check did not pass. Try again in a moment, or read this novel from another source.': 'La vérification du site n’a pas abouti. Réessaie dans un moment, ou lis ce roman sur une autre source.',
   'Superhero': 'Super-héros',
   'Martial Arts': 'Arts martiaux',
   'School': 'École',

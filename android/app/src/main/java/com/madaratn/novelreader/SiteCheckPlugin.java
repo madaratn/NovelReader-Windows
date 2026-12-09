@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 @CapacitorPlugin(name = "SiteCheck")
 public class SiteCheckPlugin extends Plugin {
     private static final Pattern CHALLENGE = Pattern.compile(
-        "just a moment|attention required|un instant|un momento|einen moment|ddos-guard|security check|checking your browser|please wait|making sure you|loading|redirecting|проверка",
+        "just a moment|attention required|un instant|un momento|einen moment|ddos-guard|security check|checking your browser|please wait|making sure you|loading|redirecting|^\\s*bot verification\\s*$|проверка",
         Pattern.CASE_INSENSITIVE);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean busy = false;
@@ -50,13 +50,15 @@ public class SiteCheckPlugin extends Plugin {
         if (busy) { JSObject r = new JSObject(); r.put("ok", false); r.put("busy", true); call.resolve(r); return; }
         busy = true;
         final boolean show = call.getBoolean("show", true);
+        // showNow: asked by the person ("Pass the site check"): shown at once, three minutes.
+        final boolean showNow = call.getBoolean("showNow", false);
         final String title = call.getString("title", "Site check");
         final String hint = call.getString("hint", "This site checks that you are not a robot. Tick the box if one appears.");
         final String cancelText = call.getString("cancel", "Cancel");
-        main.post(() -> run(call, url, show, title, hint, cancelText));
+        main.post(() -> run(call, url, show, showNow, title, hint, cancelText));
     }
 
-    private void run(PluginCall call, String url, boolean show, String title, String hint, String cancelText) {
+    private void run(PluginCall call, String url, boolean show, boolean showNow, String title, String hint, String cancelText) {
         final ViewGroup root = getActivity().findViewById(android.R.id.content);
         final LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(LinearLayout.VERTICAL);
@@ -132,7 +134,7 @@ public class SiteCheckPlugin extends Plugin {
             String title2 = web.getTitle();
             boolean loading = web.getProgress() < 100;
             if (!loading && title2 != null && !title2.isEmpty() && !title2.startsWith("http") && !CHALLENGE.matcher(title2).find()) { finish.accept(true); return; }
-            if (!shown[0] && show && waited > 12000) {
+            if (!shown[0] && show && (showNow || waited > 12000)) {
                 // Still on the check page: it probably wants a click.
                 shown[0] = true;
                 head.setVisibility(View.VISIBLE);
@@ -140,11 +142,11 @@ public class SiteCheckPlugin extends Plugin {
                 box.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 box.bringToFront();
             }
-            if (waited > (show ? 120000 : 25000)) { finish.accept(false); return; }
+            if (waited > (showNow ? 180000 : show ? 120000 : 25000)) { finish.accept(false); return; }
             main.postDelayed(tick[0], 700);
         };
         web.loadUrl(url);
-        main.postDelayed(tick[0], 1200);
+        main.postDelayed(tick[0], showNow ? 0 : 1200);
     }
 
     private int dp(int v) { return (int) (v * getContext().getResources().getDisplayMetrics().density); }

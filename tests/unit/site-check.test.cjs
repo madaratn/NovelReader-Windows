@@ -23,3 +23,11 @@ test('a fixed cookie set by a small check page is read (both copies agree); comp
     assert.deepEqual(f('<p>nothing here</p>'), [])
   }
 })
+
+test('a "Bot Verification" page is a check that may want a click (both copies agree)', () => {
+  const h = { get: () => null }
+  const page = '<!doctype html><html><head><title>Bot Verification</title></head><body><div class="captcha">Verify you are human</div></body></html>'
+  assert.equal(challengeKind(200, h, page), 'strict')
+  assert.equal(m.exports.challengeKind(200, h, page), 'strict')
+  assert.equal(challengeKind(200, h, '<title>Chapter 12: Bot Verification Protocol</title>' + 'x'.repeat(20000)), '') // a chapter called so
+})
