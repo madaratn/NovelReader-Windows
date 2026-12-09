@@ -1,3 +1,9 @@
+## NovelReader 0.67.2
+
+- **Les mises à jour Android ne bloquent plus sur « GitHub HTTP 403 ».** Le téléphone demandait les nouvelles versions à l'API de GitHub, qui n'accepte que 60 demandes par heure et par adresse internet. Sur beaucoup de réseaux, plusieurs abonnés partagent la même adresse, et la limite était vite atteinte. Le téléphone lit maintenant la dernière version dans les fichiers de téléchargement de GitHub, qui n'ont pas cette limite. Comme avant, le fichier téléchargé est vérifié avant l'installation.
+
+---
+
 ## NovelReader 0.67.1
 
 - **Fini le faux « Captcha error » sur le téléphone.** Certaines sources de romans vérifient l'adresse qui leur répond : FreeWebNovel, LibRead, ReadNovelFull, NovelFull, AllNovelFull, Wuxiaworld.site… Sur Android, le téléphone leur répondait avec sa propre adresse, et la source croyait à une vérification anti-robot : « Captcha error, please open in webview » au lieu du chapitre. Elles reçoivent maintenant l'adresse du site.
