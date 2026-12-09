@@ -203,7 +203,7 @@ function PlaybackSettings(){
  useEffect(()=>watchMobileData(setOnData),[])
  return <section className="panel settings-block"><h2>{t('Playback')}</h2>
   <label className="settings-row video-quality"><span>{t('Preferred quality')}</span><select value={quality} onChange={e=>{setQuality(e.target.value);lsSet('videoQuality',e.target.value)}}>
-   <option value="auto">{t('Automatic (720p, lighter when the video stalls)')}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">{t('480p (saves data)')}</option></select></label>
+   <option value="auto">{t('Automatic (720p, lower if it stalls)')}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">{t('480p (saves data)')}</option></select></label>
   {tellsMobileData()&&<><label className="settings-row mobile-quality"><span>{t('On mobile data')}</span><select value={mobile} onChange={e=>{setMobile(e.target.value);lsSet('mobileDataQuality',e.target.value)}}>
    <option value="480">{t('480p at most (saves data)')}</option><option value="720">{t('720p at most')}</option><option value="same">{t('Same as on Wi-Fi')}</option></select></label>
    <p className="settings-help mobile-data-now">{t('On mobile data, videos also keep less in advance, and the next episode is not prepared ahead.')} {onData?t('Now: mobile data.'):t('Now: Wi-Fi.')}</p></>}

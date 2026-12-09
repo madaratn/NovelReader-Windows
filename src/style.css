@@ -1424,6 +1424,36 @@ main header+h2.sources-block{margin-top:4px}
 .media-detail-page>*{order:2}
 .media-detail-page>.series-detail-head{order:0}
 .media-detail-page>.media-player-top{order:1}
+/* An error with its technical details: the message takes the width, the details under it
+   (a toast's other rows of buttons stay side by side). */
+.search-toast>.notice-text{display:block}
+/* Phone, a title page: the video right under Back when something plays, then what it is
+   (poster, title, Play), then its other sources, then the rest. (On a phone the source choice
+   above the video pushed it to the middle of the screen.) */
+.app.phone .media-detail-page>*{order:4}
+.app.phone .media-detail-page>.series-detail-head{display:contents}
+.app.phone .series-detail-head>*{order:0;margin-bottom:12px}
+.app.phone .media-detail-page>.media-player-top{order:1}
+.app.phone .media-detail-page>.media-hero{order:2}
+.app.phone .series-detail-head>.source-picker{order:3;margin:0 0 16px;justify-content:flex-start}
+/* Phone, the player's buttons on one row (the "⋯" menu was alone on a second one). */
+.app.phone .player-trackbar{column-gap:8px}
+.app.phone .player-trackbar .trackbtn{padding-inline:10px}
+/* Phone, a cover card's details on two lines rather than cut ("60 chapitres · pas commen…"). */
+.app.phone .libgrid.posters .libcard-meta>small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* The book pages' error (a chapter that did not load…): in view at the bottom of the screen
+   wherever the page is scrolled. It was at the top of the page, unseen when the chapter tapped
+   was far down the list or at the end of a long chapter: nothing seemed to happen. */
+.book-toast{position:fixed!important;z-index:60;right:24px;bottom:24px;left:auto;width:min(560px,calc(100vw - 48px));margin:0!important;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.app.phone .book-toast{left:10px;right:10px;width:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
+.app.phone.has-music .book-toast{bottom:calc(140px + env(safe-area-inset-bottom))}
+.app.phone.immersive .book-toast{bottom:calc(12px + env(safe-area-inset-bottom))}
+/* Phone: rows that scroll sideways (shelves, genres, settings tabs…) fade out on the right,
+   so that the choices beyond the edge show there are more. */
+.app.phone :is(.shelftabs,.lib-genres,.genre-chips,.season-chips,.settings-tabs){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:28px}
+/* A checkbox with its help note: the note under the label, not squeezed beside it. */
+.settings-check:has(>.settings-help),.app.phone label.settings-check:has(>.settings-help){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px}
+.settings-check>.settings-help{grid-column:2;font-size:var(--fs-sm)}
 /* Phone: the update banner stays under the top bar, not behind it */
 .app.phone .update-banner{top:calc(var(--m-top-h,0px) + 6px)}
 /* Welcome guide: section choice and one-click sources */
@@ -2138,6 +2168,13 @@ body:has(.lib-undo) .book-import{bottom:88px}
 .translate-progress{background:var(--bg-raised);border:1px solid var(--line-strong);color:var(--text);flex-wrap:wrap}
 .translate-progress progress{flex:1 1 160px;max-width:320px;height:8px;accent-color:var(--bg-accent)}
 .anime-toast .translate-offline-offer{margin-left:auto;font-size:var(--fs-md);font-weight:700;padding:6px 12px;border:1px solid currentColor;border-radius:var(--radius-sm);white-space:nowrap}
+/* What to do about a chapter that did not load: pass the site's check, change source. On a
+   phone the choices go under the message, side by side. */
+.anime-toast .toast-offers{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;justify-content:flex-end}
+.anime-toast .toast-offers .translate-offline-offer{margin-left:0}
+.app.phone .anime-toast:has(.toast-offers){flex-wrap:wrap}
+.app.phone .anime-toast .toast-offers{order:3;flex-basis:100%;justify-content:flex-start;margin-left:0}
+.app.phone .anime-toast .toast-offers .translate-offline-offer{flex:1 1 auto;min-height:44px;white-space:normal}
 .translate-menu .translate-kept{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .translate-menu .linkish{border:0;background:none;padding:0;color:var(--text-accent,var(--text));font:inherit;font-size:var(--fs-xs);text-decoration:underline;cursor:pointer}
 
