@@ -49,7 +49,7 @@ test('without a key: explains where to add it; the AI writes subtitles ahead of 
   await open(page, { subAutoOnline: '0' })
   await page.getByRole('button', { name: /^Subtitles$/ }).click()
   const box = page.locator('.sub-finder')
-  await expect(box).toContainText('add your free Wyzie Subs key in Settings › Subtitles')
+  await expect(box).toContainText('add your free Wyzie Subs key in Settings › Video › Subtitles')
   await box.getByRole('button', { name: 'Generate subtitles' }).click()
   await expect(box).toContainText(/lines written so far/, { timeout: 10_000 })
   // Pieces of 30 s from the current position, up to 90 s ahead

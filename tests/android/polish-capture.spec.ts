@@ -116,11 +116,11 @@ for (const lang of ['en', 'fr']) test(`phone review (${lang})`, async ({ page })
   await page.locator('.m-sheet').getByRole('button', { name: L('Settings', 'Réglages') }).click()
   await shot('settings')
   await shot('settings full', true)
-  // Every settings tab (French is the longest).
+  // Every section of the settings, from their list (French is the longest).
   if (lang === 'fr' || process.env.POLISH_TABS) {
-    const tabs = page.locator('.settings-tabs button')
-    const count = await tabs.count()
-    for (let i = 1; i < count; i++) { const name = (await tabs.nth(i).innerText()).trim(); await tabs.nth(i).click(); await page.evaluate(() => window.scrollTo(0, 0)); await shot('settings tab ' + name, true) }
+    const items = page.locator('.settings-home-item')
+    const count = await items.count()
+    for (let i = 0; i < count; i++) { const name = (await items.nth(i).locator('b').innerText()).trim(); await items.nth(i).click(); await page.evaluate(() => window.scrollTo(0, 0)); await shot('settings section ' + name, true); await page.locator('.settings-section-head .backbtn').click() }
   }
   await page.evaluate(() => { localStorage.setItem('mode', 'series'); localStorage.setItem('lastPage:series', 'series') })
   await page.goto('/')

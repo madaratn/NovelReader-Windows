@@ -215,6 +215,41 @@ export async function openSettings(page: Page) {
   await page.locator('.m-bottom button').last().click()
   await page.locator('.m-sheet-item', { hasText: 'Settings' }).click()
 }
+// Settings: tabs on the left on the PC; on a phone, the list of the sections first, then a section.
+const exact = (name: string) => new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+export async function openSettingsSection(page: Page, name: string, kind?: string) {
+  await page.locator('main').waitFor()
+  const here = page.locator('.settings-home, .settings-tabs, .settings-section-head')
+  if (!await here.first().isVisible().catch(() => false)) await openSettings(page)
+  await here.first().waitFor()
+  const back = page.locator('.settings-section-head .backbtn')
+  if (await back.isVisible().catch(() => false)) await back.click()
+  await page.locator('.settings-home, .settings-tabs').first().waitFor()
+  if (await page.locator('.settings-home').isVisible().catch(() => false)) await page.locator('.settings-home-item').filter({ has: page.locator('b', { hasText: exact(name) }) }).click()
+  else await page.locator('.settings-tabs [role=tab]', { hasText: exact(name) }).click()
+  if (kind) await page.locator('.sources-kinds [role=tab]', { hasText: kind }).click()
+  await page.locator('.settings-panel').waitFor()
+}
+/** Each section of Settings in turn (each kind of Sources too); [visit] is called in each one. */
+export async function tourSettings(page: Page, visit: (where: string) => Promise<void>) {
+  await openSettings(page)
+  await page.locator('.settings-home, .settings-tabs').first().waitFor()
+  const phone = await page.locator('.settings-home').isVisible().catch(() => false)
+  if (phone) await visit('settings')
+  const names = (phone ? await page.locator('.settings-home-item b').allInnerTexts() : await page.locator('.settings-tabs [role=tab]').allInnerTexts()).map(x => x.trim())
+  for (const name of names) {
+    if (phone) await page.locator('.settings-home-item').filter({ has: page.locator('b', { hasText: exact(name) }) }).click()
+    else await page.locator('.settings-tabs [role=tab]', { hasText: exact(name) }).click()
+    await page.waitForTimeout(250)
+    await visit('settings › ' + name)
+    if (name === 'Sources') {
+      const kinds = page.locator('.sources-kinds [role=tab]')
+      for (let k = 1; k < await kinds.count(); k++) { await kinds.nth(k).click(); await page.waitForTimeout(300); await visit('settings › sources › ' + (await kinds.nth(k).innerText()).trim()) }
+      await kinds.first().click()
+    }
+    if (phone) await page.locator('.settings-section-head .backbtn').click()
+  }
+}
 export async function openHistory(page: Page) {
   const home = page.locator('aside.sidebar .home-open, .m-top .m-home').first()
   await home.click()

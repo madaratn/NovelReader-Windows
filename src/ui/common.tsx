@@ -87,7 +87,7 @@ export const ICONS:Record<string,string>={autoscroll:'M4 6h10M4 10h10M4 14h7M18 
  compass:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
  download:'M12 4v11M7 10l5 5 5-5M5 20h14',
  grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
- list:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',listadd:'M4 6h12M4 12h12M4 18h7M18 14v7M14.5 17.5h7',
+ list:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',listadd:'M4 6h12M4 12h12M4 18h7M18 14v7M14.5 17.5h7',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',chevright:'M9 18l6-6-6-6',
  comics:'M4 4h16v16H4zM4 12h16M12 4v8',
  search:'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8',
  sort:'M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5',
