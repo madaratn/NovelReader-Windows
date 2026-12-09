@@ -34,7 +34,7 @@ test('covers by default: upright cards, several per row; the list is one click a
   await expect(page.locator('.novelhead h1')).toHaveText('Shadow Slave')
   await page.keyboard.press('Alt+ArrowLeft')
   // The list: the detailed cards come back, with their full labels.
-  await page.getByRole('button', { name: 'List' }).click()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
   await expect(grid).not.toHaveClass(/posters/)
   await expect(mol.locator('.primary')).toHaveText('Continue · Ch. 42')
   expect(await page.evaluate(() => localStorage.getItem('cardView'))).toBe('list')
@@ -53,7 +53,7 @@ test('covers by default: upright cards, several per row; the list is one click a
   await page.locator('.sidebar').getByRole('button', { name: 'Discover', exact: true }).click()
   await expect(page.locator('.resultgrid').first()).toHaveClass(/posters/)
   expect(await columns(page, '.resultcard')).toBeGreaterThanOrEqual(3)
-  await page.getByRole('button', { name: 'List' }).click()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
   await expect(page.locator('.resultgrid').first()).not.toHaveClass(/posters/)
 })
 

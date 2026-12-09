@@ -4,7 +4,7 @@
 // two buttons are drawn over one another (tests/layout-audit.ts).
 import { test, expect, type Page } from '@playwright/test'
 import { setup, novel } from './helpers'
-import { allProblems, popupProblems, themeDifferences, tourOverlays, SIZES, openSettings, openHistory, openYear, historySeed } from '../layout-audit'
+import { allProblems, popupProblems, themeDifferences, tourOverlays, SIZES, openSettings, openHistory, openYear, openLists, openList, historySeed } from '../layout-audit'
 
 const LONG = 'The Extraordinarily Long Title Of A Story That Never Seems To End Volume Twelve'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, thumbnail: '', episodes: kind === 'movie' ? 1 : 8, genres: ['Drama', 'Mystery'], addedAt: Date.now() - i * 3600_000 })
@@ -75,6 +75,9 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     // History and Your year
     await page.reload(); await openHistory(page); await check('history')
     await page.reload(); await openYear(page); await check('your year')
+    // My lists, and one list
+    await page.reload(); await openLists(page); await check('my lists')
+    await page.reload(); await openList(page); await check('a list')
     // A book's page, and its reader
     await page.evaluate(() => { localStorage.setItem('lastPage:books', 'library') })
     await page.reload()

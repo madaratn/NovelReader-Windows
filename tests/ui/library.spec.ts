@@ -29,6 +29,7 @@ test('shelves: inferred, tab counts, manual change, opening a planned novel move
   await tab('All').click()
   await page.locator('.libcard', { hasText: 'Mother of Learning' }).locator('.more-btn').click().then(()=>page.locator('.libcard', { hasText: 'Mother of Learning' }).locator('.shelfselect').selectOption('dropped'))
   await expect(tab('Dropped')).toContainText('2')
+  await page.keyboard.press('Escape') // (the ⋯ menu closes, as a person would close it)
   await page.locator('.libcard', { hasText: 'Beware of Chicken' }).locator('.primary').click()
   await expect(page.locator('.readercontent')).toBeVisible()
   await page.keyboard.press('Alt+ArrowLeft')

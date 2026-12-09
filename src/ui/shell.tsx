@@ -19,13 +19,15 @@ export const NAV:Record<Mode,{label:string,icon:string,items:NavItem[]}>={
 export const MODES=Object.keys(NAV) as Mode[]
 // Detail pages highlight their parent entry in the sidebar.
 export const PARENT:Record<string,string>={novel:'library',reader:'library',animeDetail:'anime',seriesDetail:'series',musicAlbum:'musicLibrary',musicList:'musicLists',musicShow:'musicDiscover'}
-export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History',musicAlbum:'Album',musicList:'Playlist',musicShow:'Concert'}
+export const DETAIL_TITLES:Record<string,string>={novel:'Novel',reader:'Reader',animeDetail:'Episodes',seriesDetail:'Episodes',settings:'Settings',history:'History',musicAlbum:'Album',musicList:'Playlist',musicShow:'Concert',lists:'My lists',list:'My lists'}
 // One search on the PC: the sidebar's Search button (Ctrl K) leads to each section's source search.
 export const SEARCH_PAGES=new Set(['search','animeSearch','seriesSearch','movieSearch'])
 // Downloads, Local Videos and Internet Archive share one "Files" entry on the PC
 // sidebar, with a tab for each (FilesTabs).
 export const FILE_PAGES=['downloads','localVideos','archive']
 export const FILES_ENTRY='@files'
+// Your own lists: the page of all of them, and one list.
+export const LIST_PAGES=['lists','list']
 export const filePages=(mode:Mode)=>navItems(mode).filter(i=>FILE_PAGES.includes(i.page))
 export function lastFilesPage(mode:Mode){const all=filePages(mode).map(i=>i.page);const last=lsGet('filesTab')||'';return all.includes(last)?last:all[0]||'downloads'}
 function sidebarItems(mode:Mode,oneSearch:boolean):NavItem[]{
@@ -44,7 +46,7 @@ export function startPage(mode:Mode){const last=lsGet('lastPage:'+mode)||'';retu
 export function pageLabel(mode:Mode,page:string){const own=NAV[mode].items.find(i=>i.page===page);if(own)return t(own.label);for(const m of MODES){const i=NAV[m].items.find(x=>x.page===page);if(i)return t(i.label)}return DETAIL_TITLES[page]?t(DETAIL_TITLES[page]):'NovelReader'}
 export const SHORTCUTS:[string,string][]=[['Ctrl+1 … 5','Switch mode (Books, Anime, Series, Movies, Music)'],['Ctrl+K','Search everywhere'],['/','Jump to the search field of the page'],['Alt+←','Go back to the previous page (mouse back button too)'],['Ctrl+B','Collapse or expand the sidebar'],['?','Show or hide this list'],['Esc','Close this list / leave a text field']]
 export function ShortcutsDialog({onClose}:{onClose:()=>void}){const ref=useRef<HTMLDivElement>(null);useEffect(()=>{ref.current?.focus()},[]);return <div className="kbd-overlay" onClick={onClose}><div className="kbd-dialog" role="dialog" aria-modal="true" aria-labelledby="kbd-title" tabIndex={-1} ref={ref} onClick={e=>e.stopPropagation()}><h2 id="kbd-title">{t('Keyboard shortcuts')}</h2><dl>{SHORTCUTS.map(([k,v])=><React.Fragment key={k}><dt><kbd>{k}</kbd></dt><dd>{t(v)}</dd></React.Fragment>)}</dl><button className="primary" onClick={onClose}>{t('Close')}</button></div></div>}
-export function Sidebar({mode,page,collapsed,onMode,onPage,onToggle,onHelp,onSearch,onHome,extra}:{mode:Mode,page:string,collapsed:boolean,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onToggle:()=>void,onHelp:()=>void,onSearch?:()=>void,onHome?:()=>void,extra?:React.ReactNode}){
+export function Sidebar({mode,page,collapsed,onMode,onPage,onToggle,onHelp,onSearch,onHome,onLists,extra}:{mode:Mode,page:string,collapsed:boolean,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onToggle:()=>void,onHelp:()=>void,onSearch?:()=>void,onHome?:()=>void,onLists?:()=>void,extra?:React.ReactNode}){
  const top=isTopPage(mode,page)?page:PARENT[page],current=FILE_PAGES.includes(top)&&filePages(mode).length>1?FILES_ENTRY:top,version=useAppVersion()
  return <aside className="sidebar" aria-label={t('Main navigation')}>
   <div className="brand-row"><button type="button" className="brand" aria-label={t('NovelReader: back to the library')} title={t('Back to the library')} onClick={()=>onPage(navItems(mode)[0].page)}><span className="brand-full">NOVEL<span>READER</span></span><span className="brand-short">N<span>R</span></span></button><button className="iconbtn collapse-btn" onClick={onToggle} title={t(collapsed?'Expand sidebar':'Collapse sidebar')+' (Ctrl+B)'} aria-label={t(collapsed?'Expand sidebar':'Collapse sidebar')} aria-expanded={!collapsed}><Icon name="sidebar"/></button></div>
@@ -54,6 +56,8 @@ export function Sidebar({mode,page,collapsed,onMode,onPage,onToggle,onHelp,onSea
   <nav className="nav-list">{sidebarItems(mode,!!onSearch).map(it=><button key={it.page} className={'nav-item'+(current===it.page?' active':'')} aria-current={current===it.page?'page':undefined} onClick={()=>onPage(it.page===FILES_ENTRY?lastFilesPage(mode):it.page)} aria-label={t(it.label)} title={collapsed?t(it.label):undefined}><Icon name={it.icon}/><span className="label">{t(it.label)}</span></button>)}</nav>
   <div className="grow"/>
   {extra}
+  {/* Your own lists (features/lists.tsx): films, series, anime and novels together, whatever the section. */}
+  {onLists&&<button className={'nav-item subtle lists-open'+(LIST_PAGES.includes(page)?' active':'')} aria-current={LIST_PAGES.includes(page)?'page':undefined} onClick={onLists} aria-label={t('My lists')} title={t('My lists')}><Icon name="list"/><span className="label">{t('My lists')}</span></button>}
   <button className={'nav-item subtle'+(page==='settings'?' active':'')} aria-current={page==='settings'?'page':undefined} onClick={()=>onPage('settings')} title={t('Settings')}><Icon name="gear"/><span className="label">{t('Settings')}</span></button>
   {/* Keyboard shortcuts: "?" anywhere, and Settings › About. */}
   <div className="version">{version?(collapsed?'v'+version:(onAndroid()?'Android':'Windows')+' · v'+version):''}</div>
@@ -77,7 +81,7 @@ export const navItems=(mode:Mode)=>NAV[mode].items.filter(i=>!(onAndroid()&&PC_O
 const SHORT:Record<string,string>={'Anime Library':'Library','Series Library':'Library','Movie Library':'Library','Global Search':'Search','Bookmarks & notes':'Notes'}
 /** Phone: the modes on top, the 4 main pages at the bottom (thumb reach), the rest
  * under "More". Hidden while reading, which is full screen. */
-export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,extra}:{mode:Mode,page:string,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onSearch?:()=>void,onHome?:()=>void,extra?:React.ReactNode}){
+export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,onLists,extra}:{mode:Mode,page:string,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onSearch?:()=>void,onHome?:()=>void,onLists?:()=>void,extra?:React.ReactNode}){
  const[more,setMore]=useState(false)
  // Height of the top bar, for what must stay visible just under it (update banner).
  const topRef=useRef<HTMLElement>(null)
@@ -97,10 +101,11 @@ export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,extra}:{mode:
   </header>
   <nav className="m-bottom" aria-label={t('Main navigation')}>
    {main.map(it=><button key={it.page} className={'m-tab'+(current===it.page?' active':'')} aria-current={current===it.page?'page':undefined} aria-label={t(it.label)} onClick={()=>go(it.page)}><Icon name={it.icon}/><span>{t(SHORT[it.label]||it.label)}</span></button>)}
-   <button className={'m-tab'+(more||page==='settings'||rest.some(i=>i.page===current)?' active':'')} aria-expanded={more} aria-label={t('More')} onClick={()=>setMore(m=>!m)}><Icon name="more"/><span>{t('More')}</span></button>
+   <button className={'m-tab'+(more||page==='settings'||LIST_PAGES.includes(page)||rest.some(i=>i.page===current)?' active':'')} aria-expanded={more} aria-label={t('More')} onClick={()=>setMore(m=>!m)}><Icon name="more"/><span>{t('More')}</span></button>
   </nav>
   {more&&<div className="m-sheet-backdrop" onClick={()=>setMore(false)}><div className="m-sheet" role="dialog" aria-modal="true" aria-label={t('More')} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setMore(false)}}}>
    {rest.map(it=><button key={it.page} className={'m-sheet-item'+(current===it.page?' active':'')} aria-current={current===it.page?'page':undefined} onClick={()=>go(it.page)}><Icon name={it.icon}/><span>{t(it.label)}</span></button>)}
+   {onLists&&<button className={'m-sheet-item'+(LIST_PAGES.includes(page)?' active':'')} aria-current={LIST_PAGES.includes(page)?'page':undefined} onClick={()=>{setMore(false);onLists()}}><Icon name="list"/><span>{t('My lists')}</span></button>}
    <button className={'m-sheet-item'+(page==='settings'?' active':'')} aria-current={page==='settings'?'page':undefined} onClick={()=>go('settings')}><Icon name="gear"/><span>{t('Settings')}</span></button>
    {extra&&<div className="m-sheet-extra">{extra}</div>}
   </div></div>}
