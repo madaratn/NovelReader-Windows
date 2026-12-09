@@ -109,3 +109,36 @@ test('a source set aside by the check: its titles show the way out at once', asy
   await card.locator('.lib-trouble').getByRole('button', { name: 'Change source' }).click()
   await expect(page.getByRole('dialog', { name: 'Move to another source' })).toBeVisible()
 })
+
+test('a chapter that does not load offers "Change source": the novel moves and that chapter opens there', async ({ page }) => {
+  await start(page)
+  // The old source no longer gives its chapters.
+  await page.evaluate(() => { const w = window as any, real = w.novelReader.parseChapter; w.novelReader.parseChapter = async (pl: any, path: string) => { if (pl?.id === 'src1') throw new Error("Error invoking remote method 'plugin:parseChapter': Error: Content not found (404), it may have been removed from this source."); return real(pl, path) } })
+  await page.locator('.libcard', { hasText: 'Shadow Slave' }).locator('.libtitle').click()
+  await page.locator('.chapterrow', { hasText: 'Chapter 25:' }).click()
+  const alert = page.locator('[role=alert]')
+  await expect(alert).toContainText('Could not load chapter:')
+  await expect(alert.getByRole('button', { name: 'Pass the site check' })).toHaveCount(0) // (not a site check)
+  await alert.getByRole('button', { name: 'Change source' }).click()
+  const box = page.getByRole('dialog', { name: 'Move to another source' })
+  await expect(box.locator('.searchstatus')).toContainText('7 sources have this title', { timeout: 15_000 })
+  await box.locator('.move-hit').first().getByRole('button', { name: 'See' }).click()
+  await box.getByRole('button', { name: 'Move here' }).click()
+  await expect(box).toHaveCount(0)
+  // Chapter 25 there (after its prologue), open in the reader.
+  await expect(page.locator('.readerbar-title small')).toHaveText('Ch. 25 - Light')
+  await expect(page.locator('[role=alert]')).toHaveCount(0)
+  expect(JSON.parse((await ls(page, 'library'))!).map((n: any) => n.id)).toEqual(['src2:/novel/ss-2'])
+})
+
+test('offline: no "Change source" in the chapter error (another source would not help)', async ({ page, context }) => {
+  await start(page)
+  await page.evaluate(() => { (window as any).novelReader.parseChapter = async () => { throw new Error('Content not found (404), it may have been removed from this source.') } })
+  await page.locator('.libcard', { hasText: 'Shadow Slave' }).locator('.libtitle').click()
+  await context.setOffline(true)
+  await page.locator('.chapterrow', { hasText: 'Chapter 26:' }).click()
+  await expect(page.locator('[role=alert]')).toContainText('You are offline and this chapter is not downloaded.')
+  await expect(page.getByRole('button', { name: 'Change source' })).toHaveCount(1) // (the page's own button only)
+  await expect(page.locator('[role=alert]').getByRole('button', { name: 'Change source' })).toHaveCount(0)
+  await context.setOffline(false)
+})
