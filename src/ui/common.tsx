@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState}from'react'
 import{ReportButton}from'../features/report'
-import{t}from'../i18n'
+import{t,getLang}from'../i18n'
 import{hueOf,initials}from'../lib/util'
 import{useCardView}from'../lib/card-view'
 
@@ -25,7 +25,8 @@ export function friendlyError(raw:string):string{const x=String(raw||'');for(con
 export function splitError(raw:string){const plain=splitErrorRaw(raw);
  // Only for messages that carry a technical tail ("Could not load video: fetch failed").
  const m=/^([^:]{3,60}:)\s+(.+)$/s.exec(plain.summary);const tail=m?m[2]+' '+plain.details:'';const nice=m&&/[a-z_]{3,}|\d{3}/i.test(m[2])?friendlyError(tail):''
- if(nice&&nice!==m![2])return{summary:m![1]+' '+nice,details:(plain.details||plain.summary)}
+ // (French: "Impossible de charger le chapitre. Ce site…": a sentence does not start after a colon.)
+ if(nice&&nice!==m![2])return{summary:(getLang()==='fr'?m![1].replace(/[\s\u00a0]*:$/,'.'):m![1])+' '+nice,details:(plain.details||plain.summary)}
  // A bare network message ("Failed to fetch") gets the plain explanation too.
  if(!m&&/^(failed to fetch|fetch failed|load failed|networkerror|typeerror: (failed|network)|net::err_)/i.test(plain.summary)){const n=friendlyError(plain.summary);if(n&&n!==plain.summary)return{summary:n,details:plain.details||plain.summary}}
  return plain}

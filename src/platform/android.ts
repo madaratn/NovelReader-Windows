@@ -1,7 +1,10 @@
 // NovelReader on Android (Capacitor): the same interface, with this file standing
 // in for the PC side (electron/preload.cjs). Books (sources, reading, offline
 // chapters, translation) and videos (the engine in android/engine).
-import * as plugins from './plugin-runtime'
+// The book sources' runtime (cheerio, htmlparser2…: a third of the app's code) is loaded the
+// first time a book source is used, not when the app opens.
+let runtime:Promise<typeof import('./plugin-runtime')>|null=null
+const plugins=()=>runtime||(runtime=import('./plugin-runtime'))
 import{translateTexts}from'../lib/translate-service'
 import{t}from'../i18n'
 import{streamBase}from'../lib/pc-link'
@@ -153,19 +156,19 @@ export function installAndroidBridge(version:string,ios=false){
   try{const link=localStorage.getItem('pcEngine')||'';if(link&&!localStorage.getItem('pcStream'))streamBase(link).then(s=>{if(s){localStorage.setItem('pcStream',s);window.dispatchEvent(new Event('nr-engine-changed'))}}).catch(()=>{})}catch{}}
  const impl:Record<string,any>={
   platform:'android',
-  searchPlugin:(p:any,q:string)=>plugins.search(p,q),
-  popularPlugin:(p:any,page:number,latest:boolean,genre?:any)=>plugins.popular(p,page,latest,genre),
-  pluginGenres:(p:any)=>plugins.genres(p),
-  parseNovel:(p:any,path:string)=>plugins.parseNovel(p,path),
-  parseChapter:(p:any,path:string)=>plugins.parseChapter(p,path),
+  searchPlugin:async(p:any,q:string)=>(await plugins()).search(p,q),
+  popularPlugin:async(p:any,page:number,latest:boolean,genre?:any)=>(await plugins()).popular(p,page,latest,genre),
+  pluginGenres:async(p:any)=>(await plugins()).genres(p),
+  parseNovel:async(p:any,path:string)=>(await plugins()).parseNovel(p,path),
+  parseChapter:async(p:any,path:string)=>(await plugins()).parseChapter(p,path),
   // "Pass the site check": the site's page in the app's check window, at once (plugin-runtime.ts).
-  siteCheck:(url:string)=>plugins.openSiteCheck(url),
+  siteCheck:async(url:string)=>(await plugins()).openSiteCheck(url),
   translate,
   appVersion:async()=>version,
   // A picture of a manhwa or manga chapter that the site gives only to its own pages: asked for
   // natively (CapacitorHttp: any header), saying it comes from the source's site.
   comicImage:async(url:string,referer:string)=>{
-   if(!/^https?:\/\//i.test(String(url))||!plugins.allowedBookUrl(String(url)))throw Error('This address is not allowed.')
+   if(!/^https?:\/\//i.test(String(url))||!(await plugins()).allowedBookUrl(String(url)))throw Error('This address is not allowed.')
    const r=await fetch(String(url),{headers:{Accept:'image/avif,image/webp,image/*,*/*;q=0.8',...(/^https?:\/\//i.test(String(referer||''))?{Referer:String(referer)}:{})}})
    if(!r.ok)throw Error('HTTP '+r.status)
    const b=await r.blob();if(b.size>25*1024*1024)throw Error('This picture is too large.')

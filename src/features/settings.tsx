@@ -57,7 +57,7 @@ export type ImportResult={added:number,exists:number,skipped:number,unknown:stri
 export const SETTINGS_TABS=[{id:'general',label:'General',icon:'gear'},{id:'profiles',label:'Profiles',icon:'users'},{id:'sources',label:'Sources',icon:'plug'},{id:'video',label:'Video',icon:'play'},{id:'notifications',label:'Notifications',icon:'bell'},{id:'sync',label:'Sync',icon:'swap'},{id:'data',label:'Backup & storage',icon:'archive'},{id:'about',label:'About',icon:'info'}] as const
 export type SettingsTab=typeof SETTINGS_TABS[number]['id']
 // What each section holds (the phone's list of sections says it under each name).
-const tabSummary=(id:SettingsTab,android:boolean)=>id==='general'?(android?t('Appearance, language'):t('Appearance, language, TV mode')):id==='profiles'?t('Who uses NovelReader, kids profile and parent code'):id==='sources'?t('Books, anime, series and films'):id==='video'?t('Quality, next episode, subtitles'):id==='notifications'?t('New chapters and episodes'):id==='sync'?(android?t('Your PC, AniList and MyAnimeList'):t('Your other PCs, your phone, AniList and MyAnimeList')):id==='data'?(android?t('Backup, offline chapters'):t('Backup, LNReader import, offline chapters')):t('Version, updates, report a problem')
+const tabSummary=(id:SettingsTab,android:boolean)=>id==='general'?t('Appearance, language, TV mode'):id==='profiles'?t('Who uses NovelReader, kids profile and parent code'):id==='sources'?t('Books, anime, series and films'):id==='video'?t('Quality, next episode, subtitles'):id==='notifications'?t('New chapters and episodes'):id==='sync'?(android?t('Your PC, AniList and MyAnimeList'):t('Your other PCs, your phone, AniList and MyAnimeList')):id==='data'?(android?t('Backup, offline chapters'):t('Backup, LNReader import, offline chapters')):t('Version, updates, report a problem')
 const usePhone=()=>{const q='(max-width:600px)',[m,setM]=useState(()=>typeof matchMedia==='function'&&matchMedia(q).matches);useEffect(()=>{if(typeof matchMedia!=='function')return;const mq=matchMedia(q),f=()=>setM(mq.matches);f();mq.addEventListener?.('change',f);return()=>mq.removeEventListener?.('change',f)},[]);return m}
 // Settings › Sources: the sources of the four sections in one place (the books' sources and the
 // video sources of anime, series and films). What each one shows comes from the app (main.tsx).
@@ -174,7 +174,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
   </section>}
   {on('video')&&<><PlaybackSettings/><VideoStartsSettings/><SubtitleSettings/><EngineBoxSettings/></>}
   {on('about')&&<>
-  <section className="panel settings-block"><h2>{t('About')}</h2><p className="settings-help">NovelReader · {android?(document.documentElement.classList.contains('ios')?'iPhone':'Android'):'Windows'} · {version?'v'+version:''}</p><div className="libraryactions"><button onClick={onWelcome}>{t('Show the welcome guide again')}</button>{onShortcuts&&!android&&<button onClick={onShortcuts}>{t('Keyboard shortcuts')+' (?)'}</button>}</div></section>
+  <section className="panel settings-block about-block"><h2>NovelReader</h2><p className="settings-help">{android?(document.documentElement.classList.contains('ios')?'iPhone':'Android'):'Windows'} · {version?'v'+version:''}</p><div className="libraryactions"><button onClick={onWelcome}>{t('Show the welcome guide again')}</button>{onShortcuts&&!android&&<button onClick={onShortcuts}>{t('Keyboard shortcuts')+' (?)'}</button>}</div></section>
   <UpdateSettings status={update} version={version}/>
   <ReportPanel/>
   </>}

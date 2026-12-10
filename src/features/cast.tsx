@@ -36,7 +36,7 @@ export function useCast(ref:React.RefObject<HTMLVideoElement|null>,video:any,tit
  async function stop(){const at=st?.time||0;try{await nr().castStop()}catch{}setCurrent(null);setSt(null);const v=ref.current;if(v){delete v.dataset.casting;if(at>0)v.currentTime=at;v.play().catch(()=>{})}}
  const ctl=(a:'play'|'pause'|'seek'|'volume',x?:number)=>nr().castControl(a,x).catch((e:any)=>setError(clean(e)))
  if(!castSupported()||!url)return{button:null,panel:null}
- const button=<div className="cast-wrap"><button className={'cast-btn'+(cast?' on':'')} onClick={()=>{if(cast)return;setMenu(m=>!m);if(!menu)scan()}} title={t('Play on a TV on the same Wi-Fi')}><Icon name="cast" inline/>{cast?t('On {name}',{name:cast.device.name}):t('Cast')}</button>
+ const button=<div className="cast-wrap"><button className={'cast-btn'+(cast?' on':'')} onClick={()=>{if(cast)return;setMenu(m=>!m);if(!menu)scan()}} title={t('Play on a TV on the same Wi-Fi')}><Icon name="cast" inline/>{cast?t('On {name}',{name:cast.device.name}):<span className="tb-label">{t('Cast')}</span>}</button>
   {menu&&!cast&&<div className="cast-menu" ref={menuRef} role="dialog" aria-label={t('Cast to a TV')}>
    <b>{t('TVs on this Wi-Fi')}</b>
    {devices==null?<p className="cast-help"><span className="spinner"/> {t('Looking for TVs…')}</p>:devices.length===0?<><p className="cast-help">{document.documentElement.classList.contains('android')?t('No TV found. Check that the TV is on and on the same Wi-Fi as this phone.'):t('No TV found. Check that the TV is on and on the same Wi-Fi as this PC, and allow NovelReader on private networks if Windows asks.')}</p>{diag&&<p className="cast-diag"><small>{diag}</small></p>}</>:

@@ -1,3 +1,19 @@
+## NovelReader 0.73.0
+
+- **L'appli s'ouvre plus vite sur le téléphone.** Le code des sources de livres (un tiers de l'appli) ne se charge plus à l'ouverture, seulement quand tu utilises une source de livres. Le compositeur de la musique aussi, sur le PC comme sur le téléphone. Et pendant le chargement, un écran aux couleurs de l'appli remplace la page blanche.
+- **Finitions, écran par écran :**
+  - sur le téléphone, les boutons du lecteur tiennent sur une ligne (Caster et Plein écran en icônes) ;
+  - un genre sans titre dans Découvrir le dit, avec « Réessayer », au lieu d'une page vide ;
+  - « Pas encore de chapitre hors ligne » au lieu d'un « 0 chapitre » en vert ;
+  - le français : apostrophes typographiques partout, « 1 série enregistrée » au singulier, « 1 chapitre en 7 jours », « Confirme le code » (le texte était coupé), « Impossible de charger le chapitre. Ce site… » ;
+  - Réglages : les blocs Profils et À propos ne répètent plus le titre de leur partie, et le résumé de Général cite le mode TV sur le téléphone aussi.
+- **Sécurité :**
+  - la construction Android refuse un APK qui ne serait pas signé avec le certificat de NovelReader (il ne pourrait pas mettre à jour l'appli déjà installée) ;
+  - la bibliothèque qui parle aux télés (Chromecast) passe à une version corrigée ;
+  - les notes de sécurité disent maintenant ce qui sort de ton appareil, et vers qui.
+
+---
+
 ## NovelReader 0.72.0
 
 - **Une source lente ne bloque plus la vidéo.** Avant, si la première source d'un film ou d'une série ne répondait pas, tu attendais jusqu'à une minute et demie avant qu'une autre soit essayée. Maintenant, après quelques secondes sans réponse, la source suivante cherche en même temps, et la première qui trouve la vidéo la lance. Le message te dit ce qui se passe (« Mapple répond lentement. Recherche aussi sur… »).
