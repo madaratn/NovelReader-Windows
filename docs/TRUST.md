@@ -37,14 +37,17 @@ auteur. Ce qui part, et vers qui :
 - **GitHub** : les mises à jour, la liste des sources de livres et leur code, le test
   hebdomadaire des sources. Rien sur toi, à part l'adresse IP comme pour tout site.
 - **Les fiches des titres** : le nom d'un film, d'une série ou d'un anime part vers
-  Cinemeta (Stremio), TVmaze, IMDb ou Wikidata pour trouver l'affiche, les genres, les
-  noms des épisodes ou un autre titre.
+  Cinemeta (Stremio), AniList, TVmaze, IMDb ou Wikidata pour trouver l'affiche, les
+  genres, la note, les acteurs, les résumés et images des épisodes ou un autre titre.
+- **Bandes-annonces** : quand tu en lances une, YouTube la lit (adresse youtube-nocookie,
+  sans cookie de suivi avant la lecture).
 - **AniSkip** : le numéro MyAnimeList d'un anime et l'épisode, pour sauter les
   génériques (désactivable dans Réglages › Vidéo).
 - **Sous-titres en ligne (Wyzie)**, seulement avec ta clé : le titre (numéro IMDb),
   l'épisode et la langue.
 - **Traduction en ligne (Google Traduction)** : le texte à traduire (un chapitre, des
-  sous-titres) quand tu l'utilises. La traduction hors ligne ne fait rien sortir.
+  sous-titres, les résumés des épisodes si tu as choisi de les traduire) quand tu
+  l'utilises. La traduction hors ligne ne fait rien sortir.
 - **AniList et MyAnimeList**, seulement si tu y connectes ton compte : ce que tu as
   regardé.
 - **Musique en ligne** (Internet Archive, Audius, radios) : tes recherches de musique.
