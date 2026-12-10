@@ -27,6 +27,34 @@ dangereux, et ce qui ne peut être obtenu que par le propriétaire du projet.
   tournent dans une boîte (`docs/PLUGIN-SECURITY.md`) : internet, leur dossier et le
   dossier temporaire, mais pas tes fichiers ni d'autres programmes.
 
+## Ce qui sort de ton appareil
+
+NovelReader n'a ni compte, ni statistiques, ni publicité : rien n'est envoyé à son
+auteur. Ce qui part, et vers qui :
+
+- **Les sites des sources** que tu installes : tes recherches et les pages que tu
+  ouvres (c'est le principe d'une source).
+- **GitHub** : les mises à jour, la liste des sources de livres et leur code, le test
+  hebdomadaire des sources. Rien sur toi, à part l'adresse IP comme pour tout site.
+- **Les fiches des titres** : le nom d'un film, d'une série ou d'un anime part vers
+  Cinemeta (Stremio), TVmaze, IMDb ou Wikidata pour trouver l'affiche, les genres, les
+  noms des épisodes ou un autre titre.
+- **AniSkip** : le numéro MyAnimeList d'un anime et l'épisode, pour sauter les
+  génériques (désactivable dans Réglages › Vidéo).
+- **Sous-titres en ligne (Wyzie)**, seulement avec ta clé : le titre (numéro IMDb),
+  l'épisode et la langue.
+- **Traduction en ligne (Google Traduction)** : le texte à traduire (un chapitre, des
+  sous-titres) quand tu l'utilises. La traduction hors ligne ne fait rien sortir.
+- **AniList et MyAnimeList**, seulement si tu y connectes ton compte : ce que tu as
+  regardé.
+- **Musique en ligne** (Internet Archive, Audius, radios) : tes recherches de musique.
+- **Soirée à plusieurs** : la mise en relation passe par PeerJS ; la vidéo et la voix
+  vont d'un participant à l'autre (par le relais quand c'est impossible), chiffrées.
+- **Liaison téléphone–PC** : sur ton réseau, ou par internet via le relais, toujours
+  scellée avec le code de la liaison (personne d'autre ne peut la lire).
+- **Sous-titres générés** : le modèle de transcription (whisper.cpp) est téléchargé
+  une fois depuis Hugging Face ; le son de la vidéo reste sur ton PC.
+
 ## Ce qui demande une action du propriétaire
 
 ### Windows : l'avertissement SmartScreen et les faux positifs

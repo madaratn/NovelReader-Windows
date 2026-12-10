@@ -12,6 +12,13 @@ test('eight stations', () => {
   assert.deepStrictEqual([...IDS].sort(), ['ambient', 'guitar', 'house', 'lofi', 'ocean', 'piano', 'rain', 'synth'])
 })
 
+// src/lib/music.ts names the stations without loading the composer: the same list, in its order.
+test('the music player knows the same stations as the composer', () => {
+  const src = require('fs').readFileSync(path.join(__dirname, '../../src/lib/music.ts'), 'utf8')
+  const list = JSON.parse(/export const STATION_IDS=(\[[^\]]*\])/.exec(src)[1].replace(/'/g, '"'))
+  assert.deepStrictEqual(list, [...IDS])
+})
+
 test('every seed gives a title and a description, in English and in French', () => {
   for (const id of IDS) for (let i = 1; i <= 60; i++) {
     const seed = (i * 2654435761) % 1999999999 + 1

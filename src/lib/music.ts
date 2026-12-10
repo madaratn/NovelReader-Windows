@@ -11,13 +11,23 @@
 // One <audio> element plays everything and keeps playing from page to page, while reading too.
 // A video that starts pauses the music. The keyboard's media keys and the Windows media overlay
 // (PC), the notification controls (phone, MediaPlugin.java) drive it while it plays.
-import{describe as engineDescribe,renderAsync,IDS,type MusicLang}from'./music-engine'
+import type{MusicLang}from'./music-engine'
 import{readTags}from'./music-tags'
 import{isOnlineKey,radioPlayed,type OnlineItem}from'./music-online'
 import{mediaOwner,claimMedia,leaveMedia}from'./media-owner'
 import{getLang,t,plural}from'../i18n'
 
-export const STATION_IDS=IDS as string[]
+// The stations of the composer (IDS in lib/music-engine.ts; tests/unit/music-engine.test.cjs checks
+// that they are the same), here so that the composer itself is loaded only when needed.
+export const STATION_IDS=['lofi','ambient','piano','guitar','synth','house','rain','ocean']
+// The composer (lib/music-engine.ts, a big part of the app's code) is loaded when the music
+// starts or a station's piece is named, not when the app opens. The piece playing gets its real
+// name when it comes.
+type Engine=typeof import('./music-engine')
+let engineMod:Engine|null=null,engineP:Promise<Engine>|null=null
+function engine(){return engineP||(engineP=import('./music-engine').then(m=>{engineMod=m
+ if(P.cur&&P.cur.k[0]==='g'&&validGen(P.cur.k)){const d=desc(P.cur.k);P.cur={...P.cur,title:d.title,sub:d.sub,dur:d.dur,gen:d.gen};if(P.state==='playing'&&mine())takeMedia()}
+ emit();return m},e=>{engineP=null;throw e}))}
 // Colours of the stations' covers (drawn on the device, drawCover below).
 export const STATION_PAL:Record<string,[string,string,string]>={lofi:['#2B2A4C','#F2A65A','#F7EBD0'],piano:['#E9E2D4','#1C1B22','#B23A48'],guitar:['#E3B04B','#6E3518','#FFF4DC'],ambient:['#C9DCE6','#4E7391','#F6F8F3'],synth:['#1A0B3B','#FF3D81','#29E7CD'],house:['#16161A','#F5D547','#EDEDED'],rain:['#23395B','#8FB8DE','#DCE8F4'],ocean:['#0B5C63','#F2E8CF','#06343F']}
 const PALS:[string,string,string][]=[['#1F3A5F','#F4B942','#F1ECE1'],['#E4572E','#17223B','#F3E9D2'],['#2E5E4E','#F2C14E','#F7F3E3'],['#F1D6C1','#5B2333','#2A4D69'],['#3D2C5A','#F49D6E','#EAE0F5'],['#D9E5D6','#28536B','#C2948A'],['#0F4C5C','#E36414','#F5EFE0'],['#F6C453','#1B1B3A','#E84855'],['#22333B','#C6AC8F','#EAE0D5'],['#B8336A','#F4E4C1','#1D3557']]
@@ -52,7 +62,7 @@ type Job={st:string,seed:number,onProg?:(p:number)=>void,res:(r:any)=>void,rej:(
 const Gen=(()=>{
  let worker:any=null,booting:Promise<any>|null=null,seq=0
  const pend=new Map<number,Job>(),jobs=new Map<string,Job>()
- const local=(j:Job)=>renderAsync(j.st,j.seed,j.onProg,()=>j.dead).then(j.res,j.rej)
+ const local=(j:Job)=>engine().then(e=>e.renderAsync(j.st,j.seed,j.onProg,()=>j.dead)).then(j.res,j.rej)
  const fallback=()=>{const all=[...pend.values()];pend.clear();try{worker?.terminate()}catch{};worker=false;for(const j of all){clearTimeout(j.wd);if(!j.dead)local(j)}}
  const boot=async()=>{
   // UI tests can put a stand-in here; the app starts the real worker.
@@ -92,7 +102,7 @@ const Pieces={
  drop(k:string){const e=this.m.get(k);if(!e||P.cur?.k===k||P.q[P.i+1]===k)return;this.m.delete(k);if(e.url)URL.revokeObjectURL(e.url);else{const p=k.split(':');Gen.cancel(p[1],Number(p[2]))}}
 }
 const metaMemo=new Map<string,{title:string,sub:string,dur:number}>()
-function genMeta(st:string,seed:number){const L=lang(),k=st+':'+seed+':'+L;let m=metaMemo.get(k);if(!m){m=engineDescribe(st,seed,L);metaMemo.set(k,m);if(metaMemo.size>600)metaMemo.delete(metaMemo.keys().next().value!)}return m}
+function genMeta(st:string,seed:number){const L=lang(),k=st+':'+seed+':'+L;let m=metaMemo.get(k);if(!m){if(!engineMod){engine().catch(()=>{});return{title:'…',sub:'',dur:0}}m=engineMod.describe(st,seed,L);metaMemo.set(k,m);if(metaMemo.size>600)metaMemo.delete(metaMemo.keys().next().value!)}return m}
 
 // ---- Covers: drawn for the stations' pieces and for files without a picture ---------------
 const rng=(seed:number)=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let x=Math.imul(a^(a>>>15),1|a);x=(x+Math.imul(x^(x>>>7),61|x))^x;return((x^(x>>>14))>>>0)/4294967296}}
@@ -508,6 +518,7 @@ function toast(text:string,ms=3200){ui.toast={text,id:++toastN};emit();clearTime
 let started:Promise<void>|null=null
 function start(){
  if(started)return started
+ engine().catch(()=>{})
  loadState();try{A.volume=S.vol}catch{}
  // Each second: the sleep timer, and what plays is saved every 5 s (to resume after a restart).
  setInterval(()=>{const now=Date.now();if(sleep.at&&now>=sleep.at){setSleep(0);fadeOutPause()}if(sleep.at)emit();if(P.state==='playing'&&now-lastSave>5000){lastSave=now;saveNow()}},1000)

@@ -1,4 +1,4 @@
-# Book-plugin security: family beta
+# Security of the sources, the updates and the phone link
 
 ## What this change guarantees
 
@@ -20,7 +20,7 @@ A publisher allowlist is a **temporary risk reduction**, not a code-signature ch
 - The official publisher's branch/tag can change. Code from it has **not been cryptographically pinned**, and upstream compromise or malicious contributions remain a supply-chain risk.
 - Book plugins now run outside the app's page (`src/sandbox/plugin-sandbox.ts`): on Windows in a hidden sandboxed window (`electron/plugin-sandbox.cjs`: no Node, no access to the app, every request of that window refused), on Android/iOS in a sandboxed frame that only starts a worker (no native bridge, none of the app's storage, CSP `connect-src 'none'`). Their requests go through the app, which applies its rules. This is browser isolation, not a separate OS process on the phone: **still never execute third-party book JS outside the allowlist.**
 - The policy is **only for LNReader book plugins**. Aniyomi-compatible video extensions run in the video engine (Kotlin/Java): see below.
-- Android release builds currently depend on WebView debugging for the CI device smoke test; turn off debugging for distributed builds **only when the smoke harness has been migrated to tests that do not require it**.
+- WebView remote debugging is off in the APKs installed on phones: `MainActivity` turns it on only on an emulator, where the CI smoke test runs.
 
 ## Video extensions (Aniyomi) on the PC: the permission box
 
@@ -34,14 +34,24 @@ Video extensions are JVM code loaded into the engine (`miwayomi-all.jar`, bundle
 
 Limits: the box is **not an OS sandbox**. Extensions share the engine's process and memory (reflection is granted, so they can read the engine's objects), they still reach the PC's other local servers (each of them takes a random port and a token, or serves only its own files), the Security Manager is deprecated and was removed in Java 24 (JEP 486), so the engine has to stay on Java 21 or move to another isolation (a separate process with an OS sandbox). On Android the box does not exist; extensions run in the app's process, limited by Android's app sandbox (no access to the person's files).
 
-## Next necessary engineering phase
+## Where the work stands (review of December 2026, issue #142)
 
-1. Implement a **separate restricted process/runtime** for executable book-source code. On Android, use a dedicated native isolation boundary with no Capacitor bridge exposed to arbitrary JavaScript (not a same-WebView iframe). On desktop, use an OS-sandboxed worker/subprocess with a minimal RPC API; avoid passing sensitive filesystem or Electron handles.
-2. Proxy extension network access through a host-controlled API with explicit permissions, origin/domain rules, strict time/size limits, no cookies/credentials and private-network blocking.
-3. Validate manifest publisher, extension package hash/signature and version before execution. Cache and audit exact hashes, and require reapproval on publisher changes.
-4. Run tests against representative multilingual LNReader sources on real Android and Windows devices, including offline, errors, redirects, and slow sources.
-5. Remove WebView remote debugging from shipped Android APKs with a dedicated debug/smoke build strategy **without weakening the exact-artifact publication gate**.
-6. Video extensions: move the PC's permission box to a separate process with an OS sandbox before the engine leaves Java 21.
+Done:
+
+- **Book sources out of the app's page** (step 1 of the earlier plan, in browser isolation): a hidden sandboxed window on Windows, a sandboxed frame and its worker on Android, no bridge to the app, their requests go through the app, which lets them reach web sites only (never this device or the home network); their code comes from the official LNReader address only, over HTTPS, 2 MiB at most.
+- **WebView debugging off** on phones (above).
+- **Updates checked before they are installed.** Android: the APK's SHA-256 must be listed in the release's `SHA256SUMS-android.txt`, or the update is refused (`src/platform/android-update.ts`, checked natively by `UpdaterPlugin.java`); Android also refuses an APK signed with another certificate. Windows: electron-updater checks the installer's SHA-512 from `latest.yml`; interface updates are checked with the SHA-512 listed in `ui.json` (`electron/ui-update.cjs`) and fall back to the shipped interface if they do not start.
+- **The release certificate is pinned in CI** (`build-android.yml`): an APK signed with the private key but not with NovelReader's certificate (SHA-256 `60e6f24a…de9df7`, the one of every release so far) fails the build, so it is never published. A build without the private key (a fork) uses the public test key and cannot publish.
+- **Phone link**: the secret is the 10 letters of the link (never sent); every message is sealed with AES-256-GCM under a key derived from it (PBKDF2, 200 000 rounds); a message sent again, or older than 20 minutes, is refused (`electron/engine-share.cjs`, `tests/unit/engine-share.test.cjs`, which also checks that two messages sent at the same millisecond both arrive). Through the internet, the relay only carries these sealed messages.
+- **Clear-text HTTP on Android** stays allowed on purpose (`usesCleartextTraffic`): the video engine answers on `http://127.0.0.1`, the phone link reaches the PC on the home network (`http://192.168.…`, any address), and some sources' sites are only on HTTP. The app's updates and the book sources' code come over HTTPS only. `allowBackup` is off: the library is not copied to Google's backups.
+- **What leaves the device**, and to whom, is listed in `docs/TRUST.md` (French): no account, no statistics, nothing sent to the author.
+
+Still open (known limits, accepted for a family app):
+
+- Dependencies (`npm audit`, production): `protobufjs` (used by the Chromecast library to read what a TV sends) is forced to 7.6.6, which fixes its advisories. Left: `ip` under the torrent client (`webtorrent` → `bittorrent-tracker`: no fixed version exists; it only classifies tracker addresses) and `css-what` under `cheerio` (fixed only in an ESM-only major version; it parses the selectors of the official book sources' code, in their sandbox).
+- Book sources' code is **not pinned to a hash**: the official LNReader branch can change (a compromised upstream could run code in the sandbox, which reaches only public web sites).
+- Video extensions (Aniyomi) run in the engine's process: in the Java permission box on the PC, in the app's process on Android. A separate OS-sandboxed process would be the next step, needed before the engine leaves Java 21.
+- The checks on real devices (pairing by QR code on the same Wi-Fi, a restart in the middle of a sync, Android TV with a remote) are done by hand: the automated tests cover the protocol, not the radio.
 
 ## Family guidance
 

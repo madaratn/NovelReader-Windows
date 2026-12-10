@@ -43,7 +43,7 @@ export function ProfilesPanel(){
  const withPin=async(f:(pin:string)=>Promise<any>,why?:string)=>{const pin=knownPin()||(pinSet?await requestPin(why):'');if(pin===null)return;try{await f(pin||'');setMsg('')}catch(e:any){setMsg(t(String(e?.message||e)))}reload();loadParental()}
  const add=async()=>{const pin=cur?.kids?await requestPin():'';if(pin===null)return;const p=await nr().profileCreate(name.trim(),pin||undefined);setName('');reload();setMsg(document.documentElement.classList.contains('android')?t('Profile “{name}” created. Tap Switch to use it.',{name:profileName(p)}):t('Profile “{name}” created. Switch to it from the bottom of the sidebar.',{name:profileName(p)}))}
  const COLORS=['#8b7cff','#3fb37f','#e08a2e','#d9545f','#2b9bd8','#c06bd8','#c9a43a']
- return <section className="panel settings-block profiles-panel"><h2>{t('Profiles')}</h2>
+ return <section className="panel settings-block profiles-panel"><h2>{t('Who uses NovelReader')}</h2>
   <p className="settingsnote">{t('Each person gets their own libraries, progress, bookmarks, settings, backups and sync folder. Downloads, offline chapters and sources are shared.')}</p>
   <div className="pf-list">{data.list.map(p=><div key={p.id} className={'pf-row'+(p.id===data.current?' on':'')}>
    <Avatar p={p} size={32}/>

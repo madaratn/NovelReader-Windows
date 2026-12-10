@@ -1,6 +1,6 @@
 {
   "name": "novel-reader-windows",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "private": true,
   "description": "NovelReader — read web novels and watch your videos, on Windows and Android",
   "main": "electron/main.cjs",
@@ -68,7 +68,8 @@
   },
   "overrides": {
     "uint8-util": "2.2.6",
-    "fs-native-extensions": "1.5.3"
+    "fs-native-extensions": "1.5.3",
+    "protobufjs": "7.6.6"
   },
   "author": "Ali Mezghenni",
   "build": {
