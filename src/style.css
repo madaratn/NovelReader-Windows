@@ -2509,3 +2509,27 @@ main header.settings-section-head{display:block;margin-bottom:14px}
  .health-row.update{grid-template-columns:10px minmax(0,1fr) auto}
  .health-row.update>span:empty:not(.health-dot){display:none}
 }
+/* How long the video took to start (lib/start-log.ts): small, under the player */
+.player-trackbar .start-time{margin-left:auto;color:var(--text-2);font-size:var(--fs-xs,12px);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Settings › Video › Video starts */
+.video-starts .vs-head{margin:0;color:var(--text)}
+.video-starts .vs-bar{display:flex;gap:3px;align-self:stretch;max-width:560px;height:10px;border-radius:999px;overflow:hidden;margin:0;background:var(--bg-sunken)}
+.video-starts .vs-bar span{display:block;min-width:6px}
+.video-starts .vs-find{background:var(--text-info)}
+.video-starts .vs-servers{background:var(--text-accent)}
+.video-starts .vs-picture{background:var(--text-ok)}
+.video-starts .vs-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;color:var(--text-2);font-size:var(--fs-sm)}
+.video-starts .vs-legend li{display:inline-flex;align-items:center;gap:6px}
+.video-starts .vs-legend b{color:var(--text);font-variant-numeric:tabular-nums}
+.video-starts .vs-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.video-starts .vs-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;align-self:stretch;max-width:720px}
+.video-starts .vs-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:2px;align-items:baseline;padding:8px 10px;border-radius:10px;background:var(--bg-sunken)}
+.video-starts .vs-when{min-width:6.4em;color:var(--text-2);font-size:var(--fs-xs,12px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.video-starts .vs-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.video-starts .vs-total{font-variant-numeric:tabular-nums;white-space:nowrap}
+.video-starts .vs-list small{grid-column:2/-1;color:var(--text-2);font-size:var(--fs-xs,12px);overflow-wrap:anywhere}
+@media (max-width:600px){.video-starts .vs-list li{grid-template-columns:minmax(0,1fr) auto}.video-starts .vs-when{grid-column:1/-1;min-width:0}.video-starts .vs-list small{grid-column:1/-1}}
+.more-pop .start-note{margin:4px 6px 2px;padding-top:8px;border-top:1px solid var(--line);color:var(--text-2);font-size:var(--fs-xs,12px);font-variant-numeric:tabular-nums}
+.more-pop .start-note small{display:block;margin-top:2px;font-size:inherit}
+/* (On a phone the row of the player's buttons stays short: the start time is in its ⋯ menu.) */
+@media (max-width:600px){.player-trackbar .start-time{display:none}}

@@ -4,6 +4,7 @@
 import React,{useState}from'react'
 import{t}from'../i18n'
 import{lsGet}from'../lib/util'
+import{readStarts,startLine}from'../lib/start-log'
 
 const MAX=200
 const uiLines:string[]=[]
@@ -39,6 +40,8 @@ export async function buildReport(context=''){
  try{const inst:any=await nr.miwayomiFetch('/api/v1/extensions/installed');const list=Array.isArray(inst)?inst:(inst?.extensions||inst?.items||[]);sources=list.map((e:any)=>String(e.name||e.pkg).replace(/^Aniyomi:\s*/i,'')+(e.versionName?' '+e.versionName:''))}catch(e:any){sources=['(engine unavailable: '+String(e?.message||e).slice(0,120)+')']}
  const counts=LIB_KEYS.map(k=>{try{return k+'='+(JSON.parse(localStorage.getItem(k)||'[]')||[]).length}catch{return k+'=?'}}).join(', ')
  const health=(()=>{try{const h=JSON.parse(localStorage.getItem('videoSourceHealth')||'{}');return Object.entries(h).map(([k,v]:any)=>k+': '+v.state+(v.detail?' ('+v.detail+')':'')).slice(0,40)}catch{return[]}})()
+ // How long the last videos took to start (lib/start-log.ts), the newest first.
+ const starts=readStarts().slice(0,10).map(v=>new Date(v.at).toISOString().slice(0,16).replace('T',' ')+' · '+v.title+' · '+startLine(v))
  const out=[
   '=== NovelReader problem report ===',
   'Date: '+new Date().toISOString(),
@@ -50,6 +53,7 @@ export async function buildReport(context=''){
   ...(main.engine?.box?.refusals?.length?['','--- Refused by the box of the video sources ---',...main.engine.box.refusals.map((r:any)=>r.count+'× '+r.right+(r.at?' · '+r.at:'')+(r.ext?' · '+r.ext:''))]:[]),
   '','--- Installed video sources ('+sources.length+') ---',...sources,
   ...(health.length?['','--- Last source check ---',...health]:[]),
+  ...(starts.length?['','--- Last video starts ---',...starts]:[]),
   '','--- Window (last '+uiLines.length+') ---',...uiLines,
   '',main.android?'--- Phone (Android, WebView) ---':'--- App (main process) ---',...(main.mainLogs||[]),
   '','--- Video engine ---',...(main.engineLogs||[]),
