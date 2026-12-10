@@ -1,3 +1,13 @@
+## NovelReader 0.72.0
+
+- **Une source lente ne bloque plus la vidéo.** Avant, si la première source d'un film ou d'une série ne répondait pas, tu attendais jusqu'à une minute et demie avant qu'une autre soit essayée. Maintenant, après quelques secondes sans réponse, la source suivante cherche en même temps, et la première qui trouve la vidéo la lance. Le message te dit ce qui se passe (« Mapple répond lentement. Recherche aussi sur… »).
+- **Chaque démarrage est chronométré.** Sous le lecteur, un petit « Démarré en 2,4 s » ; en passant dessus, le détail : trouver la source, ses serveurs, la première image.
+- **Nouveau : Réglages › Vidéo › Démarrage des vidéos.** Le temps habituel de tes dernières vidéos, l'étape qui prend le plus de temps (avec un conseil), et tes derniers démarrages un par un, avec les sources lentes ou en panne essayées en route. Ces temps vont aussi dans le rapport de « Signaler un problème ».
+- **« Continuer » démarre plus vite :** quand l'accueil est ouvert, les serveurs du premier épisode à continuer sont cherchés à l'avance (pas sur les données mobiles).
+- **Une vidéo reprise au milieu démarre plus vite :** elle charge directement à l'endroit où tu t'étais arrêté, sans charger d'abord le début.
+
+---
+
 ## NovelReader 0.71.0
 
 - **Réglages rangés en 8 parties, chacune avec son icône :** Général, Profils, Sources, Vidéo, Notifications, Synchronisation, Sauvegarde et stockage, À propos.

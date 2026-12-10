@@ -142,7 +142,7 @@ test('the episode the page plays has its servers found while the page is open: t
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain('Quick-720p-1')
   expect((await asked(page)).filter(c => c === 'GET /hosters')).toHaveLength(1)
   // How long it took, step by step, in the console (and the problem report).
-  await expect.poll(() => lines.join('\n'), { timeout: 8000 }).toMatch(/video start: [\d.]+ s \(servers [\d.]+ s, found before the click, then picture [\d.]+ s\) · Quick - 720p #1/)
+  await expect.poll(() => lines.join('\n'), { timeout: 8000 }).toMatch(/video start: [\d.]+ s \(source [\d.]+ s, servers [\d.]+ s, found before the click, picture [\d.]+ s\) · Mapple · Quick - 720p #1/)
 })
 
 test('a click while the servers are still being looked for joins that search', async ({ page }) => {
