@@ -2,7 +2,7 @@
 // PC they run in the main process, electron/plugin-runner.cjs). Same small set of
 // libraries; network requests go through the native HTTP layer (CapacitorHttp
 // patches fetch, so there is no CORS limit and any header can be sent).
-import {fetchTrustedBookPlugin} from '../lib/book-plugin-policy'
+import {checkedBookCode} from '../lib/book-pins'
 import * as cheerio from 'cheerio'
 import dayjs from 'dayjs'
 import * as htmlparser2 from 'htmlparser2'
@@ -160,7 +160,7 @@ function loadInPage(url:string,code:string){currentPlugin=url;const module:any={
 export function loadPlugin(url:string){
  const c=cache.get(url)
  if(c&&!(c as any).box||c&&(c as any).box===box)return c!
- const job:any=(async()=>{const code=await fetchTrustedBookPlugin(url)
+ const job:any=(async()=>{const code=await checkedBookCode(url)
   if(!inPage){
    try{
     const b=openBox();await b.ready;job.box=b

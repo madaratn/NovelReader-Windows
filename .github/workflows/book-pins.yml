@@ -1,0 +1,56 @@
+name: Book source check
+# The code of each LNReader book source is checked before the apps run it (scripts/book-pins.mjs,
+# docs/PLUGIN-SECURITY.md "Checked code"): a new version waits 3 days unchanged (7 when it reaches
+# a new address or a new browser feature), then it is approved. The list of approved versions and
+# their copies are published on the branch catalog/book-pins, which the apps read.
+# By hand: "approve" takes source ids (or paths, or "all") to approve their waiting version now.
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: 'Approve now: source ids, comma-separated, or "all" (empty: just check)'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    paths: ['scripts/book-pins.mjs', '.github/workflows/book-pins.yml']
+  schedule:
+    - cron: '41 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: book-pins
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the sources' code
+        run: git clone -q --depth 1 --single-branch --branch plugins/v3.0.0 https://github.com/lnreader/lnreader-plugins upstream
+      - name: Read the approved versions
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" catalog/book-pins >/dev/null; then
+            git clone -q --depth 1 --single-branch --branch catalog/book-pins "https://github.com/${GITHUB_REPOSITORY}.git" pins
+          else
+            mkdir pins && git -C pins init -q -b catalog/book-pins
+          fi
+      - name: Check
+        env:
+          APPROVE: ${{ inputs.approve }}
+        run: |
+          export UPSTREAM_COMMIT="$(git -C upstream rev-parse HEAD)"
+          node scripts/book-pins.mjs upstream pins | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish for the apps
+        run: |
+          cd pins
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git -c user.name=ci -c user.email=ci@local commit -qm "Book source check $(date -u +%FT%H:%MZ)"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:catalog/book-pins

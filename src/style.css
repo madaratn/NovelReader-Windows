@@ -1415,6 +1415,15 @@ main header+h2.sources-block{margin-top:4px}
 .player-more .more-pop b{min-width:20px;display:inline-block;text-align:center}
 .libcard{cursor:pointer}
 .book-aside>summary{cursor:pointer;display:grid;gap:4px}
+.book-code>summary{cursor:pointer;display:grid;gap:4px}
+.book-code>summary small{color:var(--text-3);font-size:var(--fs-sm)}
+.book-code>summary .book-code-state{color:var(--text-2)}
+.book-code[open]>summary{margin-bottom:10px}
+.book-code-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:320px;overflow:auto}
+.book-code-list li{display:grid;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.book-code-list small,.book-code-none{color:var(--text-3);font-size:var(--fs-sm);margin:0}
+.health.waiting{color:var(--text-3);white-space:normal}
+.sourcerow.code-new b{color:var(--text-2)}
 .book-aside>summary small{color:var(--text-3);font-size:var(--fs-sm)}
 .book-aside[open]>summary{margin-bottom:12px}
 .set-aside-item small{color:var(--text-3);margin:0 8px}

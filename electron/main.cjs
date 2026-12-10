@@ -485,7 +485,9 @@ async function runSmokeTest(win){
  app.exit(result.ok?0:1)
 }
 
-app.whenReady().then(()=>{try{bookWeb=createBookWeb({session,BrowserWindow,log:m=>console.log(m)});runner.configure(bookWeb)}catch(e){console.warn('[books] web',e)}registerLocalProtocol();if(SMOKE_TEST){runSmokeTest(createWindow());return}if(!bg.startedInBackground)splash.start();try{flareApi().start()}catch{}startMiwayomi();createWindow();updater.start()})
+app.whenReady().then(()=>{try{bookWeb=createBookWeb({session,BrowserWindow,log:m=>console.log(m)});runner.configure(bookWeb)}catch(e){console.warn('[books] web',e)}
+ runner.useCodeList(path.join(app.getPath('userData'),'book-pins.json'))
+registerLocalProtocol();if(SMOKE_TEST){runSmokeTest(createWindow());return}if(!bg.startedInBackground)splash.start();try{flareApi().start()}catch{}startMiwayomi();createWindow();updater.start()})
 // The video engine (Java) must really be gone before an update replaces the files:
 // on Windows it is closed with its whole process tree, and waited for.
 function killEngine(p){try{if(process.platform==='win32'&&p.pid)require('child_process').spawnSync('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true,timeout:5000});else p.kill()}catch{try{p.kill()}catch{}}}
