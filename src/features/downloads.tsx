@@ -201,17 +201,25 @@ export async function startBatchDownload(kind:DlKind,media:any,eps:any[],from:nu
  for(const x of todo){onProgress?.(done,todo.length);try{await startEpisodeDownload(kind,media,x.ep,x.i)}catch(e:any){failed++;lastError=cleanEngineError(e)}done++}
  onProgress?.(done,todo.length);return{queued:todo.length-failed,failed,lastError}
 }
-const PENDING='dlAutoDeletePending'
-export const autoDeleteOn=()=>localStorage.getItem('dlAutoDelete')==='1'
-const readPending=():string[]=>{try{return JSON.parse(localStorage.getItem(PENDING)||'[]')}catch{return[]}}
-// A finished episode is deleted once something else plays (or at the next start),
-// never while it is still on screen.
-export function noteWatched(key:string){if(!autoDeleteOn()||!key)return;const p=readPending();if(!p.includes(key)){p.push(key);localStorage.setItem(PENDING,JSON.stringify(p.slice(-200)))}}
+const PENDING='dlAutoDeletePending',DAYS='dlAutoDeleteDays'
+// Watched downloads deleted by themselves (Downloads › Delete watched episodes): never (the
+// default), once something else plays, or some days after they were watched. Never while one is
+// still on screen. (The checkbox of 0.6x, dlAutoDelete, meant "once something else plays".)
+export function autoDeleteDays():number|null{const v=localStorage.getItem(DAYS);if(v==null)return localStorage.getItem('dlAutoDelete')==='1'?0:null;return v===''?null:Math.max(0,Number(v)||0)}
+export const autoDeleteOn=()=>autoDeleteDays()!=null
+export function setAutoDeleteDays(v:number|null){localStorage.setItem(DAYS,v==null?'':String(v));localStorage.removeItem('dlAutoDelete');if(v==null)localStorage.removeItem(PENDING)}
+type Pending={k:string,at:number}
+const readPending=():Pending[]=>{try{const l=JSON.parse(localStorage.getItem(PENDING)||'[]');return Array.isArray(l)?l.map((x:any)=>typeof x==='string'?{k:x,at:Date.now()}:x).filter((x:any)=>x&&typeof x.k==='string'&&x.k):[]}catch{return[]}}
+/** When a watched download goes away (ms since 1970), or 0 when it stays. */
+export function deletesAt(key:string){const days=autoDeleteDays();if(days==null||!key)return 0;const x=readPending().find(p=>p.k===key);return x?x.at+days*86400e3:0}
+export function noteWatched(key:string){if(!autoDeleteOn()||!key)return;const p=readPending();if(!p.some(x=>x.k===key)){p.push({k:key,at:Date.now()});localStorage.setItem(PENDING,JSON.stringify(p.slice(-300)))}}
 export async function flushAutoDeletes(keep=''){
  if(!downloadsSupported())return 0
- const p=readPending();if(!p.length)return 0
- const list=await refreshDownloads();let n=0;const left:string[]=[]
- for(const key of p){if(key===keep){left.push(key);continue}const d=list.find(x=>x.state==='done'&&x.mediaKey===key);if(d&&autoDeleteOn()){try{await api().dlRemove(d.id);n++}catch{left.push(key)}}}
+ const days=autoDeleteDays(),p=readPending();if(!p.length||days==null)return 0
+ const list=await refreshDownloads(),now=Date.now();let n=0;const left:Pending[]=[]
+ for(const x of p){const d=list.find(i=>i.state==='done'&&i.mediaKey===x.k);if(!d)continue
+  if(x.k===keep||now-x.at<days*86400e3){left.push(x);continue}
+  try{await api().dlRemove(d.id);n++}catch{left.push(x)}}
  localStorage.setItem(PENDING,JSON.stringify(left));if(n)refreshDownloads();return n
 }
 export function BatchDownload({kind,media,eps,list,onError}:{kind:DlKind,media:any,eps:any[],list:VideoDownload[],onError?:(m:string)=>void}){
@@ -275,7 +283,9 @@ export function EpisodeDownload({kind,media,ep,index,list,onError,wide}:{kind:Dl
 
 // ---- Downloads page ---------------------------------------------------------------
 export function DownloadsPage(){
- const[auto,setAuto]=useState(autoDeleteOn()),[maxH,setMaxH]=useState(()=>localStorage.getItem('dlMaxHeight')||'0'),[limit,setLimit]=useState(()=>localStorage.getItem('dlLimitMB')||'0')
+ // A watched download that will go away: when.
+ const gone=(key:string)=>{const at=deletesAt(key);if(!at||auto==null||auto===0)return null;const days=Math.ceil((at-Date.now())/86400e3);return <small className="dl-gone">{days<=0?t('Watched · deleted today'):days===1?t('Watched · deleted tomorrow'):t('Watched · deleted in {n} days',{n:days})}</small>}
+ const[auto,setAuto]=useState<number|null>(autoDeleteDays),[maxH,setMaxH]=useState(()=>localStorage.getItem('dlMaxHeight')||'0'),[limit,setLimit]=useState(()=>localStorage.getItem('dlLimitMB')||'0')
  useEffect(()=>{flushAutoDeletes()},[])
  const list=useDownloads(),[playing,setPlaying]=useState<VideoDownload|null>(null),[usage,setUsage]=useState<{bytes:number,count:number}|null>(null),[confirmAll,setConfirmAll]=useState(false),[note,setNote]=useState('')
  useEffect(()=>{if(downloadsSupported())api().dlUsage().then(setUsage).catch(()=>{})},[list])
@@ -284,15 +294,14 @@ export function DownloadsPage(){
  const groups=new Map<string,VideoDownload[]>();for(const d of done){const k=d.kind+':'+d.mediaId;if(!groups.has(k))groups.set(k,[]);groups.get(k)!.push(d)}
  const kindLabel=(k:string)=>k==='movie'?t('MOVIE'):k==='series'?t('SERIES'):t('ANIME')
  return <div className="media-search-page downloads-page"><header><div><h1>{t('Downloads')}</h1><p>{t('Episodes and movies saved on this PC. They play without internet, with their subtitles.')}</p></div></header>
-  <div className="dl-settings"><label>{t('Quality')}<select value={maxH} onChange={e=>{setMaxH(e.target.value);localStorage.setItem('dlMaxHeight',e.target.value);applyDownloadSettings()}}><option value="0">{t('Best (up to 1080p)')}</option><option value="720">720p</option><option value="480">480p</option><option value="360">{t('360p (smallest)')}</option></select></label><label>{t('Speed limit')}<select value={limit} onChange={e=>{setLimit(e.target.value);localStorage.setItem('dlLimitMB',e.target.value);applyDownloadSettings()}}><option value="0">{t('No limit')}</option>{['1','2','5','10'].map(v=><option key={v} value={v}>{fmtUnit(Number(v),0,'MB')+'/s'}</option>)}</select></label></div>
+  <div className="dl-settings"><label>{t('Quality')}<select value={maxH} onChange={e=>{setMaxH(e.target.value);localStorage.setItem('dlMaxHeight',e.target.value);applyDownloadSettings()}}><option value="0">{t('Best (up to 1080p)')}</option><option value="720">720p</option><option value="480">480p</option><option value="360">{t('360p (smallest)')}</option></select></label><label>{t('Speed limit')}<select value={limit} onChange={e=>{setLimit(e.target.value);localStorage.setItem('dlLimitMB',e.target.value);applyDownloadSettings()}}><option value="0">{t('No limit')}</option>{['1','2','5','10'].map(v=><option key={v} value={v}>{fmtUnit(Number(v),0,'MB')+'/s'}</option>)}</select></label><label className="dl-auto-days">{t('Delete watched episodes')}<select value={auto==null?'':String(auto)} onChange={e=>{const v=e.target.value===''?null:Number(e.target.value);setAuto(v);setAutoDeleteDays(v);flushAutoDeletes().catch(()=>{})}}><option value="">{t('Never')}</option><option value="0">{t('Once something else plays')}</option><option value="1">{t('1 day after')}</option><option value="3">{t('3 days after')}</option><option value="7">{t('7 days after')}</option><option value="30">{t('30 days after')}</option></select></label></div>
   {wifiSupported()&&<label className="settings-check dl-auto"><input type="checkbox" defaultChecked={wifiOnlyOn()} onChange={e=>{localStorage.setItem('dlWifiOnly',e.target.checked?'1':'0');if(!e.target.checked)flushWifi()}}/> {t('Download on Wi-Fi only (episodes wait for Wi-Fi instead of using mobile data)')}</label>}
-  <label className="settings-check dl-auto"><input type="checkbox" checked={auto} onChange={e=>{setAuto(e.target.checked);localStorage.setItem('dlAutoDelete',e.target.checked?'1':'0')}}/> {t('Delete a downloaded episode automatically once I have watched it')}</label>
   <div className="downloads-bar"><span>{usage?plural(usage.count,'{n} video','{n} videos')+' · '+fmtBytes(usage.bytes):''}</span><div className="libraryactions">{api().dlOpenFolder&&<button onClick={()=>api().dlOpenFolder()}>{t('Open folder')}</button>}{done.length>0&&(confirmAll?<button className="danger" onClick={()=>{clearDownloads();setConfirmAll(false);setPlaying(null)}}>{t('Delete all downloads')}</button>:<button onClick={()=>setConfirmAll(true)}>{t('Free up space…')}</button>)}</div></div>
   {playing&&<section className="panel media-player-top"><div className="media-player-title"><div><span className="media-kicker">{t('OFFLINE')}</span><h2>{playing.mediaName}{playing.kind!=='movie'&&playing.episodeName?' · '+playing.episodeName:''}</h2></div><button onClick={()=>setPlaying(null)}>{t('Close')}</button></div><AnimeVideo key={playing.id} video={offlineVideo(playing)} mediaKey={playing.mediaKey}/></section>}
   {note&&<div className="anime-toast error" role="alert"><NoticeText text={note}/></div>}
   {active.length>0&&<section className="panel"><h2>{t('In progress')}</h2><ul className="downloads-list">{active.map(d=><li key={d.id} className={'dl-row '+d.state}><div><b>{d.mediaName}</b><small>{d.kind==='movie'?kindLabel(d.kind):d.episodeName||t('Episode {n}',{n:d.episodeNo||''})}</small>{d.state==='error'?<NoticeText text={downloadError(d.error||'')}/>:<div className="libbar"><span style={{width:Math.round(d.progress*100)+'%'}}/></div>}</div><span className="dl-state">{stateText(d)}</span><span className="dl-actions">{d.state==='error'&&canRetry(d)&&<button className="primary" onClick={()=>{setNote('');retryDownload(d).catch((e:any)=>setNote(cleanEngineError(e)))}}>{t('Retry')}</button>}<button onClick={()=>cancelDownload(d.id)}>{d.state==='error'?t('Remove'):t('Cancel')}</button></span></li>)}</ul></section>}
   {done.length===0&&active.length===0&&<EmptyState icon="download" title={t('No downloads yet')} text={t('Open an anime, a series or a movie and use the ⤓ button on an episode to keep it on this PC.')}/>}
   {[...groups.values()].map(g=>{const first=g[0];return <section className="panel dl-group" key={first.kind+first.mediaId}><div className="dl-head"><Cover src={first.cover||''} name={first.mediaName}/><div><span className="media-kicker">{kindLabel(first.kind)}</span><h2>{first.mediaName}</h2><small>{plural(g.length,'{n} video','{n} videos')+' · '+fmtBytes(g.reduce((n,d)=>n+(d.size||0),0))}</small></div></div>
-   <ul className="downloads-list">{g.sort(dlOrder).map(d=><li key={d.id} className={'dl-row'+(playing?.id===d.id?' on':'')}><div><b>{d.kind==='movie'?first.mediaName:d.episodeName||t('Episode {n}',{n:d.episodeNo||''})}</b><small>{fmtBytes(d.size||0)}{d.subtitles?.length?' · '+plural(d.subtitles.length,'{n} subtitle','{n} subtitles'):''}</small></div><button className="primary" onClick={()=>setPlaying(d)}>{'▶ '+t('Play')}</button><button onClick={()=>{removeDownload(d);if(playing?.id===d.id)setPlaying(null)}}>{t('Delete')}</button></li>)}</ul></section>})}
+   <ul className="downloads-list">{g.sort(dlOrder).map(d=><li key={d.id} className={'dl-row'+(playing?.id===d.id?' on':'')}><div><b>{d.kind==='movie'?first.mediaName:d.episodeName||t('Episode {n}',{n:d.episodeNo||''})}</b><small>{fmtBytes(d.size||0)}{d.subtitles?.length?' · '+plural(d.subtitles.length,'{n} subtitle','{n} subtitles'):''}</small>{gone(d.mediaKey)}</div><button className="primary" onClick={()=>setPlaying(d)}>{'▶ '+t('Play')}</button><button onClick={()=>{removeDownload(d);if(playing?.id===d.id)setPlaying(null)}}>{t('Delete')}</button></li>)}</ul></section>})}
  </div>
 }

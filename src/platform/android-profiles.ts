@@ -8,7 +8,7 @@
 import{hashPin,newSalt,validPin,makeThrottle}from'../lib/parental'
 const META='nrProfiles'
 const DB='nr-profiles',STORE='data'
-const SHARED=/^(nrProfiles$|plugin:|siteChecks$|installedSources$|enabledPlugins$|animeRepos$|animeRepoUrl$|sourceHealth|videoSourceHealth|videoSourceRuns$|sourceScan|deadSources$|deadKeep$|pcEngine$|lastUpdateCheck$|autoCheckUpdates$|extAutoUpdate$|debugStreamProbe$|onboarded$|whatsNewSeen$|dl[A-Z]|CapacitorStorage|_cap)/
+const SHARED=/^(nrProfiles$|plugin:|siteChecks$|installedSources$|enabledPlugins$|animeRepos$|animeRepoUrl$|sourceHealth|videoSourceHealth|videoSourceRuns$|videoSourceSpeed$|sourceScan|deadSources$|deadKeep$|pcEngine$|lastUpdateCheck$|autoCheckUpdates$|extAutoUpdate$|debugStreamProbe$|onboarded$|whatsNewSeen$|dl[A-Z]|CapacitorStorage|_cap)/
 const COLORS=['#8b7cff','#3fb37f','#e08a2e','#d9545f','#2b9bd8','#c06bd8','#c9a43a']
 type State={list:Profile[],current:string,pin?:{salt:string,hash:string}}
 const throttle=makeThrottle()

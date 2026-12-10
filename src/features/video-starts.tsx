@@ -3,6 +3,7 @@
 import{useEffect,useState}from'react'
 import{t,plural,getLang}from'../i18n'
 import{readStarts,onStarts,clearStarts,secs,median,type VideoStart}from'../lib/start-log'
+import{fastestSources}from'../lib/source-speed'
 
 const when=(at:number)=>{const d=new Date(at),hm:Intl.DateTimeFormatOptions={hour:'2-digit',minute:'2-digit'}
  try{return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString(getLang(),hm):d.toLocaleDateString(getLang(),{day:'numeric',month:'short'})+' '+d.toLocaleTimeString(getLang(),hm)}catch{return''}}
@@ -11,7 +12,7 @@ const triesText=(v:VideoStart)=>v.tries.map(x=>x.why==='slow'?t('{source} slow (
 export function VideoStartsSettings(){
  const[list,setList]=useState<VideoStart[]>(readStarts)
  useEffect(()=>onStarts(()=>setList(readStarts())),[])
- const recent=list.slice(0,10)
+ const recent=list.slice(0,10),fast=fastestSources()
  const find=median(recent.map(v=>v.find)),servers=median(recent.map(v=>v.servers)),picture=median(recent.map(v=>v.picture))
  const total=median(recent.map(v=>v.total)),most=Math.max(find,servers,picture)
  const advice=!recent.length?'':most===find?t('Most of the wait: finding a source that has the video. A slow or broken source tried first costs the most here; Settings › Sources shows which ones work.'):most===servers?t('Most of the wait: the servers of the episode, which the source’s site gives. It depends on the source; a faster one helps.'):t('Most of the wait: the first picture, once the server is chosen. It depends on your connection and on the server.')
@@ -25,6 +26,9 @@ export function VideoStartsSettings(){
     <li><i className="vs-picture" aria-hidden="true"/>{t('First picture')} <b>{secs(picture)}</b></li>
    </ul>
    <p className="settings-help">{advice}</p>
+   {fast.length>1?<><h3 className="settings-sub">{t('Your fastest sources')}</h3>
+    <p className="settings-help">{t('Here, a title starts with its fastest source when it works.')}</p>
+    <ol className="vs-fast">{fast.slice(0,5).map(([name,ms,n])=><li key={name}><span className="vs-src">{name}</span><b>{secs(ms)}</b><small>{plural(n,'{n} start','{n} starts')}</small></li>)}</ol></>:null}
    <h3 className="settings-sub">{t('The last starts')}</h3>
    <ol className="vs-list">{list.slice(0,6).map(v=><li key={v.at}>
     <span className="vs-when">{when(v.at)}</span><span className="vs-title">{v.title||'—'}</span><b className="vs-total">{secs(v.total)}</b>

@@ -3,6 +3,7 @@
 // Shown in the player ("Started in 2.4 s"), in Settings › Video › Video starts, and written in
 // problem reports. The last 20 starts are kept on this device.
 import{getLang}from'../i18n'
+import{noteSpeed}from'./source-speed'
 
 export type StartTry={source:string,ms:number,why:string}
 export type VideoStart={at:number,title:string,source:string,total:number,find:number,servers:number,picture:number,before:boolean,tries:StartTry[]}
@@ -34,6 +35,10 @@ export function startPicture(videoTitle:string):VideoStart|null{
  for(const[source,x]of r.tries)if(source!==c.source&&!tries.some(f=>f.source===source))tries.push({source,ms:Math.max(0,c.at-x.start),why:'slow'})
  const v:VideoStart={at:r.at,title:r.title||String(videoTitle||'').slice(0,80),source:c.source,total:now-r.at,find:Math.max(0,c.serversAt-r.at),servers:Math.max(0,c.at-c.serversAt),picture:Math.max(0,now-c.at),before:c.before,tries:tries.slice(0,6)}
  run=null;last=v
+ // Each source's speed on this device (lib/source-speed.ts): the one that played, from the moment it
+ // started looking; those still looking when it played, as slow as that at least.
+ if(c.source){const x=r.tries.get(c.source);noteSpeed(c.source,c.at-(x?.start??r.at))}
+ for(const x of v.tries)if(x.why==='slow')noteSpeed(x.source,x.ms)
  try{localStorage.setItem(KEY,JSON.stringify([v,...readStarts()].slice(0,KEEP)))}catch{}
  for(const f of listeners)try{f()}catch{}
  return v}
