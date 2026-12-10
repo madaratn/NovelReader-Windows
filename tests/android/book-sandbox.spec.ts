@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { test, expect } from '@playwright/test'
+import { serveBookCode } from '../book-code'
 
 // Book sources on the phone run in a worker started by a sandboxed frame
 // (platform/plugin-runtime.ts, sandbox/plugin-sandbox.ts): a source works there, and
@@ -34,7 +35,7 @@ const MANIFEST = [{ id: 'evil', name: 'Curious Source', lang: 'English', version
 test('a book source runs in its own worker and reaches nothing of the app; one stuck in a loop is stopped', async ({ page }) => {
   const hits: string[] = []
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
-  await page.route(MANIFEST[0].url, r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
+  await serveBookCode(page, MANIFEST[0].url, PLUGIN)
   await page.route('https://novels.test/**', r => { hits.push(r.request().url()); r.fulfill({ contentType: 'text/html', body: '<a class="n" href="/novel/a">Alpha</a>' }) })
   await page.route('http://127.0.0.1:4567/**', r => { hits.push(r.request().url()); r.fulfill({ status: 200, body: '{}' }) })
   await page.addInitScript((notes) => {

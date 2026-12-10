@@ -1,3 +1,11 @@
+## NovelReader 0.76.0
+
+- **Le code des sources de livres est vérifié avant de tourner.** Chaque nouvelle version du code d'une source attend 3 jours sans changer (7 jours si elle contacte une nouvelle adresse ou utilise quelque chose de nouveau) avant que l'appli ne la lance. Une mauvaise version retirée entre-temps ne tourne donc jamais chez toi. En attendant, l'appli lance la version déjà vérifiée : la source continue de marcher.
+- **Une nouvelle source attend sa vérification** : elle n'apparaît pas encore dans la recherche ni dans Découvrir. Réglages › Sources › Code vérifié dit quelles sources sont en vérification et jusqu'à quand.
+- Sur PC comme sur téléphone, l'appli ne lance que du code dont l'empreinte (SHA-256) est dans la liste des versions vérifiées.
+
+---
+
 ## NovelReader 0.75.0
 
 - **Des fiches plus riches pour les films, les séries et les animes.** Sous le résumé : la note (IMDb, ou AniList pour les animes), l'année, la durée, les acteurs et le réalisateur (ou le studio).

@@ -24,7 +24,7 @@ import{TvSettings}from'./tv'
 // ---- Backup helpers (renderer side) ------------------------------------------
 // Everything the app keeps in localStorage is user data (library, progress,
 // preferences) except cached plugin code, which is re-downloaded on demand.
-export const BACKUP_SKIP=(k:string)=>k.startsWith('plugin:')
+export const BACKUP_SKIP=(k:string)=>k.startsWith('plugin:')||k.startsWith('bookPins')
 export function collectBackup():BackupPayload{const data:Record<string,string>={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)!;if(!BACKUP_SKIP(k)){const v=localStorage.getItem(k);if(v!=null)data[k]=v}}if(data.library!=null)data.library=fullLibraryJson();return{app:'NovelReader',version:1,exportedAt:Date.now(),data}}
 // The person's own books (EPUB / TXT opened from a file, features/local-books.tsx): their text is in the
 // chapter store, not in the saved data. A full backup carries it, so a restore elsewhere has the books.

@@ -23,7 +23,8 @@ dangereux, et ce qui ne peut être obtenu que par le propriétaire du projet.
 - **Android** : même clé de signature à chaque version, peu de permissions (caméra
   pour le QR code, notifications, installation des mises à jour).
 - **Sécurité interne** : fenêtres isolées, sources de livres limitées aux sites web,
-  chapitres nettoyés, serveurs locaux protégés par un code. Sur PC, les sources vidéo
+  et leur code vérifié par empreinte (une nouvelle version attend 3 à 7 jours avant de
+  tourner, voir `docs/PLUGIN-SECURITY.md`), chapitres nettoyés, serveurs locaux protégés par un code. Sur PC, les sources vidéo
   tournent dans une boîte (`docs/PLUGIN-SECURITY.md`) : internet, leur dossier et le
   dossier temporaire, mais pas tes fichiers ni d'autres programmes.
 
@@ -34,8 +35,8 @@ auteur. Ce qui part, et vers qui :
 
 - **Les sites des sources** que tu installes : tes recherches et les pages que tu
   ouvres (c'est le principe d'une source).
-- **GitHub** : les mises à jour, la liste des sources de livres et leur code, le test
-  hebdomadaire des sources. Rien sur toi, à part l'adresse IP comme pour tout site.
+- **GitHub** : les mises à jour, la liste des sources de livres et leur code, la liste
+  des versions vérifiées de ce code (et leurs copies), le test hebdomadaire des sources. Rien sur toi, à part l'adresse IP comme pour tout site.
 - **Les fiches des titres** : le nom d'un film, d'une série ou d'un anime part vers
   Cinemeta (Stremio), AniList, TVmaze, IMDb ou Wikidata pour trouver l'affiche, les
   genres, la note, les acteurs, les résumés et images des épisodes ou un autre titre.

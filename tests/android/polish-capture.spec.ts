@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { test, type Page } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
+import { serveBookCode } from '../book-code'
 import { allProblems } from '../layout-audit'
 
 // Phone review (not a regular test): screenshots of the screens and states the layout test does
@@ -30,8 +31,8 @@ async function phone(page: Page, lang: string) {
   await quietCatalogues(page)
   await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, body: '{}' }))
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
-  await page.route(MANIFEST[0].url, r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
-  await page.route(MANIFEST[1].url, r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN.replace("id: 'testsrc', name: 'Test Source'", "id: 'other', name: 'Another Source'") }))
+  await serveBookCode(page, MANIFEST[0].url, PLUGIN)
+  await serveBookCode(page, MANIFEST[1].url, PLUGIN.replace("id: 'testsrc', name: 'Test Source'", "id: 'other', name: 'Another Source'"))
   await page.route('https://novels.test/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Just a moment...</title>' }))
   const clip = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'))
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }

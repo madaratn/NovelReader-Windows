@@ -16,7 +16,8 @@ const short = e => (String(e && e.message || e) + ' @ ' + String(e && e.stack ||
 //  blocked the site refuses this checker (Cloudflare, captcha, 403, too slow): it may
 //          well work at home, the app never sets it aside for that;
 //  dead    gone, expired certificate, error page, or the source no longer reads the site.
-const BLOCKED = /just a moment|captcha|webview|cloudflare|ddos|security check|bot check|not a bot|\b(401|403|429)\b|timeout|timed out|check not passed|Attention Required/i
+// (A source whose code is still being checked, electron/book-pins.cjs, does not run yet: not counted either.)
+const BLOCKED = /just a moment|captcha|webview|cloudflare|ddos|security check|bot check|not a bot|\b(401|403|429)\b|timeout|timed out|check not passed|Attention Required|being checked|checked versions?/i
 function verdict(r) {
   if (r.state === 'ok' || r.step === 'novel' || r.step === 'chapter') return 'ok'
   const all = [r.error, r.popularError || '', ...(r.trace || [])].join(' | ')

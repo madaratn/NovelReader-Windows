@@ -1,5 +1,5 @@
 const vm=require('node:vm')
-const {fetchTrustedBookPlugin}=require('./book-plugin-policy.cjs')
+const {createBookPins}=require('./book-pins.cjs')
 const libs=require('./plugin-libs.cjs')
 const {allowedBookUrl}=require('./book-web.cjs')
 const cheerio=require('cheerio')
@@ -75,7 +75,11 @@ function sandboxed(){
 // check window can add two minutes to the usual limits).
 const PAGE_MS={searchNovels:150e3,popularNovels:150e3,parseNovel:190e3,parseChapter:150e3,resolveUrl:30e3}
 const loaded=new Map(),codes=new Map()
-async function sourceCode(url){const c=codes.get(url);if(c&&Date.now()-c.at<30*60e3)return c.code;const code=await fetchTrustedBookPlugin(url);codes.set(url,{at:Date.now(),code});return code}
+// A source's code runs only in an approved version (electron/book-pins.cjs); the app keeps the
+// list in its folder (useCodeList), the scripts and tests in memory.
+let pinned=createBookPins()
+function useCodeList(file){pinned=createBookPins({file});codes.clear();loaded.clear()}
+async function sourceCode(url){const c=codes.get(url);if(c&&Date.now()-c.at<30*60e3)return c.code;const code=await pinned.code(url);codes.set(url,{at:Date.now(),code});return code}
 async function loadPlugin(url){const sb=sandboxed();const cached=loaded.get(url);if(cached&&Date.now()-cached.at<30*60e3&&(!sb||cached.gen===sb.generation&&sb.isLoaded(url)))return cached.mod
  if(sb){const code=await sourceCode(url);loaded.set(url,{at:0,mod:null,gen:-1});const meta=await sb.load(url,code);const mod={filters:meta&&meta.filters||undefined};for(const fn of(meta&&meta.fns)||[])mod[fn]=(...args)=>sb.call(url,fn,args,PAGE_MS[fn]||60e3);loaded.set(url,{at:Date.now(),mod,gen:sb.generation});return mod}
  const code=await sourceCode(url);const fetchApi=makeFetch(url);const module={exports:{}};const sandbox={module,exports:module.exports,require:makeRequire(url,fetchApi),console,URL,URLSearchParams,TextEncoder,TextDecoder,Headers,FormData,setTimeout,clearTimeout,setInterval,clearInterval,atob,btoa,Buffer,AbortController,Response,Request,Blob,crypto:globalThis.crypto,fetch:fetchApi};vm.createContext(sandbox);new vm.Script(code,{filename:'lnreader-plugin.js',timeout:2000}).runInContext(sandbox,{timeout:2000});const mod=module.exports.default||module.exports;loaded.set(url,{at:Date.now(),mod});return mod}
@@ -108,4 +112,4 @@ async function allChapters(p,path,novel){
 async function parseChapter(plugin,path){const p=await loadPlugin(plugin.url);if(!p||typeof p.parseChapter!=='function')throw Error('parseChapter unavailable');return withDeadline(p.parseChapter(path),'Chapter timeout',15000)}
 // The app's window is gone (not only hidden): the sources' hidden window goes too.
 function closeSandbox(){if(sandbox)sandbox.close()}
-module.exports={search,popular,genres,parseNovel,parseChapter,configure,closeSandbox,_allChapters:allChapters,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}
+module.exports={search,popular,genres,parseNovel,parseChapter,configure,useCodeList,codeState:url=>pinned.state(url),bookPins:()=>pinned.pins(),closeSandbox,_allChapters:allChapters,traceOf:u=>traces.get(u)||[],_withDeadline:withDeadline}

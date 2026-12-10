@@ -1,6 +1,7 @@
 import fs from 'fs'
 import { test, expect, type Page } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
+import { serveBookCode } from '../book-code'
 
 // Book sources that check their site's answer the way LNReader's own ones do (FreeWebNovel,
 // LibRead, ReadNovelFull… : assertNoChallenge): the address that answered must be on the site
@@ -21,7 +22,7 @@ const MANIFEST = [{ id: 'checked', name: 'Checked Source', site: 'https://novels
 async function phone(page: Page, extra?: () => void) {
   await quietCatalogues(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
-  await page.route(MANIFEST[0].url, r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
+  await serveBookCode(page, MANIFEST[0].url, PLUGIN)
   await page.addInitScript((notes) => {
     if (window !== window.top) return
     (window as any).Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true }
