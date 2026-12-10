@@ -52,6 +52,14 @@ async function cinemetaSearch(kind:'movie'|'series',q:string):Promise<Found[]>{
  const j=await r.json()
  return(j?.metas||[]).map((m:any)=>({id:String(m.imdb_id||m.id||''),names:[String(m.name||'')],year:parseInt(String(m.releaseInfo||m.year||''),10)||undefined})).filter((m:Found)=>/^tt\d+$/.test(m.id))
 }
+/** A film's or a series' IMDb id from its name and year (the catalogue's best match), or null. */
+export async function findImdbId(kind:'movie'|'series',item:any):Promise<string|null>{
+ const c=cleanTitle(String(item?.name||item?.title||''));if(!c.full)return null
+ const year=c.year||(parseInt(String(item?.year||''),10)||undefined)
+ let ranked=rankMatches(await cinemetaSearch(kind,c.title),c.title,year)
+ if(!ranked.length&&c.full!==c.title)ranked=rankMatches(await cinemetaSearch(kind,c.full),c.full)
+ return ranked[0]?.c.id||null
+}
 async function cinemetaGenres(kind:'movie'|'series',item:any){
  const c=cleanTitle(String(item?.name||item?.title||''));if(!c.full)return null
  // First the superhero list (kept a week): when Wikidata cannot be reached, the title is
@@ -77,7 +85,7 @@ async function cinemetaGenres(kind:'movie'|'series',item:any){
 // apart, so Discover (same catalogue) keeps working meanwhile.
 export const ANILIST_GAP=2200
 let anilistNext=0
-async function anilistTurn(){const now=Date.now(),at=Math.max(now,anilistNext);anilistNext=at+ANILIST_GAP;if(at>now)await new Promise(r=>setTimeout(r,at-now))}
+export async function anilistTurn(){const now=Date.now(),at=Math.max(now,anilistNext);anilistNext=at+ANILIST_GAP;if(at>now)await new Promise(r=>setTimeout(r,at-now))}
 async function anilistGenres(item:any){
  const c=cleanTitle(String(item?.name||item?.title||''));if(!c.full)return null
  await anilistTurn()

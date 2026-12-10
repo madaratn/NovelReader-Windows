@@ -1,3 +1,12 @@
+## NovelReader 0.75.0
+
+- **Des fiches plus riches pour les films, les séries et les animes.** Sous le résumé : la note (IMDb, ou AniList pour les animes), l'année, la durée, les acteurs et le réalisateur (ou le studio).
+- **La bande-annonce dans l'appli :** un bouton « Bande-annonce » l'ouvre par-dessus la page, lue par YouTube ; Échap ou « Fermer » la referme.
+- **Chaque épisode avec son titre, son résumé et son image**, quand le catalogue connaît la série. Le bouton « Résumés » repasse à la liste compacte (et inversement). Les résumés arrivent en anglais : « Les traduire » les passe en français, et ensuite c'est automatique. Pas d'images sur les données mobiles.
+- Tout est gardé une semaine sur ton appareil : la fiche s'affiche tout de suite la fois d'après.
+
+---
+
 ## NovelReader 0.74.0
 
 - **La source la plus rapide d'abord.** L'appli retient combien de temps chaque source met à démarrer chez toi. Pour un titre disponible sur plusieurs sources, elle essaie d'abord celle qui est nettement la plus rapide, si elle marche, et te le dit (« Lecture depuis… : la source la plus rapide chez toi pour ce titre »). Tes sources les plus rapides sont dans Réglages › Vidéo › Démarrage des vidéos.
