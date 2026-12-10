@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { test, expect, type Page } from '@playwright/test'
 import { quietCatalogues } from './catalogues'
+import { BOOK_COPY_BASE, bookPins, codeHash, routeBookPins, serveBookCode } from '../book-code'
 import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MANIFEST) }))
   // The offline translator's files (this repo's release): unavailable unless a test answers them.
   await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
-  await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', r => r.fulfill({ contentType: 'text/javascript', body: PLUGIN }))
+  await serveBookCode(page, 'https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', PLUGIN)
   await page.route('https://novels.test/popular', r => r.fulfill({ contentType: 'text/html', body: '<a class="n" href="/novel/shadow">Shadow Slave</a><a class="n" href="/novel/lotm">Lord of the Mysteries</a>' }))
   await page.route('https://novels.test/novel/shadow', r => r.fulfill({ contentType: 'text/html', body: '<h1>Shadow Slave</h1><p class="s">A boy and his shadow.</p><a class="c" href="/c/1">Chapter 1</a><a class="c" href="/c/2">Chapter 2</a>' }))
   await page.addInitScript((notes) => {
@@ -54,6 +55,27 @@ test('Android: book sources run in the app, search, open a novel, read a chapter
   await expect(page.locator('main')).toContainText('Text of /c/1', { timeout: 15000 })
   expect(errors).toEqual([])
   await page.screenshot({ path: 'test-results/android-novel.png' })
+})
+
+// Checked code (src/lib/book-pins.ts): the source's newest code waits to be approved, so the app
+// runs the approved copy published beside the list; a new source is not even asked.
+test('Android: a source whose newest code waits runs its approved copy; a new source is left out', async ({ page }) => {
+  const url = MANIFEST[0].url, newUrl = url.replace('testsrc.js', 'newsrc.js')
+  const changed = PLUGIN.replace('async searchNovels(q) {', "async searchNovels(q) { return [{ name: 'Changed Code', path: '/novel/x', cover: '' }];")
+  const hits: string[] = []
+  await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([...MANIFEST, { ...MANIFEST[0], id: 'newsrc', name: 'New Source', url: newUrl }]) }))
+  await page.route(url, r => { hits.push('upstream'); r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: changed }) })
+  await page.route(newUrl, r => { hits.push('new'); r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: PLUGIN }) })
+  await page.route(BOOK_COPY_BASE + '**', r => { hits.push('copy'); r.fulfill({ contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' }, body: PLUGIN }) })
+  const until = new Date(Date.now() + 2 * 86400e3).toISOString(), since = new Date().toISOString()
+  await routeBookPins(page, bookPins({ [url]: PLUGIN }, { 'testsrc.js': { h: codeHash(changed), since, until }, 'newsrc.js': { h: codeHash(PLUGIN), since, until } }))
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
+  await page.locator('main input').first().fill('shadow')
+  await page.locator('main input').first().press('Enter')
+  await expect(page.locator('main')).toContainText('Shadow Slave', { timeout: 15000 })
+  await expect(page.locator('main')).not.toContainText('Changed Code')
+  expect(hits.filter(h => h !== 'upstream')).toEqual(['copy'])
 })
 
 // Videos: the interface talks to the engine inside the app over HTTP

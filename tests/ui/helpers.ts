@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import { mockMusicSources } from '../music-online-mock'
+import { bookPins, routeBookPins } from '../book-code'
 // The version whose notes are packed in the interface: "What's new" stays closed in the tests.
 export const NOTES_VERSION = (/^##\s*NovelReader\s+([\d.]+)/m.exec(fs.readFileSync('build/release-notes.md', 'utf8')) || [])[1] || ''
 
@@ -30,6 +31,7 @@ export type Setup = {
   newChapters?: Record<string, number>   // parseNovel returns this many chapters for a novel path
   videos?: { relPath: string, file?: string, subtitles?: any[] }[] // Local Videos (file in tests/ui/fixtures, stubbed subtitle list)
   slowSources?: boolean                  // make each source take ~2 s (to test Stop)
+  bookPins?: any                         // list of checked book source code (default: approves every source's code)
 }
 
 export const PLUGINS = (() => {
@@ -38,6 +40,9 @@ export const PLUGINS = (() => {
   for (const [lang, n] of langs) for (let i = 0; i < n; i++) { k++; out.push({ id: 'src' + k, name: `${lang.slice(0, 2).toUpperCase()} Source ${k}`, site: `https://site${k}.test`, lang, version: '1.0.' + k, url: `https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/src${k}.js`, iconUrl: '' }) }
   return out
 })()
+
+// What a book source's code is in these tests (the bridge below answers for the sources).
+export const STUB_CODE = '/* plugin */' + ' '.repeat(80)
 
 export async function setup(page: Page, s: Setup = {}) {
   // Release dates (src/lib/airing.ts): nothing announced, unless a test says otherwise.
@@ -54,7 +59,9 @@ export async function setup(page: Page, s: Setup = {}) {
   // Online music (Discover): fixed answers (tests/music-online-mock.ts; a test can route them again).
   await mockMusicSources(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(s.plugins ?? PLUGINS) }))
-  await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/**', r => r.fulfill({ contentType: 'text/javascript', body: '/* plugin */' + ' '.repeat(80) }))
+  await page.route('https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/**', r => r.fulfill({ contentType: 'text/javascript', body: STUB_CODE }))
+  // The list of checked code (src/lib/book-pins.ts) approves that code for the sources served and the library's.
+  await routeBookPins(page, s.bookPins ?? bookPins(Object.fromEntries([...(s.plugins ?? PLUGINS).map((p: any) => p.url), ...(s.library || []).map(n => n.source?.url), novel('', '', 0).source.url].filter(Boolean).map(u => [u, STUB_CODE]))))
   const storage: Record<string, string> = { ...(s.storage || {}) }
   if (s.onboarded !== false) storage.onboarded = '1'
   storage.lang = s.lang || 'en'

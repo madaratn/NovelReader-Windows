@@ -26,7 +26,10 @@ test('book sources: LNReader filter types, storage and statuses are there (PC ru
   const policy = require('../../electron/book-plugin-policy.cjs')
   const url = policy.TRUSTED_BOOK_PLUGIN_PREFIX + 'english/test.js'
   const realFetch = global.fetch
-  global.fetch = async (u, o) => u === url ? new Response(SOURCE.replace('SITE', base), { status: 200 }) : realFetch(u, o)
+  // The source's code, and the list of checked versions that approves it (electron/book-pins.cjs).
+  const code = SOURCE.replace('SITE', base), hash = require('node:crypto').createHash('sha256').update(code, 'utf8').digest('hex')
+  const pins = { v: 1, at: new Date().toISOString(), ok: { 'english/test.js': [hash] }, wait: {} }
+  global.fetch = async (u, o) => u === url ? new Response(code, { status: 200 }) : u === policy.BOOK_PINS_URL ? new Response(JSON.stringify(pins)) : realFetch(u, o)
   try {
     const runner = require('../../electron/plugin-runner.cjs')
     const plugin = { id: 't', name: 'T', url }

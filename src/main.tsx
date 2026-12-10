@@ -61,7 +61,8 @@ import type{ImportResult}from'./features/settings'
 import{bumpStats,lastActivity,markActivity}from'./features/stats'
 import{ArchivePage,LocalVideos,playerKeys,rememberVolume,restoreVolume,useVideoShortcuts}from'./features/videos'
 import type{Plugin}from'./lib/types'
-import{fetchTrustedBookPlugin,isTrustedBookPluginUrl}from'./lib/book-plugin-policy'
+import{isTrustedBookPluginUrl}from'./lib/book-plugin-policy'
+import{bookCodeUsable,bookPins,checkedBookCode}from'./lib/book-pins'
 import{clamp,focusPageSearch,isTyping,lsGet,lsSet,timeAgo}from'./lib/util'
 import{Help,Cover,ErrorBoundary,NoticeText,Icon}from'./ui/common'
 import{FilesTabs,MODES,MobileNav,PHONE_QUERY,ShortcutsDialog,Sidebar,Welcome,isMode,isTopPage,pageLabel,startPage,useMedia}from'./ui/shell'
@@ -340,17 +341,23 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
  }
  // Book sources set aside by the automatic check are left out of search and Discover.
  const[bookScanTick,setBookScanTick]=useState(0)
- useEffect(()=>{const f=()=>setBookScanTick(x=>x+1);window.addEventListener('nr-book-scan',f);loadBookStatus().catch(()=>{});return()=>window.removeEventListener('nr-book-scan',f)},[])
- const activePlugins=useMemo(()=>plugins.filter(p=>!bookSetAside(p.id)),[plugins,bookScanTick,page])
+ useEffect(()=>{const f=()=>setBookScanTick(x=>x+1);window.addEventListener('nr-book-scan',f);loadBookStatus().catch(()=>{})
+  // (Copies of the sources' code that earlier versions kept and never read again.)
+  try{for(const k of Object.keys(localStorage))if(k.startsWith('plugin:'))localStorage.removeItem(k)}catch{}
+  return()=>window.removeEventListener('nr-book-scan',f)},[])
+ // The list of checked code (lib/book-pins.ts) once the sources are known: a source whose code is
+ // still being checked is left out of search and Discover (Sources shows it, with its date).
+ useEffect(()=>{if(plugins.length)bookPins().catch(()=>{})},[plugins.length])
+ const activePlugins=useMemo(()=>plugins.filter(p=>!bookSetAside(p.id)&&bookCodeUsable(p.url)),[plugins,bookScanTick,page])
  const comic=useMemo(()=>reader?comicPages(String(reader.content||''),String(reader.novel?.source?.site||'')):null,[reader?.content])
  isComicRef.current=!!comic
  useEffect(()=>{if(reader?.novel?.id)setComicPrefs(loadComicPrefs(String(reader.novel.id)))},[reader?.novel?.id])
  // Where the picture reader left off (its own place: the ratio of a long strip means nothing before its pictures load).
  const saveComicPlace=(img:number,y:number,ratio:number)=>{setReadProgress(ratio);const r=readerRef.current;if(!r)return;try{const key='reading:'+r.novel.id;const cur=JSON.parse(localStorage.getItem(key)||'{}')||{};if(cur.index===r.index)localStorage.setItem(key,JSON.stringify({...cur,img,imgY:y,scroll:Math.round(ratio*1000)/1000}))}catch{}}
  const nextComicPages=async()=>{const r=readerRef.current,c=r?.novel?.chapters?.[r.index+1];if(!c)return null;const p=peekAhead(String(r.novel.id),String(c.path||c.url));if(!p)return null;const d=await p;return comicPages(typeof d==='string'?d:String(d?.text||d?.content||d?.html||d?.body||''),String(r.novel?.source?.site||''))}
- const ensureActivePlugins=async()=>(await ensurePlugins()).filter(p=>!bookSetAside(p.id))
+ const ensureActivePlugins=async()=>{const list=await ensurePlugins();await bookPins().catch(()=>null);return list.filter(p=>!bookSetAside(p.id)&&bookCodeUsable(p.url))}
  const ensurePlugins=async():Promise<Plugin[]>=>{if(plugins.length)return plugins;const r=await fetch(MANIFEST);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();const list=(Array.isArray(j)?j:(j.plugins||[])).filter((p:any)=>isTrustedBookPluginUrl(p?.url));setPlugins(list);return list};const load=async()=>{setLoading(true);setError('');try{const r=await fetch(MANIFEST);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();setPlugins((Array.isArray(j)?j:(j.plugins||[])).filter((p:any)=>isTrustedBookPluginUrl(p?.url)))}catch(e){setError(String(e))}finally{setLoading(false)}}
- const save=(x:Record<string,Plugin>)=>{setInstalled(x);localStorage.setItem('installedSources',JSON.stringify(x))};const install=async(p:Plugin)=>{try{const code=await fetchTrustedBookPlugin(p.url);if(!code||code.length<50)throw Error('Invalid plugin bundle');const x={...installed,[p.id]:p};localStorage.setItem('plugin:'+p.id,code);save(x)}catch(e){setError('Install '+p.name+': '+String(e));throw e}};const uninstall=(p:Plugin)=>{const x={...installed};delete x[p.id];localStorage.removeItem('plugin:'+p.id);save(x)}
+ const save=(x:Record<string,Plugin>)=>{setInstalled(x);localStorage.setItem('installedSources',JSON.stringify(x))};const install=async(p:Plugin)=>{try{const code=await checkedBookCode(p.url);if(!code||code.length<50)throw Error('Invalid plugin bundle');save({...installed,[p.id]:p})}catch(e){setError('Install '+p.name+': '+String(e));throw e}};const uninstall=(p:Plugin)=>{const x={...installed};delete x[p.id];save(x)}
  const shown=plugins.filter(p=>(p.name+' '+p.lang).toLowerCase().includes(filter.toLowerCase()));const discover=async()=>{const q=novelQuery.trim();if(!q)return;setError('');setMatches([]);let pool=plugins;if(!pool.length){try{const r=await fetch(MANIFEST);const j=await r.json();pool=(Array.isArray(j)?j:(j.plugins||[])).filter((p:any)=>isTrustedBookPluginUrl(p?.url));setPlugins(pool)}catch(e){setError(String(e));return}}setScan(pool.map(plugin=>({plugin,status:'queued'})));const found:{plugin:Plugin,novel:any}[]=[];const batch=6;for(let i=0;i<pool.length;i+=batch){const part=pool.slice(i,i+batch);setScan(x=>x.map(r=>part.some(p=>p.id===r.plugin.id)?{...r,status:'checking'}:r));await Promise.all(part.map(async plugin=>{try{const results=await window.novelReader.searchPlugin(plugin,q);const exact=results.filter((n:any)=>n.name?.toLowerCase().includes(q.toLowerCase()));if(exact.length){exact.forEach((novel:any)=>found.push({plugin,novel}));setMatches([...found]);setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'found'}:v))}else setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'no-match'}:v))}catch{setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'error'}:v))}}))}};// Read without adding: the title page opens as it is; nothing is saved until "Add".
 const previewNovel=async(m:{plugin:Plugin,novel:any})=>{const id=m.plugin.id+':'+m.novel.path;const owned=library.find(x=>x.id===id);if(owned){setSelectedNovel(owned);setChapterFilter('');setPage('novel');return}
  await install(m.plugin);const detail=await window.novelReader.parseNovel(m.plugin,m.novel.path)

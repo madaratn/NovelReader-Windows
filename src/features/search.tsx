@@ -5,6 +5,8 @@ import{lsGet,lsSet,timeAgo}from'../lib/util'
 import{EmptyState,Help,Cover,NoticeText,SkeletonCards,ViewToggle}from'../ui/common'
 import{useCardView}from'../lib/card-view'
 import{BOOK_DEAD_DAYS,bookAsideReason,bookSetAside,keepBookSource,loadBookStatus,noteBookResult}from'../lib/book-status'
+import{bookCodeState}from'../lib/book-pins'
+import{BookCodePanel,newSourceBadge}from'./book-code'
 
 // ---- Global search (novels, manhwa, manhua, manga) ------------------------------
 export type SearchHit={plugin:Plugin,novel:any}
@@ -120,17 +122,20 @@ export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error,em
  const shown=plugins.filter(p=>!q||(p.name+' '+p.lang+' '+p.site).toLowerCase().includes(q)).filter(p=>state==='all'||statusOf(p)===state)
  const counts={ok:plugins.filter(p=>statusOf(p)==='ok').length,bad:plugins.filter(p=>statusOf(p)==='bad').length,untested:plugins.filter(p=>statusOf(p)==='untested').length}
  const testOne=async(p:Plugin)=>{setTesting(x=>({...x,[p.id]:true}));const h=await probeSource(p);setHealth(x=>({...x,[p.id]:h}));setTesting(x=>{const n={...x};delete n[p.id];return n})}
- const testMine=async()=>{const token=++cancel.current;const list=plugins.filter(p=>myLangs.includes(String(p.lang||'?')));const queue=[...list];let done=0;setBulk({done,total:list.length})
+ // (A source whose code is still being checked cannot run yet: not tested.)
+ const waits=(p:Plugin)=>bookCodeState(p.url).state==='new'
+ const testMine=async()=>{const token=++cancel.current;const list=plugins.filter(p=>myLangs.includes(String(p.lang||'?'))&&!waits(p));const queue=[...list];let done=0;setBulk({done,total:list.length})
   const worker=async()=>{while(queue.length&&token===cancel.current){const p=queue.shift()!;setTesting(x=>({...x,[p.id]:true}));const h=await probeSource(p);if(token!==cancel.current)return;setHealth(x=>({...x,[p.id]:h}));setTesting(x=>{const n={...x};delete n[p.id];return n});done++;setBulk({done,total:list.length})}}
   await Promise.all(Array.from({length:8},worker));if(token===cancel.current)setBulk(null)}
  const host=(u:string)=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return u||''}}
  return <>
   {!embedded&&<header><div><h1>{t('Sources')}</h1><p>{t('The sites the search looks in. Nothing to install: here you see which ones work.')}</p></div></header>}
   <div className="sources-actions">
-   {bulk?<button className="stopbtn" onClick={()=>{cancel.current++;setBulk(null);setTesting({})}}>{t('Stop')} · {bulk.done}/{bulk.total}</button>:<button className="primary" disabled={!plugins.length} onClick={testMine}>{t('Test the sources in my languages ({n})',{n:plugins.filter(p=>myLangs.includes(String(p.lang||'?'))).length})}</button>}
+   {bulk?<button className="stopbtn" onClick={()=>{cancel.current++;setBulk(null);setTesting({})}}>{t('Stop')} · {bulk.done}/{bulk.total}</button>:<button className="primary" disabled={!plugins.length} onClick={testMine}>{t('Test the sources in my languages ({n})',{n:plugins.filter(p=>myLangs.includes(String(p.lang||'?'))&&!waits(p)).length})}</button>}
    <button onClick={onRefresh} disabled={refreshing}>{refreshing?t('Refreshing…'):t('Refresh the list')}</button>
    <small>{t('Official LNReader repository · {n} sources loaded',{n:plugins.length||'—'})}</small>
   </div>
+  {plugins.length>0&&<BookCodePanel plugins={plugins}/>}
   {aside.length>0&&<details className="panel set-aside book-aside"><summary><b>{plural(aside.length,'{n} source set aside','{n} sources set aside')}</b><small>{t('Checked automatically: sources that stopped working are left out of search and Discover, and come back by themselves when they work again.')}</small></summary>
    <div className="set-aside-list">{aside.slice(0,300).map(p=><span key={p.id} className="set-aside-item"><b>{p.name}</b><small>{bookAsideReason(p.id)==='check'?t('down for {n} days or more',{n:BOOK_DEAD_DAYS}):t('failed here several days in a row')}</small><button onClick={()=>keepBookSource(p.id)}>{t('Use anyway')}</button></span>)}</div></details>}
   {bulk&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner" aria-hidden="true"/>{t('Testing {done} / {total} sources…',{done:bulk.done,total:bulk.total})}</div><div className="libbar"><span style={{width:(bulk.total?bulk.done/bulk.total*100:0)+'%'}}/></div></div>}
@@ -138,7 +143,13 @@ export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error,em
   <div className="shelftabs" role="tablist">{([['all',t('All'),plugins.length],['ok',t('Working'),counts.ok],['bad',t('Failing'),counts.bad],['untested',t('Not tested yet'),counts.untested]] as [any,string,number][]).map(([id,label,n])=><button key={id} role="tab" aria-selected={state===id} className={'shelftab'+(state===id?' on':'')} onClick={()=>setState(id)}>{label} <small>{n}</small></button>)}</div>
   {error&&<div className="anime-toast error search-toast"><NoticeText text={t('Repository error:')+' '+error}/></div>}
   {plugins.length===0&&!error?<section className="panel"><p><span className="spinner" aria-hidden="true"/>{t('Loading sources…')}</p></section>:
-  <section className="sourcelist">{shown.slice(0,400).map(p=>{const st=statusOf(p),h=health[p.id];return <article className="sourcerow" key={p.id}>
+  <section className="sourcelist">{shown.slice(0,400).map(p=>{const st=statusOf(p),h=health[p.id],code=bookCodeState(p.url);if(code.state==='new')return <article className="sourcerow code-new" key={p.id}>
+   {p.iconUrl?<img src={p.iconUrl} alt="" loading="lazy" onError={e=>{(e.currentTarget as HTMLImageElement).style.visibility='hidden'}}/>:<span className="srcicon"/>}
+   <div className="sourcerow-main"><b>{p.name}</b><small>{p.lang} · {host(p.site)} · v{p.version}</small></div>
+   <span className="health waiting">○ {newSourceBadge(code)}</span>
+   <button disabled title={t('Its code is being checked: it runs here once approved.')}>{t('Test')}</button>
+  </article>
+  return <article className="sourcerow" key={p.id}>
    {p.iconUrl?<img src={p.iconUrl} alt="" loading="lazy" onError={e=>{(e.currentTarget as HTMLImageElement).style.visibility='hidden'}}/>:<span className="srcicon"/>}
    <div className="sourcerow-main"><b>{p.name}</b><small>{p.lang} · {host(p.site)} · v{p.version}</small></div>
    <span className={'health '+st}>{testing[p.id]?<><span className="spinner" aria-hidden="true"/>{t('Testing…')}</>:st==='ok'?<>● {t('Works')}<small>{timeAgo(h!.at)}</small></>:st==='bad'?<>● {t('Not responding')}<small>{timeAgo(h!.at)}</small></>:<>○ {t('Not tested yet')}</>}</span>

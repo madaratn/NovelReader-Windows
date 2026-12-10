@@ -2019,6 +2019,28 @@ const FR: Record<string, string> = {
   'A video played from it on this device {when}': 'Une vidéo s’est lancée depuis cette source sur cet appareil {when}',
   'Failed {n} time in a row on this device, the last {when}': '{n} échec d’affilée sur cet appareil, le dernier {when}',
   'Failed {n} times in a row on this device, the last {when}': '{n} échecs d’affilée sur cet appareil, le dernier {when}',
+  // Checked code of the book sources (lib/book-pins.ts, features/book-code.tsx)
+  'The code of this book source cannot be checked now: the list of checked versions cannot be reached. Try again later.': 'Le code de cette source de livres ne peut pas être vérifié pour l’instant : la liste des versions vérifiées est injoignable. Réessaie plus tard.',
+  'This book source is new: its code is being checked until {date}.': 'Cette source de livres est nouvelle : son code est en vérification jusqu’au {date}.',
+  'This book source is not in the list of checked versions yet: its code is being checked.': 'Cette source de livres n’est pas encore dans la liste des versions vérifiées : son code est en vérification.',
+  'The checked version of this book source cannot be downloaded right now. Try again later.': 'La version vérifiée de cette source de livres ne peut pas être téléchargée pour l’instant. Réessaie plus tard.',
+  'reaches {host}': 'contacte {host}',
+  'uses {feature}': 'utilise {feature}',
+  'Being checked': 'En vérification',
+  'Being checked, almost done': 'En vérification, presque fini',
+  'Being checked until {date}': 'En vérification jusqu’au {date}',
+  'Checked code': 'Code vérifié',
+  '{n} source being checked': '{n} source en vérification',
+  '{n} sources being checked': '{n} sources en vérification',
+  'Each new version of a source’s code waits {normal} days unchanged before it runs here ({flagged} days when it reaches a new address): a bad version taken back in the meantime never runs.': 'Chaque nouvelle version du code d’une source attend {normal} jours sans changer avant de tourner ici ({flagged} jours si elle contacte une nouvelle adresse) : une mauvaise version retirée entre-temps ne tourne jamais.',
+  'List of checked versions received {when}.': 'Liste des versions vérifiées reçue {when}.',
+  'The list of checked versions has not arrived yet: the book sources wait for it.': 'La liste des versions vérifiées n’est pas encore arrivée : les sources de livres l’attendent.',
+  'New source · usable soon': 'Nouvelle source · bientôt utilisable',
+  'New source · usable from {date}': 'Nouvelle source · utilisable à partir du {date}',
+  'New version almost checked: the previous one runs meanwhile': 'Nouvelle version presque vérifiée : la précédente tourne en attendant',
+  'New version being checked until {date}: the previous one runs meanwhile': 'Nouvelle version en vérification jusqu’au {date} : la précédente tourne en attendant',
+  'No source is waiting: every one runs its latest version.': 'Aucune source en attente : toutes tournent dans leur dernière version.',
+  'Its code is being checked: it runs here once approved.': 'Son code est en vérification : elle tournera ici une fois approuvée.',
 }
 
 const onDevice = () => typeof document !== 'undefined' && document.documentElement.classList.contains('android')

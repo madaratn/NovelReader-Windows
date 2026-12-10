@@ -25,7 +25,22 @@ export function isTrustedBookPluginUrl(raw: unknown): boolean {
 }
 
 export async function fetchTrustedBookPlugin(raw: unknown, fetcher: typeof fetch = fetch): Promise<string> {
-  const url = trustedBookPluginUrl(raw)
+  return downloadBookText(trustedBookPluginUrl(raw), fetcher)
+}
+
+// The approved versions of the book sources' code and their copies (src/lib/book-pins.ts),
+// published by this repository's workflow "Book source check" (scripts/book-pins.mjs).
+export const CHECKED_BOOK_CODE_BASE = 'https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/book-pins/'
+export const BOOK_PINS_URL = CHECKED_BOOK_CODE_BASE + 'pins.json'
+export function checkedBookCopyUrl(hash: unknown): string {
+  if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) throw Error('Book source blocked: bad code fingerprint.')
+  return CHECKED_BOOK_CODE_BASE + 'code/' + hash + '.js'
+}
+export const fetchCheckedBookCopy = (hash: unknown, fetcher: typeof fetch = fetch) => downloadBookText(checkedBookCopyUrl(hash), fetcher)
+export const fetchBookPinsText = (fetcher: typeof fetch = fetch) => downloadBookText(BOOK_PINS_URL, fetcher)
+
+// One of the addresses above (already checked): no cookies, no redirect, at most 2 MB.
+async function downloadBookText(url: string, fetcher: typeof fetch): Promise<string> {
   const response = await fetcher(url, { credentials: 'omit', redirect: 'error' })
   if (!response.ok) throw Error('Book plugin download HTTP ' + response.status)
   // CapacitorHttp represents the requested URL as a same-app WebView
