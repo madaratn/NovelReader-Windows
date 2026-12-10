@@ -22,7 +22,7 @@ export function ReadingStats(){
   <button className="stats-head" aria-expanded={open} onClick={()=>{setOpen(!open);lsSet('statsOpen',open?'0':'1')}}><span>{t('Your reading this week')}</span><small>{plural(week.c,'{n} chapter','{n} chapters')} · {fmtDuration(week.s)}</small><span className="stats-chev" aria-hidden="true">{open?'▾':'▸'}</span></button>
   {open&&<div className="stats-body">
    <div className="stats-tiles">
-    <div><b>{week.c}</b><small>{t('chapters in 7 days')}</small></div>
+    <div><b>{week.c}</b><small>{plural(week.c,'chapter in 7 days','chapters in 7 days')}</small></div>
     <div><b>{fmtDuration(week.s)}</b><small>{t('reading time in 7 days')}</small></div>
     <div><b>{streak}</b><small>{plural(streak,'day in a row','days in a row')}</small></div>
    </div>

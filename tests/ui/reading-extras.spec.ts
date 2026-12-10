@@ -4,7 +4,7 @@ import { open, novel, nav } from './helpers'
 test('download the next chapters, then read them without a connection', async ({ page, context }) => {
   await open(page, { library: [novel('mol', 'Mother of Learning', 30)], reading: { mol: { index: 4 } } })
   await page.locator('.libtitle').click()
-  await expect(page.locator('.offline-label')).toContainText('0 chapters available offline')
+  await expect(page.locator('.offline-label')).toContainText('No chapter offline yet')
   await page.locator('.offlinebar button', { hasText: 'Download' }).click()
   await expect(page.locator('.offline-label')).toContainText('10 chapters available offline')
   await expect(page.locator('.chapterrow .offline-mark')).toHaveCount(10)       // chapters 5..14

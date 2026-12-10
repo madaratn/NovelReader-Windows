@@ -2533,3 +2533,7 @@ main header.settings-section-head{display:block;margin-bottom:14px}
 .more-pop .start-note small{display:block;margin-top:2px;font-size:inherit}
 /* (On a phone the row of the player's buttons stays short: the start time is in its ⋯ menu.) */
 @media (max-width:600px){.player-trackbar .start-time{display:none}}
+.offline-label.none{color:var(--text-2)}
+/* Phone: Cast and Fullscreen show their icon only (the word stays for screen readers and on hover),
+   so the player's buttons fit on one row. */
+@media (max-width:600px){.player-trackbar .tb-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.player-trackbar .cast-btn,.player-trackbar .player-full{min-width:44px;justify-content:center}}
