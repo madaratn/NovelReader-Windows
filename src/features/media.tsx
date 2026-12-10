@@ -18,6 +18,9 @@ import{engineFetch}from'../lib/engine'
 import{SourceSettings}from'./source-settings'
 import{runHomeCheck,homeCheckRunning,loadInstalled,HOME_EVERY_DAYS}from'./home-check'
 import{prefetchEpisodeLinks,REMOTE_PLAYER_CONFIG}from'./media-player'
+import{useTitleDetails,useSummaryTranslation}from'./title-extras'
+import{episodeInfoOf,type DetailsKind}from'../lib/title-details'
+import{onMobileData}from'../lib/data-saver'
 import{sourceAdvice}from'../lib/source-advice'
 import{catalogByGenre,genresFor,PER_PAGE,type CatalogTitle}from'../lib/genre-catalog'
 import{openAddToList,useLists}from'./lists'
@@ -122,8 +125,16 @@ export function WatchStats(){
 }
 
 // ---- Episode list with watched marks ------------------------------------------
-export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,onHint,renderExtra}:{eps:any[],prefix:string,mediaId:string,selected:any,disabled?:boolean,onPlay:(ep:any)=>void,onHint?:(ep:any)=>void,renderExtra?:(ep:any,i:number)=>any}){
+export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,onHint,renderExtra,title}:{eps:any[],prefix:string,mediaId:string,selected:any,disabled?:boolean,onPlay:(ep:any)=>void,onHint?:(ep:any)=>void,renderExtra?:(ep:any,i:number)=>any,title?:{kind:DetailsKind,item:any}}){
  const[tick,bump]=useState(0)
+ // Each episode's title, summary and picture from the catalogue (lib/title-details.ts), when
+ // they match the source's episodes: the episodes then show as a list with them ("Summaries",
+ // remembered). Pictures not on mobile data.
+ const details=useTitleDetails(title?.kind,title?.item)
+ const infos=useMemo(()=>details?eps.map((ep,i)=>episodeInfoOf(details,seasonNo(ep),episodeNo(ep,i+1),i,eps.length)):null,[details,eps])
+ const hasInfo=!!infos&&infos.some(x=>!!(x&&(x.overview||x.thumb)))
+ const[richPick,setRichPick]=useState(()=>lsGet('epRich')!=='0'),rich=hasInfo&&richPick,pictures=rich&&!onMobileData()
+ const summaries=useSummaryTranslation(rich&&infos?infos.map(x=>x?.overview):null,details?.id)
  // An episode the mouse rests on (or the keyboard reaches) is probably the next one played:
  // onHint gets it after a moment, to look for its servers before the click.
  const hintTimer=useRef<any>(0)
@@ -165,16 +176,17 @@ export function EpisodeGrid({eps,prefix,mediaId,selected,disabled,onPlay,onHint,
  if(parts)list=parts[partNow]
  if(desc)list=[...list].reverse()
  const partLabel=(p:{ep:any,i:number}[])=>episodeNo(p[0].ep,p[0].i+1)+'–'+episodeNo(p[p.length-1].ep,p[p.length-1].i+1)
- const cellOf=(ep:any,i:number)=>{const label=plainName(ep.name||ep.title)||t('Episode {n}',{n:episodeNo(ep,i+1)}),active=selected===ep,pos=posOf(ep,i),done=!!pos?.done,pct=!done&&pos&&pos.d>0?Math.min(100,pos.t/pos.d*100):0
-   return <div className="episodecell" key={(ep.url||ep.path||ep.name||'ep')+i}><button className={'episodecard'+(active?' active':'')+(done?' watched':'')} disabled={disabled} onClick={()=>{unhint();onPlay(ep)}} onPointerEnter={()=>hint(ep)} onPointerLeave={unhint} onFocus={()=>hint(ep)} onBlur={unhint}><span className={'episodebadge'+(String(episodeNo(ep,i+1)).length>3?' xlong':String(episodeNo(ep,i+1)).length>2?' long':'')}>{seasonNo(ep)>0&&!seasonHasName(ep)&&'S'+seasonNo(ep)}<b>E{episodeNo(ep,i+1)}</b></span><span className="episodetitle" title={label}>{label}</span><span className="episodeplay">{active?'▶':'▷'}</span>{pct>0&&<span className="episodeprog" style={{width:pct+'%'}}/>}</button>
+ const cellOf=(ep:any,i:number)=>{const info=rich?infos?.[i]:null,named=plainName(ep.name||ep.title)||t('Episode {n}',{n:episodeNo(ep,i+1)}),label=info?.title&&/^(s\d+\s*)?(e|ep|episode|épisode|episodio|folge)?\s*\.?\s*\d+$/i.test(named.trim())?info.title:named,active=selected===ep,pos=posOf(ep,i),done=!!pos?.done,pct=!done&&pos&&pos.d>0?Math.min(100,pos.t/pos.d*100):0,thumb=pictures&&info?.thumb?info.thumb:''
+   return <div className={'episodecell'+(info?' rich':'')} key={(ep.url||ep.path||ep.name||'ep')+i}><button className={'episodecard'+(active?' active':'')+(done?' watched':'')+(info?' rich'+(thumb?'':' no-thumb'):'')} disabled={disabled} onClick={()=>{unhint();onPlay(ep)}} onPointerEnter={()=>hint(ep)} onPointerLeave={unhint} onFocus={()=>hint(ep)} onBlur={unhint}>{thumb?<img className="ep-thumb" src={thumb} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.visibility='hidden'}}/>:null}<span className={'episodebadge'+(String(episodeNo(ep,i+1)).length>3?' xlong':String(episodeNo(ep,i+1)).length>2?' long':'')}>{seasonNo(ep)>0&&!seasonHasName(ep)&&'S'+seasonNo(ep)}<b>E{episodeNo(ep,i+1)}</b></span><span className="episodetitle" title={label}>{label}</span><span className="episodeplay">{active?'▶':'▷'}</span>{info?.overview?<span className="ep-overview">{summaries.text(info.overview)}</span>:null}{pct>0&&<span className="episodeprog" style={{width:pct+'%'}}/>}</button>
     <button className={'ep-watch'+(done?' on':'')} aria-pressed={done} title={done?t('Mark as unwatched'):t('Mark as watched (and the previous ones with Shift)')} aria-label={done?t('Mark as unwatched'):t('Mark as watched')} onClick={e=>setWatched(e.shiftKey&&!done?all.slice(0,i+1):[{ep,i}],!done)}>{done?'✓':''}</button>{renderExtra?.(ep,i)}</div>}
  const rows:any[]=[];let lastS:number|null=null
  for(const{ep,i}of list){const sn=seasonNo(ep);if(shown==='all'&&seasons.length>1&&sn!==lastS){rows.push(<h3 className="season-head" key={'s'+sn}>{seasonLabel(sn)}</h3>);lastS=sn}rows.push(cellOf(ep,i))}
  return <>
-  <div className="episode-tools"><small>{t('{n} / {total} watched',{n:watched,total:eps.length})}</small>{eps.length>1&&<button onClick={()=>{const d=!desc;setDesc(d);lsSet('epOrder',d?'desc':'asc')}} title={t('Order of the episodes')}>{desc?'↓ '+t('Last to first'):'↑ '+t('First to last')}</button>}{eps.length>0&&<button onClick={()=>setWatched(all,watched<eps.length)}>{watched<eps.length?t('Mark all as watched'):t('Mark all as unwatched')}</button>}</div>
+  <div className="episode-tools"><small>{t('{n} / {total} watched',{n:watched,total:eps.length})}</small>{hasInfo&&<button aria-pressed={richPick} onClick={()=>{const v=!richPick;setRichPick(v);lsSet('epRich',v?'1':'0')}} title={t('Each episode with its summary and picture')}>{t('Summaries')}</button>}{eps.length>1&&<button onClick={()=>{const d=!desc;setDesc(d);lsSet('epOrder',d?'desc':'asc')}} title={t('Order of the episodes')}>{desc?'↓ '+t('Last to first'):'↑ '+t('First to last')}</button>}{eps.length>0&&<button onClick={()=>setWatched(all,watched<eps.length)}>{watched<eps.length?t('Mark all as watched'):t('Mark all as unwatched')}</button>}</div>
   {seasons.length>1&&<div className="season-chips" role="tablist" aria-label={t('Seasons')}>{seasons.map(sn=><button key={sn} role="tab" aria-selected={shown===sn} className={'chip'+(shown===sn?' on':'')} onClick={()=>setSeason(sn)}>{seasonLabel(sn)} <small>{eps.filter(ep=>seasonNo(ep)===sn).length}</small></button>)}<button role="tab" aria-selected={shown==='all'} className={'chip'+(shown==='all'?' on':'')} onClick={()=>setSeason('all')}>{t('All seasons')}</button></div>}
   {parts&&<div className="season-chips ep-parts" role="tablist" aria-label={t('Episodes')} ref={partsRow}>{(desc?parts.map((p,k)=>[p,k] as const).reverse():parts.map((p,k)=>[p,k] as const)).map(([p,k])=><button key={k} role="tab" aria-selected={partNow===k} className={'chip'+(partNow===k?' on':'')} onClick={()=>setPart(k)}>{partLabel(p)}</button>)}</div>}
-  <div className="episodegrid">{rows}</div>
+  {rich&&summaries.offer?<p className="ep-tr" role={summaries.offer==='busy'?'status':undefined}>{summaries.offer==='busy'?<><span className="spinner"/> {t('Translating the summaries…')}</>:summaries.offer==='failed'?<>{t('The summaries could not be translated now.')} <button onClick={summaries.translate}>{t('Try again')}</button></>:<>{t('Summaries in English.')} <button onClick={summaries.translate}>{t('Translate them')}</button></>}</p>:null}
+  <div className={'episodegrid'+(rich?' rich':'')}>{rows}</div>
  </>
 }
 

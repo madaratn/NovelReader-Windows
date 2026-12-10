@@ -2548,3 +2548,35 @@ main header.settings-section-head{display:block;margin-bottom:14px}
 .player-more.sleeping .more-btn::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--text-accent);box-shadow:0 0 0 2px var(--bg-raised)}
 .more-pop .sleep-left{margin:0 6px 4px;color:var(--text-2);font-size:var(--fs-xs,12px)}
 .dl-row .dl-gone{display:block;color:var(--text-warn);font-size:var(--fs-xs,12px)}
+/* A title's page: rating, year, length, cast and trailer (features/title-extras.tsx) */
+.title-extras{display:grid;gap:8px}
+.title-extras .te-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.title-extras .te-rating{display:inline-flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+.title-extras .te-rating>span{color:var(--text-warn)}
+.title-extras .te-rating b{font-size:var(--fs-lg)}
+.title-extras .te-rating small{color:var(--text-2);font-size:var(--fs-xs,12px)}
+.title-extras .te-fact{color:var(--text-2)}
+.title-extras .te-trailer{display:inline-flex;align-items:center;gap:6px}
+.title-extras .te-people{margin:0;color:var(--text-2);font-size:var(--fs-sm)}
+.trailer-backdrop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.74)}
+.trailer-box{width:min(960px,100%);border-radius:14px;overflow:hidden;background:var(--bg-raised);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.trailer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px}
+.trailer-head b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trailer-box iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+@media (max-width:600px){.trailer-backdrop{padding:8px}}
+/* Episodes with their summary and picture ("Summaries") */
+.episodegrid.rich{grid-template-columns:1fr}
+.episodecard.rich{grid-template-columns:160px 42px minmax(0,1fr) 28px;grid-template-areas:"thumb badge title play" "thumb ov ov ov";align-items:center;row-gap:4px;min-height:98px;padding-top:8px;padding-bottom:8px}
+.episodecard.rich.no-thumb{grid-template-columns:42px minmax(0,1fr) 28px;grid-template-areas:"badge title play" "ov ov ov";min-height:58px}
+.episodecard.rich .ep-thumb{grid-area:thumb;width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--bg-sunken)}
+.episodecard.rich .episodebadge{grid-area:badge}
+.episodecard.rich .episodetitle{grid-area:title}
+.episodecard.rich .episodeplay{grid-area:play}
+.episodecard.rich .ep-overview{grid-area:ov;align-self:start;color:var(--text-2);font-size:var(--fs-sm);line-height:1.4;text-align:start;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:600px){.episodecard.rich{grid-template-columns:112px 34px minmax(0,1fr) 24px;min-height:80px}.episodecard.rich .ep-thumb{width:112px}.episodecard.rich .ep-overview{-webkit-line-clamp:3}}
+.ep-tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;color:var(--text-2);font-size:var(--fs-sm)}
+/* (Phone: the episode cards have no ▷ and keep room on the right for ✓ and the download button.) */
+.app.phone .episodecell .episodecard.rich,html.android .episodecell .episodecard.rich{grid-template-columns:112px 34px minmax(0,1fr);grid-template-areas:"thumb badge title" "thumb ov ov";min-height:80px;column-gap:10px}
+.app.phone .episodecell .episodecard.rich.no-thumb,html.android .episodecell .episodecard.rich.no-thumb{grid-template-columns:42px minmax(0,1fr);grid-template-areas:"badge title" "ov ov"}
+.app.phone .episodecard.rich .ep-thumb,html.android .episodecard.rich .ep-thumb{width:112px}
+.app.phone .episodecard.rich .episodetitle,html.android .episodecard.rich .episodetitle{text-align:start;-webkit-line-clamp:1}
