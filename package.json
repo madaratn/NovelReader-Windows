@@ -68,7 +68,8 @@
   },
   "overrides": {
     "uint8-util": "2.2.6",
-    "fs-native-extensions": "1.5.3"
+    "fs-native-extensions": "1.5.3",
+    "protobufjs": "7.6.6"
   },
   "author": "Ali Mezghenni",
   "build": {

@@ -1,6 +1,6 @@
-# NovelReader — Family Beta (v0.22.x)
+# NovelReader — family release checklist
 
-This is a **small, trusted family-and-friends beta**, not a public security or compatibility certification. Changes to the release process must be tested before a new APK/EXE is handed out.
+NovelReader is a **small, trusted family-and-friends app**, not a public security or compatibility certification. (The beta channel of 0.22 is no longer used: every release goes to everyone.) Changes to the release process must be tested before a new APK/EXE is handed out.
 
 ## Supported platforms and expectations
 
@@ -48,13 +48,13 @@ Test Wi-Fi online/offline, then a normal mobile network. Do **not** expose the P
 3. **Small circle**: expand only after no data-loss, startup, or update failures are reported.
 4. **Rollback**: stop sharing a faulty release, preserve backups, and publish a tested fix. An older Android APK may not install on top of a newer version without data removal; do not ask users to uninstall before exporting their data.
 
-## Open blockers (not yet fixed by the first stabilization PR)
+## The blockers found at the start, and where they stand (December 2026)
 
-- **Untrusted source extensions**: Android book plugins currently execute downloaded JavaScript with `new Function` in the application context; the Windows VM is not a robust security boundary. For now only install extensions you trust. Proper process/worker isolation and a permission model are needed before broad public distribution.
-- **Signing**: a public fallback Android keystore is committed to the repository. Published releases must use a separate protected signing key held in CI secrets, never that test key. Determine which signing certificate users have already installed before rotating anything.
-- **LAN relay**: the phone link provides powerful access to the PC engine through HTTP to anyone with the pairing code on the local network. Keep sharing off when unused, do not publish screenshots of the QR code, and regenerate the code if exposed.
-- **Dependency reproducibility**: no committed `package-lock.json` yet; generate and commit one after checking dependency compatibility, then switch CI to `npm ci`.
-- **Public distribution**: review content-source licenses, intellectual-property issues, privacy disclosures, update signing/integrity and third-party dependency security first.
+- **Untrusted source code** — book sources run outside the app's page (a hidden sandboxed window on Windows, a sandboxed frame and its worker on Android) and reach web sites only; video extensions run in the engine's permission box on the PC. Not an OS sandbox: see `docs/PLUGIN-SECURITY.md`.
+- **Signing** — releases are signed with the private key from the CI secrets only (a build without it cannot publish), and the build fails if the APK's certificate is not NovelReader's (`build-android.yml`). The public test key in the repository is for forks.
+- **Phone link** — every message is sealed (AES-256-GCM, key derived from the link's code), replays are refused, sharing is off by default and the code can be changed. Still: keep it off when unused, and never forward its port on the router.
+- **Reproducible dependencies** — `package-lock.json` is committed and CI installs with `npm ci`.
+- **Public distribution** — still out of scope (sources' content rights, Google Play rules: `docs/TRUST.md`).
 
 ## Release decision
 

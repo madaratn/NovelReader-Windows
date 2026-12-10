@@ -92,10 +92,20 @@ jobs:
           mkdir -p ../release
           cp app/build/outputs/apk/release/app-release.apk "../release/NovelReader-$v.apk"
       - name: Check the APK (signature, interface inside)
+        env:
+          PRIVATE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          # The public fingerprint of NovelReader's release certificate (not the key). The phones
+          # already have the app signed with it: an update signed with another one would not
+          # install over it, so such an APK is never published.
+          RELEASE_CERT: 60e6f24a0c14814605b56408d9e470d968a3486647f3fbe165196b3cc7de9df7
         run: |
           apk=$(ls release/*.apk)
           unzip -l "$apk" | grep -E "assets/public/index.html|assets/capacitor.config.json"
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$apk" | head -3
+          certs=$("$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$apk")
+          echo "$certs" | head -3
+          if [ "$PRIVATE_KEY" = "true" ] && ! echo "$certs" | grep -q "certificate SHA-256 digest: $RELEASE_CERT"; then
+            echo "::error::This APK is not signed with NovelReader's release certificate: it would not update the installed app"; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: NovelReader-Android
