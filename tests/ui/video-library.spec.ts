@@ -583,6 +583,34 @@ test('batch download: the next episodes after the last one watched; auto-delete 
   await expect.poll(() => page.evaluate(() => (window as any).__dl.items.map((x: any) => x.episodeUrl))).toEqual(['/ep/4', '/ep/5'])
 })
 
+test('watched downloads go away some days after: the delay chosen in Downloads, a note on each one', async ({ page }) => {
+  await dlFake(page)
+  const day = 86400e3
+  await openVideo(page, {
+    mode: 'series', 'lastPage:series': 'series', seriesLibrary: JSON.stringify([item('series', 1, 'Lanterns')]),
+    'lastEpInfo:series1': JSON.stringify({ url: '/ep/2', name: 'S1 E2', n: 2, at: Date.now() - 60_000 }),
+    'mediapos:series:series1:/ep/2': JSON.stringify({ t: 0, d: 2700, done: true, at: Date.now() - 60_000 }),
+    // Episode 3 watched 4 days ago, episode 4 yesterday (noted when they were watched)
+    dlAutoDeleteDays: '3', dlAutoDeletePending: JSON.stringify([{ k: 'series:series1:/ep/3', at: Date.now() - 4 * day }, { k: 'series:series1:/ep/4', at: Date.now() - 1 * day }])
+  })
+  await page.evaluate(() => Object.assign((window as any).novelReader, (window as any).__dlPatch))
+  await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
+  await page.locator('.batch-dl select').selectOption('3')
+  await page.locator('.batch-dl').getByRole('button', { name: /Download the next episodes/ }).click()
+  await page.evaluate(() => (window as any).__dlFinish())
+  await expect.poll(() => page.evaluate(() => (window as any).__dl.items.length)).toBe(3)
+  // The Downloads page: episode 3's days are over (gone), episode 4 says when.
+  await page.locator('.sidebar .nav-item', { hasText: 'Downloads' }).click()
+  await expect(page.locator('.dl-settings .dl-auto-days select')).toHaveValue('3')
+  await expect.poll(() => page.evaluate(() => (window as any).__dl.items.map((x: any) => x.episodeUrl).sort())).toEqual(['/ep/4', '/ep/5'])
+  await expect(page.locator('.dl-row', { hasText: 'S1 E4' }).locator('.dl-gone')).toHaveText('Watched · deleted in 2 days')
+  await expect(page.locator('.dl-row', { hasText: 'S1 E5' }).locator('.dl-gone')).toHaveCount(0)
+  // Never: nothing goes away, no note.
+  await page.locator('.dl-settings .dl-auto-days select').selectOption('')
+  await expect(page.locator('.dl-gone')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('dlAutoDeletePending'))).toBeNull()
+})
+
 test('report a problem: versions, sources and logs copied from Settings and from an error', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any

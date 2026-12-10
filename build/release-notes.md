@@ -1,3 +1,11 @@
+## NovelReader 0.74.0
+
+- **La source la plus rapide d'abord.** L'appli retient combien de temps chaque source met à démarrer chez toi. Pour un titre disponible sur plusieurs sources, elle essaie d'abord celle qui est nettement la plus rapide, si elle marche, et te le dit (« Lecture depuis… : la source la plus rapide chez toi pour ce titre »). Tes sources les plus rapides sont dans Réglages › Vidéo › Démarrage des vidéos.
+- **Minuterie dans le lecteur vidéo** (menu ⋯) : à la fin de cette vidéo, ou dans 15, 30, 45 minutes, 1 heure ou 1 h 30. La vidéo se met en pause (« Bonne nuit ! »), ta position est gardée, et l'épisode suivant ne démarre pas. Un point sur le bouton ⋯ te rappelle qu'elle est activée.
+- **Les épisodes vus se suppriment quand tu veux.** Dans Téléchargements, « Supprimer les épisodes vus » : jamais, dès qu'autre chose est lu, ou 1, 3, 7 ou 30 jours après. Chaque épisode vu indique quand il partira.
+
+---
+
 ## NovelReader 0.73.0
 
 - **L'appli s'ouvre plus vite sur le téléphone.** Le code des sources de livres (un tiers de l'appli) ne se charge plus à l'ouverture, seulement quand tu utilises une source de livres. Le compositeur de la musique aussi, sur le PC comme sur le téléphone. Et pendant le chargement, un écran aux couleurs de l'appli remplace la page blanche.
