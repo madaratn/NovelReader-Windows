@@ -54,7 +54,7 @@ import{ExtUpdateBanner,ExtensionUpdates,backgroundExtensionCheck}from'./features
 import{applyDownloadSettings,BatchDownload,DownloadsPage,EpisodeDownload,flushAutoDeletes,noteWatched,offlineVideoFor,useDownloads}from'./features/downloads'
 import{SettingsPage,UpdateBanner,applyBackground,collectBackup,notifyNewChapters,notifyNewEpisodes,useUpdateStatus,SOURCES_KINDS,type SourcesKind}from'./features/settings'
 import{EngineBoxNotice}from'./features/engine-box'
-import{startDataWatch}from'./lib/data-saver'
+import{startDataWatch,onMobileData}from'./lib/data-saver'
 // Mobile data or not, known before the first video (src/lib/data-saver.ts).
 startDataWatch()
 import type{ImportResult}from'./features/settings'
@@ -78,7 +78,8 @@ const repoNote=(url:string)=>/yuzono\/anime-repo/.test(url)?t('About 250 sources
 const KNOWN_REPOS=KNOWN_REPO_LIST.map(r=>r.url)
 import{titleInfo,matchScore,yearOf}from'./lib/title-match'
 import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,seasonNo,seasonHasName,episodeCode,episodePlace,orderedEpisodes,fetchEpisodes,fetchDetails,missingSeasons,cleanEngineError,type MediaKind}from'./lib/media'
-import{prefetchEpisodeLinks,linksReady,clockStart,clockLinks}from'./features/media-player'
+import{prefetchEpisodeLinks,linksReady}from'./features/media-player'
+import{startBegin,startCancel,startTrying,startServers,startFailed,startChosen}from'./lib/start-log'
 import{catalogGenresOf,needsCatalogGenres,RETRY_AFTER,CatalogBusy}from'./lib/genre-enrich'
 import{bookPageUrl,isSiteCheckError}from'./lib/book-url'
 import{youtubeVideo,qualityScore,fetchVideosProgressive,hasRemembered,REMOTE_PLAYER_CONFIG,remoteMode,fetchVideosCached,prefetchNextEpisode,rememberServer,preferRemembered,sourceKey,serverKey,proxySubtitleTracks,brokenSources,isSourceDead,BROKEN_SOURCE_RE,normalizeRemoteVideos,AnimeVideo,type RemoteMediaMode}from'./features/media-player'
@@ -392,30 +393,49 @@ useEffect(()=>{
 // video is open (it stops, and tries again later).
 const videoOpen=useRef(false);useEffect(()=>{videoOpen.current=!!selectedVideo},[selectedVideo])
 useEffect(()=>scheduleHomeCheck(()=>videoOpen.current),[])
-const progressiveShow=(gen:number,media:any,rank:(l:any[])=>any[],onStart?:()=>void,good?:(l:any[])=>boolean)=>{
+// The home panel open: the first video to continue has its servers found before the click (as on
+// a title's page), so "Continue" starts at once. Not on mobile data: it may not be clicked.
+useEffect(()=>{if(!homeOpen||onMobileData())return
+ const id=setTimeout(()=>{try{
+  const x=continueItems({books:library,anime:animeLibrary,series:seriesLibrary,movies:movieLibrary},3).find(i=>i.kind!=='books'&&i.resume&&i.item?.sourceId)
+  if(!x||!x.resume)return
+  const media=x.item,eps=orderedEpisodes(media.episodes||[])
+  if(sourceBroken(String(media.sourceName||''),String(media.sourceId))||REMOTE_PLAYER_CONFIG[x.kind==='movies'?'movies':x.kind==='series'?'series':'anime'].blocked.some(b=>String(media.sourceName||'').toLowerCase().includes(b)))return
+  let i=eps.findIndex((e:any)=>String(e?.url||e?.path||'')===x.resume.url)
+  if(i>=0&&x.resume.next)i++
+  const ep=i>=0?eps[i]:x.kind==='movies'?eps[0]:null
+  if(ep)prefetchEpisodeLinks(String(media.sourceId),ep,media)}catch{}},1200)
+ return()=>clearTimeout(id)},[homeOpen])
+// (Two sources looking at once, playAnimeEpisode: [slot] keeps the first one that shows something;
+// the other one's servers are not used.)
+const progressiveShow=(gen:number,media:any,rank:(l:any[])=>any[],onStart?:()=>void,good?:(l:any[])=>boolean,slot?:{owner:any})=>{
  let started=false,timer:any=0,latest:any[]=[]
- const live=()=>gen===playGen.current
+ const live=()=>gen===playGen.current&&(!slot?.owner||slot.owner===api)
  const commit=()=>{clearTimeout(timer);timer=0;if(!live()||!latest.length)return
-  if(!started){started=true;const ord=rank(latest);setAnimeVideos(ord);setSelectedVideo(ord[0]);setAnimeVideoLoading(false);onStart?.();return}
+  if(!started){started=true;if(slot)slot.owner=api;const ord=rank(latest);setAnimeVideos(ord);setSelectedVideo(ord[0]);setAnimeVideoLoading(false);onStart?.();return}
   const add=latest;setAnimeVideos(prev=>{const have=new Set(prev.map((v:any)=>String(v?.streamUrl)));const extra=add.filter((v:any)=>!have.has(String(v?.streamUrl)));return extra.length?[...prev,...rank(extra)]:prev})}
- return{
+ const api={
   partial:(list:any[],left:number)=>{if(!live())return;setServersPending(left);latest=list;if(!list.length)return;if(started||!left||hasRemembered(list,media)||good?.(list)){commit();return}if(!timer)timer=setTimeout(commit,2000)},
-  done:(list:any[])=>{if(!live())return;setServersPending(0);latest=list;commit()}}}
-const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverride||selectedAnime;if(!media)return;{const no=kidsBlock(media,[...animeLibrary,...seriesLibrary,...movieLibrary].find((x:any)=>String(x.id||x.url||x.name)===String(media.id||media.url||media.name)));if(no){setAnimeNotice({ok:false,scope:'detail',text:no});return}}const gen=++playGen.current;setServersPending(0);clockStart();try{if(ep){const mid=String(media.id||media.url||media.name),eu=String(ep.url||ep.path||ep.name||'');lsSet('lastEp:'+mid,eu);logHistory({kind:mode==='series'?'series':mode==='movies'?'movies':'anime',id:mid,name:String(media.name||media.title||''),sub:mode==='movies'?'':String(ep.name||ep.title||'')});lsSet('lastEpInfo:'+mid,JSON.stringify({url:eu,name:String(ep.name||ep.title||''),n:episodeNo(ep,0),at:Date.now(),...episodePlace(media,ep)}))}}catch{}flushAutoDeletes().catch(()=>{});if(ep){const off=await offlineVideoFor(media,ep).catch(()=>null);if(off){setSelectedEpisode(ep);setAnimeNotice(null);setAnimeVideoLoading(false);setAnimeVideos([off]);setSelectedVideo(off);return}}const playbackMode=remoteMode(mode);const playbackConfig=REMOTE_PLAYER_CONFIG[playbackMode];if(playbackMode==='anime'){setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{const sourceId=String(media.sourceId||'');const episodeUrl=ep&&(ep.url||ep.path);if(!sourceId||!episodeUrl)throw Error('Anime episode is missing its source ID or URL');const srcName=media.sourceName||media.source||'Current source',ready=linksReady(sourceId,String(episodeUrl)),rank=(l:any[])=>preferRemembered(l,media),shown=progressiveShow(gen,media,rank,()=>clockLinks(ready),(l:any[])=>{const first=rank(l)[0];return qualityScore(String(first?.videoTitle||first?.title||first?.quality||''))>=40&&!first?.unsupportedScheme});const data=await fetchVideosProgressive(sourceId,episodeUrl,{name:String(ep?.name||''),onPartial:(vs,left)=>shown.partial(normalizeRemoteVideos(vs,sourceId,srcName),left)});if(gen!==playGen.current)return;const videos=Array.isArray(data)?data:(data.videos||data.items||data.list||[]);console.log('[novelreader] anime-video-metadata',videos);const normalized=normalizeRemoteVideos(videos,sourceId,srcName);if(!normalized.length)throw Error(t('This anime source returned no playable stream for this episode.'));shown.done(normalized);prefetchNextEpisode(media,ep,sourceId);return}catch(e:any){if(gen===playGen.current)setAnimeNotice({ok:false,scope:'detail',text:t('Could not load video:')+' '+(e.message||String(e))});return}finally{if(gen===playGen.current){setAnimeVideoLoading(false);setServersPending(0)}}}setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{
+  done:(list:any[])=>{if(!live())return;setServersPending(0);latest=list;commit()}}
+ return api}
+const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverride||selectedAnime;if(!media)return;{const no=kidsBlock(media,[...animeLibrary,...seriesLibrary,...movieLibrary].find((x:any)=>String(x.id||x.url||x.name)===String(media.id||media.url||media.name)));if(no){setAnimeNotice({ok:false,scope:'detail',text:no});return}}const gen=++playGen.current;setServersPending(0);startBegin(String(media.name||media.title||'')+(ep&&remoteMode(mode)!=='movies'?' · '+String(ep.name||ep.title||''):''));try{if(ep){const mid=String(media.id||media.url||media.name),eu=String(ep.url||ep.path||ep.name||'');lsSet('lastEp:'+mid,eu);logHistory({kind:mode==='series'?'series':mode==='movies'?'movies':'anime',id:mid,name:String(media.name||media.title||''),sub:mode==='movies'?'':String(ep.name||ep.title||'')});lsSet('lastEpInfo:'+mid,JSON.stringify({url:eu,name:String(ep.name||ep.title||''),n:episodeNo(ep,0),at:Date.now(),...episodePlace(media,ep)}))}}catch{}flushAutoDeletes().catch(()=>{});if(ep){const off=await offlineVideoFor(media,ep).catch(()=>null);if(off){startCancel();setSelectedEpisode(ep);setAnimeNotice(null);setAnimeVideoLoading(false);setAnimeVideos([off]);setSelectedVideo(off);return}}const playbackMode=remoteMode(mode);const playbackConfig=REMOTE_PLAYER_CONFIG[playbackMode];if(playbackMode==='anime'){setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{const sourceId=String(media.sourceId||'');const episodeUrl=ep&&(ep.url||ep.path);if(!sourceId||!episodeUrl)throw Error('Anime episode is missing its source ID or URL');const srcName=media.sourceName||media.source||'Current source',ready=linksReady(sourceId,String(episodeUrl)),rank=(l:any[])=>preferRemembered(l,media),shown=progressiveShow(gen,media,rank,()=>startChosen(srcName,ready),(l:any[])=>{const first=rank(l)[0];return qualityScore(String(first?.videoTitle||first?.title||first?.quality||''))>=40&&!first?.unsupportedScheme});startTrying(srcName);startServers(srcName);const data=await fetchVideosProgressive(sourceId,episodeUrl,{name:String(ep?.name||''),onPartial:(vs,left)=>shown.partial(normalizeRemoteVideos(vs,sourceId,srcName),left)});if(gen!==playGen.current)return;const videos=Array.isArray(data)?data:(data.videos||data.items||data.list||[]);console.log('[novelreader] anime-video-metadata',videos);const normalized=normalizeRemoteVideos(videos,sourceId,srcName);if(!normalized.length)throw Error(t('This anime source returned no playable stream for this episode.'));shown.done(normalized);prefetchNextEpisode(media,ep,sourceId);return}catch(e:any){if(gen===playGen.current)setAnimeNotice({ok:false,scope:'detail',text:t('Could not load video:')+' '+(e.message||String(e))});return}finally{if(gen===playGen.current){setAnimeVideoLoading(false);setServersPending(0)}}}setAnimeVideoLoading(true);setAnimeNotice(null);setSelectedEpisode(ep);setAnimeVideos([]);setSelectedVideo(null);try{
  const episodeNumber=String(episodeNo(ep,0)||'');const wantSeason=seasonNo(ep);
  const blockedPlayback=playbackConfig.blocked;const candidates=[{sourceId:String(media.sourceId||''),sourceName:media.sourceName||media.source||'Current source',url:media.url||media.path,episode:ep},...byHealth((media.alternates||[]) as any[],(x:any)=>String(x.sourceName||''),(x:any)=>String(x.sourceId||'')).map((x:any)=>({...x,episode:null}))].filter((x:any)=>!blockedPlayback.some(b=>String(x.sourceName||'').toLowerCase().includes(b)));
  // The title's own source does not work now (lib/source-health.ts) and another one that works has it: that one first.
  let ownSkipped='';{const own=candidates[0];if(own?.sourceId&&sourceBroken(String(own.sourceName||''),String(own.sourceId))){const ok=candidates.slice(1).filter((c:any)=>c.sourceId&&healthScore(c)<=1);if(ok.length){candidates.splice(0,1);candidates.splice(ok.length,0,own);ownSkipped=String(own.sourceName||'')}}}{const lastOk=String(lsGet(sourceKey(media))||'');const k=candidates.findIndex((c:any,i:number)=>i>0&&String(c.sourceId)===lastOk);if(k>0)candidates.unshift(...candidates.splice(k,1))}const isMoviePlayback=playbackMode==='movies';
- let lastError:any=null;const failures:string[]=[];const failedHere:string[]=[];const fail=(name:string,why:any)=>{const msg=String(why?.message||why||'unknown error');failures.push(name+': '+friendlyFailure(msg));console.warn('[novelreader] playback-source-failed',{source:name,error:msg});lastError=why
+ let lastError:any=null;const failures:string[]=[];const failedHere:string[]=[];const fail=(name:string,why:any)=>{const msg=String(why?.message||why||'unknown error');failures.push(name+': '+friendlyFailure(msg));console.warn('[novelreader] playback-source-failed',{source:name,error:msg});startFailed(name,friendlyFailure(msg));lastError=why
   // (A title or an episode a source does not have says nothing about the source itself.)
   if(!/^(no episode found in this source|matched ")/i.test(msg))failedHere.push(name)}
  // What this device saw (lib/source-health.ts): the sources that failed count only when another one
  // worked in the same try; when they all fail, the connection or the engine may be the cause.
  const worked=(name:string)=>{for(const n of new Set(failedHere))if(n!==name)noteSourceRun(n,false);failedHere.length=0;noteSourceRun(name,true)}
- for(const candidate of candidates){
+ // One source: true when it gave something to play (or this play was replaced by another).
+ const slot={owner:null as any},looking=new Set<string>()
+ const trySource=async(candidate:any):Promise<boolean>=>{
   try{
-   if(!candidate.sourceId)continue;
-   setAnimeNotice({ok:true,scope:'detail',text:t('Looking for a stream on {source}…',{source:candidate.sourceName})});
+   if(!candidate.sourceId)return false;
+   startTrying(String(candidate.sourceName||''));looking.add(String(candidate.sourceName||''))
+   if(!slot.owner&&looking.size<2)setAnimeNotice({ok:true,scope:'detail',text:t('Looking for a stream on {source}…',{source:candidate.sourceName})});
    let targetEp=candidate.episode;
    if(!targetEp&&candidate.url){
     const epData=await engineFetch('/api/v1/anime/'+encodeURIComponent(candidate.sourceId)+'/episodes?url='+encodeURIComponent(candidate.url));
@@ -423,25 +443,47 @@ const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverr
     targetEp=isMoviePlayback?(eps[0]||null):eps.find((x:any)=>String(x.number||String(x.name||x.title||'').match(/\d+(?:\.\d+)?/)?.[0]||'')===episodeNumber);
    }
    const episodeUrl=targetEp&&(targetEp.url||targetEp.path);
-   if(!episodeUrl){fail(candidate.sourceName,'no episode found in this source');continue}
+   if(!episodeUrl){fail(candidate.sourceName,'no episode found in this source');return false}
    const videoScore=(v:any)=>{const t=String(v.videoTitle||v.quality||v.resolution||v.url||v.videoUrl||'').toLowerCase();let n=qualityScore(t);if(/x264|h\.264|avc|mp4/.test(t))n+=35;if(/x265|h\.265|hevc|10bit|10-bit/.test(t))n-=60;return n};
    const isMain=candidate.sourceId===String(media.sourceId||'');
    // (Found before the click: the page of the title or the mouse on the episode, prefetchEpisodeLinks.)
    const ready=linksReady(candidate.sourceId,String(episodeUrl))
    // A server at the preferred quality, in a format every device decodes: no need to wait for others.
    const good=(l:any[])=>l.some((v:any)=>videoScore(v)>=40&&!v?.unsupportedScheme)
-   const shown=progressiveShow(gen,media,(l:any[])=>preferRemembered([...l].sort((a:any,b:any)=>videoScore(b)-videoScore(a)),media),()=>{clockLinks(ready);lsSet(sourceKey(media),isMain?'':candidate.sourceId);worked(String(candidate.sourceName||''));if(!isMain)setAnimeNotice({ok:true,scope:'detail',text:ownSkipped?t('{source} is not working now: playing from {other}.',{source:ownSkipped,other:candidate.sourceName}):t('Primary source failed. Playing from {source}.',{source:candidate.sourceName})});else setAnimeNotice(null)},good);
-   const data=await fetchVideosProgressive(candidate.sourceId,episodeUrl,{name:String(targetEp?.name||''),onPartial:(vs,left)=>shown.partial(normalizeRemoteVideos(vs,candidate.sourceId,candidate.sourceName),left)});
-   if(gen!==playGen.current)return;
+   const shown=progressiveShow(gen,media,(l:any[])=>preferRemembered([...l].sort((a:any,b:any)=>videoScore(b)-videoScore(a)),media),()=>{startChosen(String(candidate.sourceName||''),ready);lsSet(sourceKey(media),isMain?'':candidate.sourceId);worked(String(candidate.sourceName||''));const main=String(candidates[0]?.sourceName||'');if(!isMain)setAnimeNotice({ok:true,scope:'detail',text:ownSkipped?t('{source} is not working now: playing from {other}.',{source:ownSkipped,other:candidate.sourceName}):looking.has(main)&&main!==String(candidate.sourceName||'')?t('{source} was slow to answer: playing from {other}.',{source:main,other:candidate.sourceName}):t('Primary source failed. Playing from {source}.',{source:candidate.sourceName})});else setAnimeNotice(null)},good,slot);
+   startServers(String(candidate.sourceName||''));const data=await fetchVideosProgressive(candidate.sourceId,episodeUrl,{name:String(targetEp?.name||''),onPartial:(vs,left)=>shown.partial(normalizeRemoteVideos(vs,candidate.sourceId,candidate.sourceName),left)});
+   if(gen!==playGen.current)return true;
    const videos=Array.isArray(data)?data:(data.videos||data.items||data.list||[]);console.log('[novelreader] video-metadata',videos.map((v:any)=>({title:v.videoTitle||v.title||'',quality:v.quality||v.resolution||'',audio:v.audio||v.audioTrack||v.audioTracks||v.language||v.lang||null,subtitles:v.subtitles||v.subtitleTracks||v.tracks||v.captions||null,keys:Object.keys(v||{})})));if(import.meta.env.DEV)console.log('[novelreader] external-tracks',videos.map((v:any)=>({title:v.videoTitle||v.title||'',audioTracks:(Array.isArray(v.audioTracks)?v.audioTracks:[]).map((x:any,i:number)=>({i,...x})),subtitleTracks:(Array.isArray(v.subtitleTracks)?v.subtitleTracks:[]).map((x:any,i:number)=>({i,...x}))})));if(import.meta.env.DEV&&localStorage.getItem('debugStreamProbe')==='1'){for(const v of videos.slice(0,6)){const probeUrl=String(v.videoUrl||v.url||v.link||'');if(/^https?:\/\//i.test(probeUrl)){fetch(probeUrl,{method:'GET',headers:v.headers||{},redirect:'follow'}).then(async r=>{let magic='';try{const b=new Uint8Array(await r.clone().arrayBuffer());magic=Array.from(b.slice(0,24)).map(x=>x.toString(16).padStart(2,'0')).join(' ')}catch{}const safe=(u:string)=>{try{const x=new URL(u);return x.origin+x.pathname}catch{return '[invalid url]'}};console.log('[novelreader] stream-probe',{title:v.videoTitle||v.title||'',status:r.status,type:r.headers.get('content-type'),length:r.headers.get('content-length'),acceptRanges:r.headers.get('accept-ranges'),finalUrl:safe(r.url),magic})}).catch(e=>console.warn('[novelreader] stream-probe failed',v.videoTitle||v.title||'',e?.message||String(e)))}}}
    const normalized=[] as any[];const preferred=videos.find((v:any)=>v.preferred)||videos[0];for(const v of videos){{const yv=youtubeVideo(v,candidate.sourceName);if(yv){normalized.push(yv);continue}}const raw=v.videoUrl||v.url||v.link||'';const headers=v.headers||{};const lower=String(raw).toLowerCase();let stream='';let torrentSessionId='';if(/^https?:\/\//i.test(String(raw))){const headerText=Object.entries(headers).map(([k,val])=>k+': '+String(val)).join('\n');const qs='sourceId='+encodeURIComponent(candidate.sourceId)+'&url='+encodeURIComponent(raw)+'&headers='+encodeURIComponent(headerText);const looksHls=lower.includes('.m3u8')||/\/playlist(?:\/|\?|$)/i.test(String(raw))||/vixcloud\.co\/playlist/i.test(String(raw));const route=looksHls?'hls':lower.includes('.mpd')?'dash':'proxy';stream=engineBase()+'/api/v1/'+route+'?'+qs}if(stream){const externalAudioTracks=(Array.isArray(v.audioTracks)?v.audioTracks:[]).map((t:any)=>{const au=String(t?.url||t?.audioUrl||t?.src||'');if(!/^https?:\/\//i.test(au))return t;const ah=Object.entries(t?.headers||headers||{}).map(([k,val])=>k+': '+String(val)).join('\n');const aq='sourceId='+encodeURIComponent(candidate.sourceId)+'&url='+encodeURIComponent(au)+'&headers='+encodeURIComponent(ah);return {...t,streamUrl:engineBase()+'/api/v1/hls?'+aq}});normalized.push({...v,audioTracks:externalAudioTracks,streamUrl:stream,torrentSessionId,sourceName:candidate.sourceName,unsupportedScheme:''})}}
-     if(!normalized.length){const magnets=rankMagnets(videos);for(let mi=0;mi<Math.min(3,magnets.length);mi++){const mv=magnets[mi];setAnimeNotice({ok:true,scope:'player',text:t('Connecting to the torrent ({n}/{total})… This can take up to 30 seconds.',{n:mi+1,total:Math.min(3,magnets.length)})});try{const info=await window.novelReader.torrentStartMagnet(String(mv.videoUrl||mv.url));normalized.push({...mv,audioTracks:[],streamUrl:info.streamUrl,torrentSessionId:info.sessionId,sourceName:candidate.sourceName,unsupportedScheme:''});setAnimeNotice(null);break}catch(e){lastError=e}}}
+     if(!normalized.length&&!(slot.owner&&slot.owner!==shown)){const magnets=rankMagnets(videos);for(let mi=0;mi<Math.min(3,magnets.length);mi++){const mv=magnets[mi];setAnimeNotice({ok:true,scope:'player',text:t('Connecting to the torrent ({n}/{total})… This can take up to 30 seconds.',{n:mi+1,total:Math.min(3,magnets.length)})});try{const info=await window.novelReader.torrentStartMagnet(String(mv.videoUrl||mv.url));normalized.push({...mv,audioTracks:[],streamUrl:info.streamUrl,torrentSessionId:info.sessionId,sourceName:candidate.sourceName,unsupportedScheme:''});setAnimeNotice(null);break}catch(e){lastError=e}}}
    normalized.forEach((v:any)=>{v.subtitleTracks=proxySubtitleTracks(v.subtitleTracks,candidate.sourceId,v.headers)});
    normalized.sort((a:any,b:any)=>videoScore(b)-videoScore(a));
-   if(normalized.length){shown.done(normalized);if(isMain&&!isMoviePlayback)prefetchNextEpisode(media,ep,candidate.sourceId);return}
-   fail(candidate.sourceName,videos.length?videos.length+' stream(s) returned but none playable (unsupported link type)':'the source returned 0 streams');
-  }catch(e){fail(candidate.sourceName,e)}
- }
+   if(normalized.length){shown.done(normalized);if(isMain&&!isMoviePlayback&&slot.owner===shown)prefetchNextEpisode(media,ep,candidate.sourceId);return true}
+   fail(candidate.sourceName,videos.length?videos.length+' stream(s) returned but none playable (unsupported link type)':'the source returned 0 streams');return false
+  }catch(e){fail(candidate.sourceName,e);return false}
+  finally{looking.delete(String(candidate.sourceName||''))}}
+ // The sources in order. One that has given nothing to play after a few seconds keeps looking
+ // while the next one starts too (two at a time at most): a slow or dead site no longer holds the
+ // video for up to a minute and a half. The first one with something to play plays; the other
+ // one's answer is not used.
+ // (8 s for a source that worked lately, 6 s for one not known yet, 4 s for one that failed.)
+ const headStart=(c:any)=>{const h=healthScore(c);return h<=1?8000:h===2?6000:4000}
+ const played=await new Promise<boolean>(resolve=>{
+  let next=0,active=0,over=false,timer:any=0
+  const end=(v:boolean)=>{if(over)return;over=true;clearTimeout(timer);resolve(v)}
+  const launch=()=>{
+   if(over)return
+   if(gen!==playGen.current){end(true);return}
+   while(next<candidates.length&&!candidates[next].sourceId)next++
+   if(next>=candidates.length){if(!active)end(!!slot.owner);return}
+   const c=candidates[next++];active++
+   clearTimeout(timer)
+   timer=setTimeout(()=>{if(over||slot.owner||active>1||gen!==playGen.current)return;let k=next;while(k<candidates.length&&!candidates[k].sourceId)k++;if(k>=candidates.length)return
+    console.log('[novelreader] head-start',{slow:c.sourceName,next:candidates[k].sourceName})
+    setAnimeNotice({ok:true,scope:'detail',text:t('{source} is slow to answer. Also looking on {other}…',{source:c.sourceName,other:candidates[k].sourceName})});launch()},headStart(c))
+   trySource(c).then(ok=>{active--;if(over)return;if(ok||slot.owner||gen!==playGen.current){if(slot.owner||gen!==playGen.current||!active)end(true);return}launch()})}
+  launch()})
+ if(played||gen!==playGen.current)return
  // Saved alternates can become stale as extensions/sites change. Refresh the
  // global search once and try matching sources that were not in the saved set.
  try{
@@ -474,17 +516,17 @@ const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverr
     let hits=ranked.slice(0,3).map((r:any)=>r.x);let hit=hits[0];if(!hit)continue;console.log('[novelreader] fallback-source-hit',{source:src.name||sid,title:hit.title||hit.name||'',url:hit.url||hit.path||''});
     // Several titles can have the same name (a film and a series…): the first that has this episode.
     // The episode is found by season and number (sources often send -1 as the number).
-    let targetEp:any=null,eps:any[]=[];for(const h of hits){const animeUrl=h.url||h.path;if(!animeUrl)continue;try{eps=orderedEpisodes(await fetchEpisodes(sid,animeUrl,{title:h.title||h.name}))}catch{eps=[]}
+    startTrying(String(src.name||sid));let targetEp:any=null,eps:any[]=[];for(const h of hits){const animeUrl=h.url||h.path;if(!animeUrl)continue;try{eps=orderedEpisodes(await fetchEpisodes(sid,animeUrl,{title:h.title||h.name}))}catch{eps=[]}
      const n=Number(episodeNumber);targetEp=isMoviePlayback?(eps[0]||null):(eps.find((x:any,i:number)=>seasonNo(x)===wantSeason&&episodeNo(x,i+1)===n)||(new Set(eps.map(seasonNo)).size===1&&wantSeason===1?eps.find((x:any,i:number)=>episodeNo(x,i+1)===n):null)||null);if(targetEp){hit=h;break}}
     const episodeUrl=targetEp&&(targetEp.url||targetEp.path);if(!episodeUrl){fail(src.name||sid,eps.length?'matched "'+(hit.title||hit.name||'')+'" but not season '+wantSeason+' episode '+episodeNumber+' ('+eps.length+' episodes)':'matched "'+(hit.title||hit.name||'')+'" but it has no episode');continue}
-    const data=await fetchVideosCached(sid,episodeUrl);
+    startServers(String(src.name||sid));const data=await fetchVideosCached(sid,episodeUrl);
     const videos=Array.isArray(data)?data:(data.videos||data.items||data.list||[]);console.log('[novelreader] video-metadata',videos.map((v:any)=>({title:v.videoTitle||v.title||'',quality:v.quality||v.resolution||'',audio:v.audio||v.audioTrack||v.audioTracks||v.language||v.lang||null,subtitles:v.subtitles||v.subtitleTracks||v.tracks||v.captions||null,keys:Object.keys(v||{})})));if(import.meta.env.DEV&&localStorage.getItem('debugStreamProbe')==='1')for(const v of videos.slice(0,6)){const probeUrl=String(v.videoUrl||v.url||v.link||'');if(/^https?:\/\//i.test(probeUrl)){fetch(probeUrl,{method:'GET',headers:v.headers||{},redirect:'follow'}).then(async r=>{let magic='';try{const b=new Uint8Array(await r.clone().arrayBuffer());magic=Array.from(b.slice(0,24)).map(x=>x.toString(16).padStart(2,'0')).join(' ')}catch{}const safe=(u:string)=>{try{const x=new URL(u);return x.origin+x.pathname}catch{return '[invalid url]'}};console.log('[novelreader] stream-probe',{title:v.videoTitle||v.title||'',status:r.status,type:r.headers.get('content-type'),length:r.headers.get('content-length'),acceptRanges:r.headers.get('accept-ranges'),finalUrl:safe(r.url),magic})}).catch(e=>console.warn('[novelreader] stream-probe failed',v.videoTitle||v.title||'',e?.message||String(e)))}}
     const normalized=[] as any[];const preferred=videos.find((v:any)=>v.preferred)||videos[0];for(const v of videos){{const yv=youtubeVideo(v,src.name||sid);if(yv){normalized.push(yv);continue}}const raw=v.videoUrl||v.url||v.link||'';const headers=v.headers||{};const lower=String(raw).toLowerCase();let stream='';let torrentSessionId='';if(/^https?:\/\//i.test(String(raw))){const headerText=Object.entries(headers).map(([k,val])=>k+': '+String(val)).join('\n');const qs='sourceId='+encodeURIComponent(sid)+'&url='+encodeURIComponent(raw)+'&headers='+encodeURIComponent(headerText);const looksHls=lower.includes('.m3u8')||/\/playlist(?:\/|\?|$)/i.test(String(raw))||/vixcloud\.co\/playlist/i.test(String(raw));const route=looksHls?'hls':lower.includes('.mpd')?'dash':'proxy';stream=engineBase()+'/api/v1/'+route+'?'+qs}if(stream){const externalAudioTracks=(Array.isArray(v.audioTracks)?v.audioTracks:[]).map((t:any)=>{const au=String(t?.url||t?.audioUrl||t?.src||'');if(!/^https?:\/\//i.test(au))return t;const ah=Object.entries(t?.headers||headers||{}).map(([k,val])=>k+': '+String(val)).join('\n');const aq='sourceId='+encodeURIComponent(sid)+'&url='+encodeURIComponent(au)+'&headers='+encodeURIComponent(ah);return {...t,streamUrl:engineBase()+'/api/v1/hls?'+aq}});normalized.push({...v,audioTracks:externalAudioTracks,streamUrl:stream,torrentSessionId,sourceName:src.name||'alternate source'})}}
      // Torrents (Torrentio…): the best few are tried in turn (seeders, a size and a
      // format this PC can show), each with the right file of a season pack.
      if(!normalized.length){const magnets=rankMagnets(videos);for(let mi=0;mi<Math.min(3,magnets.length);mi++){const mv=magnets[mi];setAnimeNotice({ok:true,scope:'player',text:t('Connecting to the torrent ({n}/{total})… This can take up to 30 seconds.',{n:mi+1,total:Math.min(3,magnets.length)})});try{const info=await window.novelReader.torrentStartMagnet(String(mv.videoUrl||mv.url));normalized.push({...mv,audioTracks:[],streamUrl:info.streamUrl,torrentSessionId:info.sessionId,sourceName:src.name||'alternate source'});setAnimeNotice(null);break}catch(e){lastError=e}}}
     normalized.forEach((v:any)=>{v.subtitleTracks=proxySubtitleTracks(v.subtitleTracks,sid,v.headers)});
-    if(normalized.length){const score=(v:any)=>{const t=String(v.videoTitle||v.quality||v.resolution||v.url||v.videoUrl||'').toLowerCase();return qualityScore(t)+(/x264|h\.264|avc|mp4/.test(t)?35:0)-(/x265|h\.265|hevc|10bit|10-bit/.test(t)?60:0)};normalized.sort((a:any,b:any)=>score(b)-score(a));if(gen!==playGen.current)return;worked(String(src.name||''));setAnimeVideos(normalized);setSelectedVideo(normalized[0]);setAnimeNotice({ok:true,scope:'detail',text:t('Saved sources failed. Playing from {source}.',{source:src.name||'?'})+(src.lang&&langRank(src)?' '+t('Note: {lang} source, the audio may be in another language.',{lang:String(src.lang).toUpperCase()}):'')});return}
+    if(normalized.length){const score=(v:any)=>{const t=String(v.videoTitle||v.quality||v.resolution||v.url||v.videoUrl||'').toLowerCase();return qualityScore(t)+(/x264|h\.264|avc|mp4/.test(t)?35:0)-(/x265|h\.265|hevc|10bit|10-bit/.test(t)?60:0)};normalized.sort((a:any,b:any)=>score(b)-score(a));if(gen!==playGen.current)return;startChosen(String(src.name||sid),false);worked(String(src.name||''));setAnimeVideos(normalized);setSelectedVideo(normalized[0]);setAnimeNotice({ok:true,scope:'detail',text:t('Saved sources failed. Playing from {source}.',{source:src.name||'?'})+(src.lang&&langRank(src)?' '+t('Note: {lang} source, the audio may be in another language.',{lang:String(src.lang).toUpperCase()}):'')});return}
     fail(src.name||sid,videos.length?videos.length+' stream(s) returned but none playable (unsupported link type)':'the source returned 0 streams');
    }catch(e){fail(src.name||sid,e);if(BROKEN_SOURCE_RE.test(String((e as any)?.message||e)))brokenSources.set(sid,Date.now())}
   }
