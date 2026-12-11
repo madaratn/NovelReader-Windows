@@ -1035,13 +1035,16 @@ test('source of a title: pick another source it was found on, or look for more',
   await openVideo(page, { mode: 'series', 'lastPage:series': 'series', seriesLibrary: JSON.stringify([item('series', 1, 'Lanterns', { alternates: [{ sourceId: '43', sourceName: 'Kodi', url: '/series/1' }] })]) })
   await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
   const picker = page.locator('.source-picker select')
-  await expect(picker.locator('option')).toHaveText(['Mapple', 'Kodi'])
+  // (0.77: Automatic first; each source with the language of its site.)
+  await expect(picker.locator('option')).toHaveText(['Automatic (the fastest that works)', 'Mapple · site in English', 'Kodi · site in Spanish'])
   // Look for more: every other installed source is asked.
   await page.getByRole('button', { name: 'Find on other sources' }).click()
   await expect(page.locator('.source-picker small')).toContainText(/Found on|Not found/)
   // Pick Kodi: the title now comes from it, Mapple becomes another choice; same place in the library.
-  await picker.selectOption({ label: 'Kodi' })
-  await expect(picker.locator('option:checked')).toHaveText('Kodi')
+  await picker.selectOption({ label: 'Kodi · site in Spanish' })
+  // Picked by hand: shown as the choice, and played first from now on.
+  await expect(picker.locator('option:checked')).toHaveText('Kodi · site in Spanish')
+  expect(await page.evaluate(() => localStorage.getItem('pickedSource:series1'))).toBe('43')
   const lib = await page.evaluate(() => JSON.parse(localStorage.getItem('seriesLibrary') || '[]'))
   expect(lib.length).toBe(1)
   expect(lib[0].id).toBe('series1')
@@ -1153,7 +1156,7 @@ test('find on other sources: a source that uses another name (other language) is
   expect(new Set(alts.map((a: any) => a.url))).toEqual(new Set(['/x/snk']))
   expect(await page.evaluate(() => (window as any).__queries)).toEqual(expect.arrayContaining(["L'Attaque des Titans", 'Attack on Titan', 'Shingeki no Kyojin']))
   // The picker says which name it was found under
-  await expect(page.locator('.source-picker select option').nth(1)).toContainText('Shingeki no Kyojin')
+  await expect(page.locator('.source-picker select option').nth(2)).toContainText('Shingeki no Kyojin')
 })
 
 test('kids profile: a title with adult genres does not play, the Genres tab hides adult genres', async ({ page }) => {

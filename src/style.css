@@ -676,6 +676,21 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .player-trackbar select{flex:1 1 auto;min-width:0;max-width:min(100%,420px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-height:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm)}
 .sub-panel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 14px;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
 .sub-panel>span{color:var(--text-3);font-size:var(--fs-sm)}
+.trackbtn.audio-lang.warn{border-color:var(--line-danger)}
+.audio-panel{display:grid;gap:8px;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
+.audio-panel>span,.audio-langs .settings-label{color:var(--text-3);font-size:var(--fs-sm)}
+.audio-panel .ap-how{margin:0;color:var(--text-2);font-size:var(--fs-sm)}
+.audio-panel small{color:var(--text-3);font-size:var(--fs-sm)}
+.ap-langs{display:flex;flex-wrap:wrap;gap:6px}
+.ap-langs button{min-height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.ap-langs button.on{background:var(--bg-accent);border-color:transparent;color:var(--on-accent)}
+.audio-panel .ap-find{justify-self:start}
+.audio-mismatch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line-danger);border-radius:var(--radius-md);background:var(--bg-danger);color:var(--text-danger);font-size:var(--fs-sm)}
+.audio-mismatch button{min-height:30px;padding:0 10px;border:1px solid currentColor;border-radius:var(--radius-sm);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.audio-mismatch button:last-child{margin-left:auto;border:0;font-size:var(--fs-lg)}
+.audio-langs .ap-langs{margin:6px 0 8px}
+.audio-noted{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.anime-toast .notice-action{margin-left:auto;padding:4px 10px;border:1px solid currentColor;border-radius:var(--radius-sm);font-size:var(--fs-sm);white-space:nowrap}
 .sub-offset{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sub-offset b{min-width:56px;text-align:center}
 .sub-timing{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
 .sub-sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--text-2)}
@@ -1020,7 +1035,7 @@ video[controlslist~="nofullscreen"]::-webkit-media-controls-fullscreen-button{di
 .media-player-top:fullscreen .remote-player.idle .player-trackbar{opacity:0;translate:0 -10px;pointer-events:none}
 .media-player-top:fullscreen:has(.remote-player.idle) .media-player-title{opacity:0}
 .media-player-top:fullscreen:has(.remote-player.idle),.media-player-top:fullscreen .remote-player.idle video{cursor:none}
-.media-player-top:fullscreen .sub-panel,.media-player-top:fullscreen .sub-finder,.media-player-top:fullscreen .audio-fix-note{position:absolute;z-index:8;top:112px;right:20px;margin:0;max-width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 220px);overflow:auto;background:rgba(17,20,27,.96);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.media-player-top:fullscreen .sub-panel,.media-player-top:fullscreen .sub-finder,.media-player-top:fullscreen .audio-fix-note,.media-player-top:fullscreen .audio-panel{position:absolute;z-index:8;top:112px;right:20px;margin:0;max-width:min(520px,calc(100vw - 40px));max-height:calc(100vh - 220px);overflow:auto;background:rgba(17,20,27,.96);box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .media-player-top:fullscreen .remote-player>.anime-toast{position:absolute;z-index:8;left:50%;top:112px;translate:-50% 0;width:max-content;max-width:min(760px,calc(100vw - 40px));margin:0}
 .media-player-top:fullscreen .player-row{display:none}
 .media-player-top:fullscreen .player-skip,.media-player-top:fullscreen .player-next{right:28px;bottom:96px}

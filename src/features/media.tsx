@@ -17,7 +17,9 @@ import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,
 import{engineFetch}from'../lib/engine'
 import{SourceSettings}from'./source-settings'
 import{runHomeCheck,homeCheckRunning,loadInstalled,HOME_EVERY_DAYS}from'./home-check'
-import{prefetchEpisodeLinks,REMOTE_PLAYER_CONFIG}from'./media-player'
+import{prefetchEpisodeLinks,REMOTE_PLAYER_CONFIG,sourceKey}from'./media-player'
+import{pickedSource,setPickedSource,titleKeyOf}from'../lib/source-choice'
+import{audioLangName,loadSiteLangs,notedAudio,siteLangOf}from'../lib/audio-lang'
 import{useTitleDetails,useSummaryTranslation}from'./title-extras'
 import{episodeInfoOf,type DetailsKind}from'../lib/title-details'
 import{onMobileData}from'../lib/data-saver'
@@ -465,11 +467,25 @@ export function SourcePicker({kind,item,onPick,onFound}:{kind:MediaKind,item:any
  // The title's own source does not work now (this device, the test from home or the weekly check
  // say so): said above the choice, with the way out (another source that works, or a search).
  const broken=own.sourceId?sourceBroken(own.sourceName,own.sourceId):null,good=broken?alts.find(a=>!sourceBroken(a.sourceName,a.sourceId)):undefined
- const label=(a:AltSource)=>(a.name&&mediaNorm(a.name)!==mediaNorm(item.name||item.title||'')?a.sourceName+' — '+a.name:a.sourceName)+(sourceBroken(a.sourceName,a.sourceId)?' · '+t('not working now'):'')
+ // Each source with the language of its site and, once noted in the player, the language of its
+ // audio for this title: an English site may give Hindi dubs (lib/audio-lang.ts).
+ const[pick,setPick]=useState(()=>pickedSource(item)),[,redraw]=useState(0)
+ useEffect(()=>{setPick(pickedSource(item));const f=()=>setPick(pickedSource(item));window.addEventListener('nr-source-pick',f);return()=>window.removeEventListener('nr-source-pick',f)},[item.id,item.sourceId])
+ useEffect(()=>{loadSiteLangs().then(()=>redraw(x=>x+1)).catch(()=>{});const f=()=>redraw(x=>x+1);window.addEventListener('nr-audio-lang',f);return()=>window.removeEventListener('nr-audio-lang',f)},[])
+ const langs=(a:AltSource)=>{const site=siteLangOf(a.sourceId),heard=notedAudio(a.sourceId,titleKeyOf(item))
+  return[site==='all'||site==='multi'?t('multilingual site'):site?t('site in {lang}',{lang:audioLangName(site)}):'',heard?t('audio in {lang}',{lang:audioLangName(heard.lang)}):''].filter(Boolean).join(' · ')}
+ const label=(a:AltSource)=>[a.name&&mediaNorm(a.name)!==mediaNorm(item.name||item.title||'')?a.sourceName+' — '+a.name:a.sourceName,langs(a),sourceBroken(a.sourceName,a.sourceId)?t('not working now'):''].filter(Boolean).join(' · ')
+ // "Automatic": the source that played last (or the fastest the first time). A source picked by
+ // hand is played first from then on (main.tsx, lib/source-choice.ts).
+ const last=lsGet(sourceKey(item)),lastName=last===null?'':last===''?own.sourceName:(alts.find(a=>a.sourceId===last)?.sourceName||'')
+ const choose=(v:string)=>{
+  if(!v){setPickedSource(item,'');try{localStorage.removeItem(sourceKey(item))}catch{};setPick('');setMsg(t('Automatic: the fastest source that works here, then the same one for the next episodes.'));return}
+  if(v===own.sourceId){setPickedSource(item,v);setPick(v);setMsg(t('{source} is played first from now on.',{source:own.sourceName}));return}
+  const a=alts.find(x=>x.sourceId===v);if(a)onPick(a)}
  // From the library card's warning ("Other source"): the search starts by itself.
  useEffect(()=>{if(sessionStorage.getItem('findSourceFor')===String(item.id||'')){sessionStorage.removeItem('findSourceFor');if(broken&&!good)more()}},[item.id])
  const more=async()=>{setMsg('');setBusy({done:0,total:0});try{const ref=titleRef(item);if(!ref.year&&own.sourceId&&own.url){try{const d:any=await engineFetch('/api/v1/anime/'+encodeURIComponent(own.sourceId)+'/details?url='+encodeURIComponent(own.url));ref.year=yearOf(d?.year,d?.releaseDate,d?.release_date,d?.title,d?.description)}catch{}}
   const f=await findOnOtherSources(kind,String(item.name||item.title||''),[own,...alts],(done,total)=>setBusy({done,total}),ref);onFound(f);setMsg(f.length?plural(f.length,'Found on {n} more source.','Found on {n} more sources.'):t('Not found on your other sources.'))}catch(e:any){setMsg(cleanEngineError(e))}finally{setBusy(null)}}
  return <div className={'source-picker'+(broken?' broken':'')}>{broken&&<div className="trouble-bar source-trouble" role="status"><span>{broken.here?t('{source} is not working on this device now: its videos may not start.',{source:own.sourceName}):t('{source} has not been working for a few days: its videos may not start.',{source:own.sourceName})}</span>{good?<button className="primary" onClick={()=>onPick(good)}>{t('Watch on {source}',{source:good.sourceName})}</button>:null}</div>}
-  <label>{t('Source')}<select value={own.sourceId} onChange={e=>{const a=alts.find(x=>x.sourceId===e.target.value);if(a)onPick(a)}}><option value={own.sourceId}>{own.sourceName+(broken?' · '+t('not working now'):'')}</option>{alts.map(a=><option key={a.sourceId+a.url} value={a.sourceId}>{label(a)}</option>)}</select></label>
+  <label>{t('Source')}<select value={pick&&(pick===own.sourceId||alts.some(a=>a.sourceId===pick))?pick:''} onChange={e=>choose(e.target.value)}><option value="">{lastName?t('Automatic (now {source})',{source:lastName}):t('Automatic (the fastest that works)')}</option><option value={own.sourceId}>{label(own)}</option>{alts.map(a=><option key={a.sourceId+a.url} value={a.sourceId}>{label(a)}</option>)}</select></label>
   <button className={broken&&!good?'primary':undefined} disabled={!!busy} onClick={more}>{busy?t('Looking… {done}/{total}',{done:busy.done,total:busy.total||'?'}):t('Find on other sources')}</button>{msg&&<small role="status">{msg}</small>}</div>}
