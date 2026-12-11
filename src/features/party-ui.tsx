@@ -30,6 +30,26 @@ export function WatchPartyButton(){
  </button>
 }
 
+// ---- Away from the film --------------------------------------------------------------
+// The group's film is not on this window (another page with the small window closed, another
+// title): a bar at the top of every page takes the person back to it, where the group is now.
+export function PartyReturn(){
+ const snap=useParty(),st=snap.state
+ if(snap.status!=='ready'||!st?.media||snap.here||snap.view)return null
+ const who=snap.members.filter(m=>m.id!==snap.selfId).map(m=>m.name)
+ return <div className="party-return" role="region" aria-label={t('Watch together')}>
+  <span className="pr-icon" aria-hidden="true"><Icon name="users"/></span>
+  <span className="pr-text"><b>{st.media.name+(st.episodeName?' · '+st.episodeName:'')}</b><small>{(st.playing?t('The group is watching'):t('The group paused'))+(who.length?' · '+who.slice(0,3).join(', ')+(who.length>3?'…':''):'')}</small></span>
+  <button className="primary" onClick={()=>party.returnToFilm()}>{t('Back to the film')}</button>
+ </div>}
+// The bar of the small window the film goes on in while the person looks at another page (main.tsx).
+export function PartyMiniBar({title,onExpand,onClose}:{title:string,onExpand:()=>void,onClose:()=>void}){
+ return <div className="party-mini-bar">
+  <button className="pmb-title" onClick={onExpand} title={t('Back to the film')}><Icon name="users" inline/><span>{title}</span></button>
+  <button className="iconbtn" onClick={onExpand} aria-label={t('Back to the film')} title={t('Back to the film')}><Icon name="maximize"/></button>
+  <button className="iconbtn" onClick={onClose} aria-label={t('Close the small player')} title={t('Close the small player: you stay in the party')}>×</button>
+ </div>}
+
 // ---- People ------------------------------------------------------------------------
 const nameOf=(snap:Snap,id:string)=>snap.members.find(x=>x.id===id)?.name||t('Guest')
 // Whose video can be watched as a stream: people on the party's episode whose player can be sent (the host first).

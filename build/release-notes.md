@@ -1,3 +1,11 @@
+## NovelReader 0.80.0
+
+- **Regarder ensemble : la séance reste.** Pendant une séance, tu peux aller dans les Réglages, la bibliothèque ou ailleurs : le film continue dans une petite fenêtre en bas de l'écran, toujours synchronisé avec les autres. Un clic sur ⤢ et tu reviens au film, au même moment, sans qu'il se recharge.
+- Si tu fermes la petite fenêtre (×) ou que tu ouvres un autre titre, tu restes dans la séance : une barre en haut de chaque page te ramène au film du groupe, là où il en est (« Revenir au film »).
+- Plus personne n'est ramené de force sur la page du film quand il regarde ailleurs, et si le groupe passe à l'épisode suivant, la petite fenêtre suit.
+
+---
+
 ## NovelReader 0.79.0
 
 - **La langue de l'audio, à l'écoute.** Quand un serveur ne dit rien de son audio (ni son nom, ni ses pistes, ni la vidéo elle-même), une IA sur ton appareil en écoute quelques secondes et en reconnaît la langue : hindi, anglais, japonais, français, arabe… Sur la page d'un titre, la ligne de l'épisode se complète avant que tu lances ; dans le lecteur, « Audio » se met à jour après quelques secondes de lecture.
