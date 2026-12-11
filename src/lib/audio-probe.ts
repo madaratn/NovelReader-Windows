@@ -11,7 +11,7 @@
 export type Probe={tags:string[],first?:string,from:'playlist'|'stream'|'file'|'dash'}
 
 // ---- HLS -----------------------------------------------------------------------------------------
-const attrs=(line:string)=>{const out:Record<string,string>={};for(const m of line.matchAll(/([A-Z0-9-]+)=(?:"([^"]*)"|([^,\r\n]*))/g))out[m[1]]=m[2]??m[3]??'';return out}
+export const attrs=(line:string)=>{const out:Record<string,string>={};for(const m of line.matchAll(/([A-Z0-9-]+)=(?:"([^"]*)"|([^,\r\n]*))/g))out[m[1]]=m[2]??m[3]??'';return out}
 /** The audio renditions of a master playlist: their tags, the DEFAULT one first. */
 export function hlsAudio(text:string):{tags:string[],first?:string}|null{
  const list=String(text||'').split(/\r?\n/).filter(l=>l.startsWith('#EXT-X-MEDIA:')).map(l=>attrs(l.slice(13))).filter(a=>String(a.TYPE).toUpperCase()==='AUDIO')
@@ -51,11 +51,11 @@ export function tsAudioLangs(b:Uint8Array):string[]{
  return out}
 
 // ---- MP4 (init segment, or the start of a file): each sound track's language ---------------------------
-const u32=(b:Uint8Array,i:number)=>((b[i]<<24)>>>0)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
-const fourcc=(b:Uint8Array,i:number)=>String.fromCharCode(b[i],b[i+1],b[i+2],b[i+3])
+export const u32=(b:Uint8Array,i:number)=>((b[i]<<24)>>>0)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
+export const fourcc=(b:Uint8Array,i:number)=>String.fromCharCode(b[i],b[i+1],b[i+2],b[i+3])
 const CONTAINERS=new Set(['moov','trak','mdia','minf','stbl','udta','edts'])
-type Box={type:string,start:number,end:number}
-function boxes(b:Uint8Array,start:number,end:number):Box[]{
+export type Box={type:string,start:number,end:number}
+export function boxes(b:Uint8Array,start:number,end:number):Box[]{
  const out:Box[]=[]
  for(let i=start;i+8<=end;){let size=u32(b,i);const type=fourcc(b,i+4);let head=8
   if(size===1){if(i+16>end)break;size=u32(b,i+8)*2**32+u32(b,i+12);head=16}else if(size===0)size=end-i

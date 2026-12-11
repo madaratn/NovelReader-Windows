@@ -455,6 +455,37 @@ async function connect() {
   if (!ot.ok && /^offline-download/.test(ot.error || '')) console.log('::warning::Offline translator files could not be downloaded on the emulator: ' + ot.error)
   else if (!(ot.ok && /<i>[^<]+<\/i>/.test(ot.out[0]) && ot.out[0] !== 'Sunny looked at the <i>dark</i> sky and sighed.' && /[a-zà-ÿ]/i.test(ot.again))) { console.error('Offline translation failed on Android'); process.exit(1) }
 
+  // ---- The audio language listener in the WebView: the real engine (onnxruntime-web, WebAssembly
+  // in a worker, the page's content policy) and the real files of the "listen-model" release
+  // (26 MB, downloaded the way the app does), on real Hindi speech (sherpa-onnx's test recording,
+  // decoded by the page). A download that fails is only reported; a listener that fails stops the
+  // release. ----
+  let speech = null
+  try {
+    const fs = require('fs'), os = require('os'), path = require('path')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr-speech-')), tar = path.join(dir, 'w.tar.bz2')
+    const res = await fetch('https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/spoken-language-identification-test-wavs.tar.bz2')
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    fs.writeFileSync(tar, Buffer.from(await res.arrayBuffer()))
+    require('child_process').execFileSync('tar', ['xjf', tar, '-C', dir, './spoken-language-identification-test-wavs/hi-hindi.wav'])
+    speech = fs.readFileSync(path.join(dir, 'spoken-language-identification-test-wavs', 'hi-hindi.wav')).toString('base64')
+  } catch (e) { console.log('::warning::The speech recording could not be downloaded: ' + (e && e.message || e)) }
+  if (speech) {
+    const lr = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'no answer in 240 s' })), evaluate(async b64 => {
+      const t0 = Date.now()
+      try {
+        await window.__nrListenInstall()
+        const t1 = Date.now(), bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+        const ab = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes.buffer)
+        const r = await window.__nrListenPcm(ab.getChannelData(0).slice())
+        return { ok: true, heard: r.heard, top: r.langs.slice(0, 3), noSpeech: r.noSpeech, download: Math.round((t1 - t0) / 100) / 10, seconds: Math.round((Date.now() - t1) / 100) / 10 }
+      } catch (e) { return { ok: false, error: String(e && e.message || e), seconds: Math.round((Date.now() - t0) / 100) / 10 } }
+    }, speech)])
+    console.log('listener:', JSON.stringify(lr))
+    if (!lr.ok && /HTTP|fetch|network/i.test(lr.error || '') && !/damaged/.test(lr.error || '')) console.log('::warning::The listener files could not be downloaded on the emulator: ' + lr.error)
+    else if (!(lr.ok && lr.heard && lr.heard.lang === 'hi')) { console.error('The audio language listener failed on Android'); process.exit(1) }
+  }
+
   // ---- The process that draws the page is taken away. Android does it when memory runs
   // short, and Chromium then closes the whole app unless every page of the app says it
   // copes. The app must stay (same process: the engine and the downloads go on) and the

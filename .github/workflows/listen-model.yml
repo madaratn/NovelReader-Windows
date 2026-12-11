@@ -1,0 +1,56 @@
+name: Audio language listener files
+# The files of the audio language listener (src/lib/listen.ts) in the "listen-model" release, made
+# from their public sources by scripts/listen-model/build.py: Whisper tiny as exported to ONNX by
+# k2-fsa/sherpa-onnx (its archive checked by SHA-256), onnxruntime-web's engine from npm (the version
+# in package.json). Uploaded only when every file is the one the app expects (same SHA-256), and only
+# the files the release does not have yet: a file once published never changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/listen-model/**
+      - .github/workflows/listen-model.yml
+permissions:
+  contents: write
+concurrency:
+  group: listen-model
+  cancel-in-progress: false
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Sources
+        run: |
+          set -e
+          mkdir -p /tmp/src && cd /tmp/src
+          curl -sSfL -o whisper.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2
+          echo "c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1  whisper.tar.bz2" | sha256sum -c -
+          tar xjf whisper.tar.bz2 sherpa-onnx-whisper-tiny/tiny-encoder.onnx sherpa-onnx-whisper-tiny/tiny-decoder.onnx
+          V=$(node -p "require('$GITHUB_WORKSPACE/package.json').devDependencies['onnxruntime-web']")
+          npm pack "onnxruntime-web@$V" --silent
+          tar xzf "onnxruntime-web-$V.tgz" package/package.json package/dist/ort-wasm-simd-threaded.wasm
+          # (The versions the files were first made with: the same bytes.)
+          pip install -q onnx==1.23.2 numpy==2.5.3 zstandard==0.26.0 protobuf==7.36.1
+      - name: Build
+        run: python3 scripts/listen-model/build.py /tmp/src/sherpa-onnx-whisper-tiny /tmp/src/package/dist/ort-wasm-simd-threaded.wasm /tmp/out | tee /tmp/made.json
+      - name: The files the app expects
+        run: node scripts/listen-model/check.mjs /tmp/made.json src/lib/listen.ts
+      - name: Upload the new ones
+        run: |
+          set -e
+          gh release view listen-model -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create listen-model -R "$GITHUB_REPOSITORY" --target main --title "Audio language listener files" --notes-file scripts/listen-model/release-notes.md --latest=false --prerelease
+          have=$(gh release view listen-model -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for f in /tmp/out/* scripts/listen-model/LICENSE-*.txt; do n=$(basename "$f"); if echo "$have" | grep -qxF "$n"; then echo "already there: $n"; else gh release upload listen-model "$f" -R "$GITHUB_REPOSITORY"; fi; done
+          gh release view listen-model -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|"\(.name) \(.size)"'

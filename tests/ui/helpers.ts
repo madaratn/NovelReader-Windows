@@ -56,6 +56,8 @@ export async function setup(page: Page, s: Setup = {}) {
   // The offline translator's files (this repo's release): unavailable unless a test answers them
   // (tests/ui/offline-translate.spec.ts routes them again, which takes precedence).
   await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
+  // Same for the audio language listener's files (tests/ui/listen.spec.ts, listen-real.spec.ts).
+  await page.route('https://github.com/madaratn/NovelReader-Windows/releases/download/listen-model/**', r => r.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))
   // Online music (Discover): fixed answers (tests/music-online-mock.ts; a test can route them again).
   await mockMusicSources(page)
   await page.route('**/plugins.min.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(s.plugins ?? PLUGINS) }))

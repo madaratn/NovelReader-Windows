@@ -696,6 +696,17 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .episode-audio p{margin:0}
 .episode-audio b{color:var(--text)}
 .episode-audio .linkbtn{margin-left:8px;color:var(--text-accent);text-decoration:underline}
+/* The audio language listener (features/listen.tsx): the offer, its progress, Settings. */
+.listen-offer{display:grid;gap:8px;justify-items:start;max-width:620px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
+.listen-offer p{margin:0;color:var(--text-2);font-size:var(--fs-sm)}
+.listen-offer small{color:var(--text-3)}
+.listen-progress{display:grid;gap:6px;width:100%;max-width:420px;font-size:var(--fs-sm);color:var(--text-2)}
+.listen-progress progress{width:100%;height:6px;accent-color:var(--bg-accent)}
+.listen-error{color:var(--text-danger)}
+.listen-settings{display:grid;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.listen-settings .settings-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ea-listening,.audio-panel .ap-listening{color:var(--text-3)}
+.audio-panel .ap-listening{margin:0;font-size:var(--fs-sm)}
 .anime-toast .notice-action{margin-left:auto;padding:4px 10px;border:1px solid currentColor;border-radius:var(--radius-sm);font-size:var(--fs-sm);white-space:nowrap}
 .sub-offset{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sub-offset b{min-width:56px;text-align:center}
 .sub-timing{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
