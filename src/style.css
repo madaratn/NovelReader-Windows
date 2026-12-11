@@ -677,6 +677,8 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .sub-panel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 14px;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
 .sub-panel>span{color:var(--text-3);font-size:var(--fs-sm)}
 .trackbtn.audio-lang.warn{border-color:var(--line-danger)}
+.trackbtn.audio-lang{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:600px){.player-trackbar .audio-lang::after{content:attr(data-short);font-weight:600}}
 .audio-panel{display:grid;gap:8px;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
 .audio-panel>span,.audio-langs .settings-label{color:var(--text-3);font-size:var(--fs-sm)}
 .audio-panel .ap-how{margin:0;color:var(--text-2);font-size:var(--fs-sm)}
@@ -690,6 +692,10 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .audio-mismatch button:last-child{margin-left:auto;border:0;font-size:var(--fs-lg)}
 .audio-langs .ap-langs{margin:6px 0 8px}
 .audio-noted{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.episode-audio{flex:1 1 100%;display:grid;gap:8px;margin:8px 0 0;font-size:var(--fs-sm);color:var(--text-2)}
+.episode-audio p{margin:0}
+.episode-audio b{color:var(--text)}
+.episode-audio .linkbtn{margin-left:8px;color:var(--text-accent);text-decoration:underline}
 .anime-toast .notice-action{margin-left:auto;padding:4px 10px;border:1px solid currentColor;border-radius:var(--radius-sm);font-size:var(--fs-sm);white-space:nowrap}
 .sub-offset{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sub-offset b{min-width:56px;text-align:center}
 .sub-timing{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
@@ -1460,6 +1466,8 @@ main header+h2.sources-block{margin-top:4px}
 .app.phone .media-detail-page>.media-player-top{order:1}
 .app.phone .media-detail-page>.media-hero{order:2}
 .app.phone .series-detail-head>.source-picker{order:3;margin:0 0 16px;justify-content:flex-start}
+/* (The audio of the episode to play comes with the source choice, under Play.) */
+.app.phone .series-detail-head>.episode-audio{order:3;margin:-8px 0 16px}
 /* Phone, the player's buttons on one row (the "⋯" menu was alone on a second one). */
 .app.phone .player-trackbar{column-gap:8px}
 .app.phone .player-trackbar .trackbtn{padding-inline:10px}

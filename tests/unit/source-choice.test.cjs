@@ -10,7 +10,8 @@ const store = new Map()
 globalThis.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
 const load = file => { const code = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../../src/lib/' + file)], bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent', loader: { '.tsx': 'tsx' } }).outputFiles[0].text; const m = { exports: {} }; new Function('module', 'exports', 'require', code)(m, m.exports, require); return m.exports }
 const C = load('source-choice.ts')
-const A = load('audio-lang.ts')
+// (audio-lang with audio-probe from the same bundle: what was read from a stream counts.)
+const A = (() => { const code = esbuild.buildSync({ stdin: { contents: "export * from './audio-lang'; export { probeAudio } from './audio-probe'", resolveDir: path.join(__dirname, '../../src/lib'), loader: 'ts' }, bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent' }).outputFiles[0].text; const m = { exports: {} }; new Function('module', 'exports', 'require', code)(m, m.exports, require); return m.exports })()
 
 const S = (id, name) => ({ sourceId: id, sourceName: name })
 const own = S('1', 'Own'), fast = S('2', 'Fast'), hindi = S('3', 'Desi'), other = S('4', 'Other')
@@ -100,8 +101,38 @@ test('the languages wanted: the known others last, the unknown in the middle', (
   A.setAudioWanted(['en', 'fr'])
   assert.equal(A.audioOk('hi'), false)
   assert.equal(A.audioOk(''), true)
-  assert.deepEqual(A.byAudio(['hi', '', 'en', 'fr', 'ja'], x => x), ['en', 'fr', '', 'hi', 'ja'])
+  const G = x => x ? { lang: x, how: 'label' } : null
+  assert.deepEqual(A.byAudio(['hi', '', 'en', 'fr', 'ja'], G), ['en', 'fr', '', 'hi', 'ja'])
+  // A stream with several audios counts when one of them is wanted.
+  assert.equal(A.audioFit({ lang: 'hi', how: 'track', langs: ['hi', 'en'] }), 0)
+  assert.equal(A.audioFit({ lang: 'hi', how: 'track', langs: ['hi', 'ta'] }), 2)
+  assert.equal(A.audioFit(null), 1)
   A.noteAudio('3', 't', 'hi')
   assert.equal(A.unwantedSource('3', 't'), true)
   assert.equal(A.unwantedSource('4', 't'), false)
+})
+
+test('before it plays: the audio tracks the source lists (the default first), and the track picked', () => {
+  store.clear()
+  const video = { sourceId: '5', videoTitle: '1080p (1920x1080)', audioTracks: [{ url: 'h', lang: 'Hindi' }, { url: 'e', lang: 'English' }] }
+  assert.deepEqual(A.guessAudio(video, { title: 't' }), { lang: 'hi', how: 'track', langs: ['hi', 'en'], multi: true })
+  A.setAudioWanted(['en'])
+  assert.equal(A.audioFit(A.guessAudio(video, { title: 't' })), 0)
+  // In the player: the English track, whatever the stream's default; else the one chosen before.
+  assert.equal(A.pickTrack([{ name: 'Hindi', lang: 'hin' }, { name: 'English', lang: 'eng' }], 0), 1)
+  A.setAudioWanted([])
+  assert.equal(A.pickTrack([{ name: 'Hindi' }, { name: 'Tamil' }], 0, 'tamil'), 1)
+  assert.equal(A.pickTrack([{ name: 'Hindi' }, { name: 'Tamil' }], 0, ''), 0)
+})
+
+test('what the stream itself says (read before it plays) counts, after the tracks and before the name', async () => {
+  store.clear()
+  global.fetch = async (url, o = {}) => String(url).endsWith('/api/v1/hls?u=m')
+    ? new Response('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Hindi",LANGUAGE="hin",DEFAULT=YES\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="eng",URI="e.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\nv.m3u8\n')
+    : new Response('', { status: 404 })
+  const video = { sourceId: '6', videoTitle: 'alpha', streamUrl: 'http://127.0.0.1:4567/api/v1/hls?u=m' }
+  assert.equal(A.guessAudio(video, { title: 't' }), null)
+  await A.probeAudio(video.streamUrl)
+  assert.deepEqual(A.guessAudio(video, { title: 't' }), { lang: 'hi', how: 'stream', langs: ['hi', 'en'], multi: true })
+  assert.equal(A.serverLabel({ hosterName: 'alpha', videoTitle: '1080p' }), 'alpha · 1080p')
 })
