@@ -48,25 +48,29 @@ async function idb<T>(mode:IDBTransactionMode,fn:(s:IDBObjectStore)=>IDBRequest|
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')
 
 // On the PC the main process downloads them (the page may not read GitHub's downloads: no CORS);
-// on the phone the page does, through the app.
+// on the phone the page does, through the app. A download the network stops answering fails (after
+// 60 s without a byte, or 5 min for a whole answer on the phone, which comes in one piece) instead
+// of waiting for ever: the button comes back.
+const within=<T>(p:Promise<T>,ms:number):Promise<T>=>{let t:any;return Promise.race([p,new Promise<T>((_,ko)=>{t=setTimeout(()=>ko(new Error('the network stopped answering')),ms)})]).finally(()=>clearTimeout(t))}
 async function fetchBytes(url:string,size:number,onBytes:(n:number)=>void):Promise<ArrayBuffer>{
  const nr:any=(globalThis as any).novelReader
  if(nr?.translatorFetch&&url.startsWith(LISTEN_FILES)){
   const off=nr.onTranslatorProgress?.((p:{url:string,done:number})=>{if(p.url===url)onBytes(p.done)})
   try{
-   const r=await nr.translatorFetch(url)
+   const r:any=await within(nr.translatorFetch(url),10*60e3)
    if(r?.status!==200||!r.bytes)throw new Error('HTTP '+(r?.status??'?'))
    const b=r.bytes as Uint8Array
    if(b.byteLength>size)throw new Error('larger than announced')
    onBytes(b.byteLength)
    return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer
   }finally{try{off?.()}catch{}}}
- const res=await fetch(url)
+ const res=await within(fetch(url),5*60e3)
  if(!res.ok)throw new Error('HTTP '+res.status)
  const reader=res.body?.getReader()
- if(!reader){const b=await res.arrayBuffer();if(b.byteLength>size)throw new Error('larger than announced');onBytes(b.byteLength);return b}
+ if(!reader){const b=await within(res.arrayBuffer(),5*60e3);if(b.byteLength>size)throw new Error('larger than announced');onBytes(b.byteLength);return b}
  const buf=new Uint8Array(size);let at=0
- for(;;){const{done,value}=await reader.read();if(done)break;if(at+value.length>size)throw new Error('larger than announced');buf.set(value,at);at+=value.length;onBytes(at)}
+ try{for(;;){const{done,value}=await within(reader.read(),60e3);if(done)break;if(at+value.length>size)throw new Error('larger than announced');buf.set(value,at);at+=value.length;onBytes(at)}}
+ catch(e){reader.cancel().catch(()=>{});throw e}
  return buf.buffer.slice(0,at)}
 
 // ---- State: absent, downloading (done/total bytes), ready, error --------------------------------
@@ -173,4 +177,5 @@ export function listenTo(video:any,o:{title:string}):Promise<Heard|null>{
 // For the checks with the real files (tests/ui/listen-real.spec.ts, scripts/android-smoke.cjs on the
 // emulator): download them, and the language of a sound.
 ;(globalThis as any).__nrListenInstall=installListen
+;(globalThis as any).__nrListenState=listenState
 ;(globalThis as any).__nrListenPcm=async(pcm:Float32Array)=>{await engine();const r=await call({type:'detect',pcm});rest();return{...r,heard:heardFrom(r)}}
