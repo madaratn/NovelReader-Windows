@@ -9,7 +9,9 @@ on:
 jobs:
   ui:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The UI tests alone take 12-15 min now: 20 cut the last (non-blocking) step and
+    # marked the whole run cancelled.
+    timeout-minutes: 30
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1' # the UI tests run the renderer in Chromium, not Electron
     steps:
@@ -43,6 +45,7 @@ jobs:
       # service, so it reports but does not block.
       # A relay on this machine (coturn) for the live party through a relay only.
       - name: Relay for the live watch party
+        timeout-minutes: 3
         continue-on-error: true
         run: |
           sudo apt-get install -y coturn >/dev/null; sudo systemctl stop coturn 2>/dev/null || true; sudo pkill turnserver || true
@@ -50,6 +53,7 @@ jobs:
           sudo turnserver -n --listening-ip=$IP --relay-ip=$IP --listening-port=3479 --min-port=49160 --max-port=49200 --user=test:test --realm=novelreader --lt-cred-mech --no-tls --no-dtls --fingerprint --log-file=stdout > turn.log 2>&1 &
           sleep 2; tail -3 turn.log
       - name: Live watch party (PeerJS)
+        timeout-minutes: 6
         continue-on-error: true
         env:
           LIVE_PEER: '1'
