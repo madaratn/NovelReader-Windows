@@ -442,15 +442,18 @@ async function connect() {
   // worker, the page's content policy) and the real English → French files (the
   // "offline-translator" release), downloaded the way the reader does. A download that fails
   // is only reported (the network); an engine that fails stops the release. ----
-  const ot = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'offline-failed — no answer in 240 s' })), evaluate(async () => {
+  // (Where it was when it stops answering: the last progress, read after the 240 s.)
+  const lastStep = () => Promise.race([sleep(5000).then(() => 'the page does not answer either'), evaluate(() => JSON.stringify(window.__otLast || null))]).catch(e => String(e))
+  let ot = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'offline-failed — no answer in 240 s' })), evaluate(async () => {
     const t0 = Date.now(), steps = []
     try {
-      const out = await window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.', 'He gripped the hilt of his sword and took a step forward.'], 'fr', { from: 'en', onProgress: p => { if (p.phase === 'translate' && !steps.includes('translate')) steps.push('translate', Math.round((Date.now() - t0) / 1000) + ' s') } })
+      const out = await window.__nrOfflineTranslate(['Sunny looked at the <i>dark</i> sky and sighed.', 'He gripped the hilt of his sword and took a step forward.'], 'fr', { from: 'en', onProgress: p => { window.__otLast = { ...p, at: Date.now() - t0 }; if (p.phase === 'translate' && !steps.includes('translate')) steps.push('translate', Math.round((Date.now() - t0) / 1000) + ' s') } })
       const t1 = Date.now()
       const again = await window.__nrOfflineTranslate(['The war was over, but nobody believed it yet.'], 'fr', { from: 'en' })
       return { ok: true, out, again: again[0], seconds: Math.round((t1 - t0) / 100) / 10, secondsAgain: Math.round((Date.now() - t1) / 100) / 10, steps }
     } catch (e) { return { ok: false, error: String(e && e.message || e), seconds: Math.round((Date.now() - t0) / 100) / 10, steps } }
   })])
+  if (!ot.ok && /no answer/.test(ot.error || '')) ot = { ...ot, last: await lastStep() }
   console.log('offline translation:', JSON.stringify(ot))
   if (!ot.ok && /^offline-download/.test(ot.error || '')) console.log('::warning::Offline translator files could not be downloaded on the emulator: ' + ot.error)
   else if (!(ot.ok && /<i>[^<]+<\/i>/.test(ot.out[0]) && ot.out[0] !== 'Sunny looked at the <i>dark</i> sky and sighed.' && /[a-zà-ÿ]/i.test(ot.again))) { console.error('Offline translation failed on Android'); process.exit(1) }
@@ -471,8 +474,9 @@ async function connect() {
     speech = fs.readFileSync(path.join(dir, 'spoken-language-identification-test-wavs', 'hi-hindi.wav')).toString('base64')
   } catch (e) { console.log('::warning::The speech recording could not be downloaded: ' + (e && e.message || e)) }
   if (speech) {
-    const lr = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'no answer in 240 s' })), evaluate(async b64 => {
+    let lr = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'no answer in 240 s' })), evaluate(async b64 => {
       const t0 = Date.now()
+      window.addEventListener('nr-listen', () => { window.__lsLast = { at: Date.now() - t0, ...window.__nrListenState() } })
       try {
         await window.__nrListenInstall()
         const t1 = Date.now(), bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
@@ -481,6 +485,7 @@ async function connect() {
         return { ok: true, heard: r.heard, top: r.langs.slice(0, 3), noSpeech: r.noSpeech, download: Math.round((t1 - t0) / 100) / 10, seconds: Math.round((Date.now() - t1) / 100) / 10 }
       } catch (e) { return { ok: false, error: String(e && e.message || e), seconds: Math.round((Date.now() - t0) / 100) / 10 } }
     }, speech)])
+    if (!lr.ok && /no answer/.test(lr.error || '')) lr = { ...lr, last: await Promise.race([sleep(5000).then(() => 'the page does not answer either'), evaluate(() => JSON.stringify(window.__lsLast || null))]).catch(e => String(e)) }
     console.log('listener:', JSON.stringify(lr))
     if (!lr.ok && /HTTP|fetch|network/i.test(lr.error || '') && !/damaged/.test(lr.error || '')) console.log('::warning::The listener files could not be downloaded on the emulator: ' + lr.error)
     else if (!(lr.ok && lr.heard && lr.heard.lang === 'hi')) { console.error('The audio language listener failed on Android'); process.exit(1) }
