@@ -17,6 +17,7 @@ import{Help,NoticeText,Icon}from'../ui/common'
 import{ReportPanel}from'./report'
 import{ProfilesPanel,profilesSupported}from'./profiles'
 import{VideoStartsSettings}from'./video-starts'
+import{AudioLangSettings}from'./audio-lang'
 import{AniListPanel}from'./anilist'
 import{MALPanel}from'./mal'
 import{TvSettings}from'./tv'
@@ -172,7 +173,7 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
     <label className="settings-check"><input type="checkbox" checked={atLogin} disabled={!keepOn} onChange={e=>{setAtLogin(e.target.checked);lsSet('startWithWindows',e.target.checked?'1':'0');applyBackground()}}/> {t('Start with Windows, in the background, to be told about new episodes even before opening NovelReader')}</label>
    </>}
   </section>}
-  {on('video')&&<><PlaybackSettings/><VideoStartsSettings/><SubtitleSettings/><EngineBoxSettings/></>}
+  {on('video')&&<><PlaybackSettings/><AudioLangSettings/><VideoStartsSettings/><SubtitleSettings/><EngineBoxSettings/></>}
   {on('about')&&<>
   <section className="panel settings-block about-block"><h2>NovelReader</h2><p className="settings-help">{android?(document.documentElement.classList.contains('ios')?'iPhone':'Android'):'Windows'} · {version?'v'+version:''}</p><div className="libraryactions"><button onClick={onWelcome}>{t('Show the welcome guide again')}</button>{onShortcuts&&!android&&<button onClick={onShortcuts}>{t('Keyboard shortcuts')+' (?)'}</button>}</div></section>
   <UpdateSettings status={update} version={version}/>

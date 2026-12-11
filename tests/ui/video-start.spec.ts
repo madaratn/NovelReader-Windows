@@ -11,7 +11,7 @@ const clip = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'))
 // Lanterns on Slowpoke (42), also on Quick (43).
 const SERIES = { id: 'series1', name: 'Lanterns', sourceId: '42', sourceName: 'Slowpoke', url: '/series/1', thumbnail: '', episodes: 3, addedAt: Date.now(), alternates: [{ sourceId: '43', sourceName: 'Quick', url: '/q/series/1', name: 'Lanterns' }] }
 
-async function open(page: Page, hostersMs: Record<string, number>, storage: Record<string, string> = {}) {
+async function open(page: Page, hostersMs: Record<string, number>, storage: Record<string, string> = {}, servers: Record<string, string[]> = {}) {
   await setup(page, { storage: { mode: 'series', 'lastPage:series': 'series', autoNext: '0', seriesLibrary: JSON.stringify([SERIES]), ...storage } })
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => {
     const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] || '')
@@ -19,7 +19,7 @@ async function open(page: Page, hostersMs: Record<string, number>, storage: Reco
     const s = Number(m[1]), e = m[2] ? Math.min(Number(m[2]), clip.length - 1) : clip.length - 1
     return r.fulfill({ status: 206, body: clip.subarray(s, e + 1), headers: { 'Content-Type': 'video/webm', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${s}-${e}/${clip.length}`, 'Access-Control-Allow-Origin': '*' } })
   })
-  await page.addInitScript((hostersMs: Record<string, number>) => {
+  await page.addInitScript(([hostersMs, servers]: [Record<string, number>, Record<string, string[]>]) => {
     const w = window as any, base = w.novelReader
     w.__asked = []
     // Every message shown about the search, even for a moment.
@@ -37,12 +37,12 @@ async function open(page: Page, hostersMs: Record<string, number>, storage: Reco
           await new Promise(r => setTimeout(r, hostersMs[sid] ?? 0))
           return { hosters: [{ hosterUrl: 'https://host.test/' + sid, hosterName: 'Main', lazy: false, videoList: null, internalData: 'd' }], legacy: false }
         }
-        if (p.includes('/hosterVideos')) return { videos: [{ videoUrl: 'https://cdn.test/' + sid + '-720p.webm', videoTitle: (sid === '43' ? 'Quick' : 'Slowpoke') + ' - 720p', headers: {}, subtitleTracks: [], audioTracks: [] }] }
+        if (p.includes('/hosterVideos')) return { videos: (servers[sid] || [(sid === '43' ? 'Quick' : 'Slowpoke') + ' - 720p']).map((title: string, i: number) => ({ videoUrl: 'https://cdn.test/' + sid + (i ? '-' + i : '') + '-720p.webm', videoTitle: title, headers: {}, subtitleTracks: [], audioTracks: [] })) }
         if (p.includes('/sources')) return { anime: [{ id: '42', name: 'Slowpoke', lang: 'en' }, { id: '43', name: 'Quick', lang: 'en' }] }
         if (p.includes('/search')) return { animes: [] }
         return []
       } }
-  }, hostersMs)
+  }, [hostersMs, servers] as [Record<string, number>, Record<string, string[]>])
   await page.goto('/')
   await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
 }
@@ -57,7 +57,7 @@ test('a source slow to answer: after a few seconds the next one looks too, and t
   await expect.poll(() => playingFrom(page), { timeout: 12000 }).toContain('43-720p')
   expect(Date.now() - t0).toBeLessThan(12000)
   await expect(page.getByText('Slowpoke was slow to answer: playing from Quick.')).toBeVisible()
-  expect(await page.evaluate(() => (window as any).__notices)).toEqual(['Looking for a stream on Slowpoke…', 'Slowpoke is slow to answer. Also looking on Quick…', 'Slowpoke was slow to answer: playing from Quick.'])
+  expect(await page.evaluate(() => (window as any).__notices)).toEqual(['Looking for a stream on Slowpoke…', 'Slowpoke is slow to answer. Also looking on Quick…', 'Slowpoke was slow to answer: playing from Quick.Play from Slowpoke'])
   const calls = await asked(page)
   expect(calls.findIndex(c => c.startsWith('42 GET /hosters'))).toBeLessThan(calls.findIndex(c => c.startsWith('43 ')))
   // How long it took, under the player, then in Settings › Video with the source that was slow.
@@ -178,4 +178,95 @@ test('sleep timer: the video pauses after the time chosen, or at its end without
   await page.clock.fastForward('00:08')
   await expect(page.locator('.player-next').filter({ hasText: /Next episode in|Épisode suivant dans/ })).toHaveCount(0)
   expect(await playingFrom(page)).toContain('42-720p')
+})
+
+// The source of a title (0.77, lib/source-choice.ts): picked by hand, it plays first; Automatic takes
+// the fastest only the first time, in the same language, then keeps the source that played.
+const SPEED = () => { const now = Date.now(); return JSON.stringify({ slowpoke: { n: 'Slowpoke', s: [[9000, now], [11000, now]] }, quick: { n: 'Quick', s: [[1400, now], [1600, now]] } }) }
+test('Source: Automatic shows the source in use; one tap plays the title\'s source again, kept as picked', async ({ page }) => {
+  await open(page, { '42': 0, '43': 0 }, { videoSourceSpeed: SPEED() })
+  const pick = page.locator('.source-picker select')
+  await expect(pick.locator('option')).toHaveText(['Automatic (the fastest that works)', 'Slowpoke · site in English', 'Quick · site in English'])
+  await expect(pick).toHaveValue('')
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('43-720p')
+  await expect(pick.locator('option').first()).toHaveText('Automatic (now Quick)')
+  const toast = page.locator('.anime-toast.ok', { hasText: 'Playing from Quick: the fastest source here for this title.' })
+  await toast.getByRole('button', { name: 'Play from Slowpoke' }).click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-720p')
+  await expect(pick).toHaveValue('42')
+  await expect(page.locator('.anime-toast.ok')).toHaveCount(0)
+  // Back to Automatic: the fastest again (the first time), then the same one.
+  await pick.selectOption('')
+  await expect(page.locator('.source-picker small')).toHaveText('Automatic: the fastest source that works here, then the same one for the next episodes.')
+  await page.locator('.media-episodes .episodecard').nth(1).click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('43-720p')
+})
+
+test('Source: a source picked by hand plays first even when slower, and is given time', async ({ page }) => {
+  await open(page, { '42': 9000, '43': 0 }, { videoSourceSpeed: SPEED(), 'pickedSource:series1': '42' })
+  await expect(page.locator('.source-picker select')).toHaveValue('42')
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => playingFrom(page), { timeout: 15000 }).toContain('42-720p')
+  expect((await asked(page)).filter(c => c.startsWith('43 '))).toEqual([])
+  await expect(page.locator('.anime-toast.ok')).toHaveCount(0)
+})
+
+test('Source: a title already played from its own source keeps it, even when another is faster', async ({ page }) => {
+  await open(page, { '42': 0, '43': 0 }, { videoSourceSpeed: SPEED(), 'prefSource:series1': '' })
+  await expect(page.locator('.source-picker select option').first()).toHaveText('Automatic (now Slowpoke)')
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-720p')
+  expect((await asked(page)).filter(c => c.startsWith('43 '))).toEqual([])
+})
+
+// The language of the audio (0.77, lib/audio-lang.ts, features/audio-lang.tsx).
+test('Audio: not stated, then the language heard and the ones wanted; found in another source', async ({ page }) => {
+  await open(page, { '42': 0, '43': 0 }, { 'prefSource:series1': '' })
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-720p')
+  const chip = page.locator('.player-trackbar .audio-lang')
+  await expect(chip).toHaveText('Audio: Not stated')
+  await chip.click()
+  const panel = page.locator('.audio-panel')
+  await expect(panel.locator('.ap-how')).toHaveText('This source does not say the language of its audio. Its site is in English: the audio may be in another one.')
+  await panel.locator('.ap-langs').first().getByRole('button', { name: 'Hindi' }).click()
+  await expect(chip).toHaveText('Audio: Hindi')
+  await expect(panel.locator('.ap-how')).toHaveText('Noted by you for this title.')
+  await expect(panel).toContainText('Choose the languages you want')
+  await panel.locator('.ap-langs').nth(1).getByRole('button', { name: 'English' }).click()
+  await expect(chip).toHaveClass(/warn/)
+  await panel.getByRole('button', { name: 'Find it in English' }).click()
+  // Quick plays; Slowpoke is said to be in Hindi, here and in Source.
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('43-720p')
+  await expect(page.locator('.anime-toast.ok')).toHaveText(/Slowpoke is in Hindi here: playing from Quick\./)
+  await expect(page.locator('.anime-toast.ok').getByRole('button', { name: 'Play from Slowpoke' })).toHaveCount(0)
+  await expect(page.locator('.source-picker select option').nth(1)).toHaveText('Slowpoke · site in English · audio in Hindi')
+  await expect(chip).toHaveText('Audio: Not stated')
+  // The next time, Quick first (Slowpoke last).
+  await page.locator('.media-episodes .episodecard').nth(1).click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('43-720p')
+  // Settings › Video › Audio language.
+  await page.locator('.sidebar .nav-item.subtle').last().click()
+  await page.locator('.settings-tabs').getByRole('tab', { name: 'Video' }).click()
+  const block = page.locator('.audio-langs')
+  await expect(block.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(block).toContainText('the player offers to find the video in English')
+  await expect(block).toContainText('1 title noted with the language you heard.')
+  await block.getByRole('button', { name: 'Forget them' }).click()
+  await expect(block.locator('.audio-noted')).toHaveCount(0)
+})
+
+test('Audio: servers named in a language wanted come first; another server of the source when asked', async ({ page }) => {
+  await open(page, { '42': 0 }, { 'prefSource:series1': '', audioWanted: JSON.stringify(['en']), seriesLibrary: JSON.stringify([{ ...SERIES, alternates: [] }]) }, { '42': ['Desi - Hindi - 720p', 'Desi - English - 720p'] })
+  await page.locator('.media-hero .primary').click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-1-720p')
+  await expect(page.locator('.player-trackbar .audio-lang')).toHaveText('Audio: English')
+  // The Hindi server, picked by hand: said, with a way back.
+  await page.locator('.player-trackbar').getByLabel('Quality').selectOption({ label: 'Desi - Hindi - 720p' })
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-720p')
+  await expect(page.locator('.audio-mismatch')).toContainText('Audio in Hindi here.')
+  await page.locator('.audio-mismatch').getByRole('button', { name: 'Find it in English' }).click()
+  await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('42-1-720p')
+  await expect(page.getByText('Another server of this source is in English: playing it.')).toBeVisible()
 })
