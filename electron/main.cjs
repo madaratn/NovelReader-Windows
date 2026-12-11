@@ -85,9 +85,11 @@ const translator=require('./translate.cjs')
 ipcMain.handle('translate:batch',async(_e,o)=>translator.translate(o||{}))
 // The offline translator's files (src/lib/offline-translate.ts), from this repo's release: the
 // page may not read GitHub's downloads (no CORS), so they come through here, with progress.
-const TRANSLATOR_FILES='https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/'
+// (Also the audio language listener's files, src/lib/listen.ts: same release rules, same reason.)
+const RELEASE_FILES=['https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/','https://github.com/madaratn/NovelReader-Windows/releases/download/listen-model/']
 ipcMain.handle('translator:fetch',async(e,url)=>{
- if(typeof url!=='string'||!url.startsWith(TRANSLATOR_FILES)||!/^[\w.-]+$/.test(url.slice(TRANSLATOR_FILES.length)))throw new Error('not an offline translator file')
+ const base=typeof url==='string'?RELEASE_FILES.find(b=>url.startsWith(b)):null
+ if(!base||!/^[\w.-]+$/.test(url.slice(base.length)))throw new Error('not an offline translator file')
  const r=await fetch(url,{redirect:'follow'})
  if(!r.ok||!r.body)return{status:r.status}
  const chunks=[];let done=0,said=0

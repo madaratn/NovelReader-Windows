@@ -57,12 +57,21 @@ const latestNotes = (): Plugin => ({
   enforce: 'pre',
   load(id) { if (/[\\/]build[\\/]release-notes\.md\?raw$/.test(id)) { const md = fs.readFileSync(id.replace(/\?raw$/, ''), 'utf8'); return 'export default ' + JSON.stringify(md.split(/\r?\n---\s*(?:\r?\n|$)/)[0]) } }
 })
+// onnxruntime-web (the audio language listener, src/workers/listen.worker.ts) points its loader at its
+// WebAssembly file; the app hands it the file it downloaded instead (ort.env.wasm.wasmBinary,
+// src/lib/listen.ts), so that 15 MB file must not be copied into the build.
+const ortNoWasmFile = (): Plugin => ({
+  name: 'novelreader-ort-no-wasm-file',
+  enforce: 'pre',
+  transform(code, id) { if (/onnxruntime-web[\\/]dist[\\/]/.test(id)) return { code: code.replace(/new URL\((["'])(ort-wasm[\w.-]*\.wasm)\1\s*,\s*import\.meta\.url\)/g, 'new URL("$2","file:///unused/")'), map: null } }
+})
 // @ts-ignore - JSON import of the version
 import pkg from './package.json'
 
 export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  plugins: [latestNotes(), light(), react(), cspFor(mode), sandbox(mode)],
+  plugins: [latestNotes(), light(), react(), cspFor(mode), sandbox(mode), ortNoWasmFile()],
+  worker: { plugins: () => [ortNoWasmFile()] },
   base: './',
   // Android: also runs on phones whose WebView was not updated for a while.
   build: { outDir: 'dist', ...(mode === 'android' ? { target: ['es2019', 'chrome79'] } : {}) }

@@ -39,6 +39,12 @@ jobs:
         env:
           NR_REAL_TRANSLATOR: '1'
         run: npx playwright test tests/ui/offline-engine-real.spec.ts --reporter=line
+      # The audio language listener for real: Whisper tiny in WebAssembly with the files of the
+      # "listen-model" release, on speech in six languages (skipped when they cannot be downloaded).
+      - name: Audio language listener (real engine and files)
+        env:
+          NR_REAL_LISTENER: '1'
+        run: npx playwright test tests/ui/listen-real.spec.ts --reporter=line
       - name: Android interface (phone layout, books without Electron)
         run: npm run build:android && npx playwright test -c playwright.android.config.ts
       # Watch party over the real public PeerJS server: depends on an outside

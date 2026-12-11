@@ -1,3 +1,11 @@
+## NovelReader 0.79.0
+
+- **La langue de l'audio, à l'écoute.** Quand un serveur ne dit rien de son audio (ni son nom, ni ses pistes, ni la vidéo elle-même), une IA sur ton appareil en écoute quelques secondes et en reconnaît la langue : hindi, anglais, japonais, français, arabe… Sur la page d'un titre, la ligne de l'épisode se complète avant que tu lances ; dans le lecteur, « Audio » se met à jour après quelques secondes de lecture.
+- **Un seul téléchargement de 26 Mo**, depuis « Le savoir en écoutant » sur la page d'un titre, le panneau Audio du lecteur ou Réglages › Vidéo › Langue de l'audio. Elle n'écoute qu'en Wi-Fi, et le son reste sur l'appareil.
+- Ce qu'elle a entendu est gardé : la fois suivante, ce serveur est déjà connu, et l'appli le choisit (ou le laisse de côté) selon tes langues.
+
+---
+
 ## NovelReader 0.78.0
 
 - **La langue de l'audio avant de lancer.** Sur la page d'un titre, une ligne dit quelles langues ont les serveurs de l'épisode, par exemple « Épisode 3 · audio : anglais (1 serveur), hindi (2 serveurs) ». L'appli lit ce que la source donne (le nom du serveur, la liste des pistes) et, quand rien n'est dit, ce qui est écrit au début de la vidéo (quelques Ko, seulement en Wi-Fi).
