@@ -6,7 +6,7 @@
 import React,{useEffect,useState}from'react'
 import{t,plural}from'../i18n'
 import{Icon}from'../ui/common'
-import{AUDIO_CHOICES,audioFromTracks,audioLangName,audioOk,audioWanted,forgetNoted,guessAudio,loadSiteLangs,notedAudio,notedCount,noteAudio,setAudioWanted,siteLangOf}from'../lib/audio-lang'
+import{AUDIO_CHOICES,audioFromTracks,audioLangName,audioOk,audioWanted,forgetNoted,guessAudio,loadSiteLangs,notedAudio,notedCount,noteAudio,serverLabel,setAudioWanted,siteLangOf}from'../lib/audio-lang'
 
 const useAudioTick=()=>{const[,tick]=useState(0);useEffect(()=>{const f=()=>tick(x=>x+1);window.addEventListener('nr-audio-lang',f);return()=>window.removeEventListener('nr-audio-lang',f)},[])}
 const toggleWanted=(l:string)=>{const w=audioWanted();setAudioWanted(w.includes(l)?w.filter(x=>x!==l):[...w,l])}
@@ -19,7 +19,7 @@ export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrong
  const[,siteTick]=useState(0)
  useEffect(()=>{loadSiteLangs().then(()=>siteTick(x=>x+1)).catch(()=>{})},[])
  useEffect(()=>{setOpen(false)},[video?.streamUrl])
- const sid=String(video?.sourceId||''),label=String(video?.videoTitle||video?.title||video?.quality||'')
+ const sid=String(video?.sourceId||''),label=serverLabel(video)
  // (A file on this device, a YouTube video: nothing to say.)
  if(!sid||!title||video?.offline)return{button:null,panel:null,banner:null}
  const guess=guessAudio(video,{tracks,trackIndex,title,kind})
@@ -28,6 +28,7 @@ export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrong
  const name=guess?.lang?audioLangName(guess.lang,true):guess?.original?t('Original version'):t('Not stated')
  const how=!guess?(site&&site!=='all'&&site!=='multi'?t('This source does not say the language of its audio. Its site is in {lang}: the audio may be in another one.',{lang:audioLangName(site)}):t('This source does not say the language of its audio.'))
   :guess.how==='track'?t('Said by the stream itself (its audio tracks).')
+  :guess.how==='stream'?t('Written in the video itself (read before it played).')
   :guess.how==='noted'?(guess.often?t('Noted by you for other titles of this source.'):t('Noted by you for this title.'))
   :guess.original?t('Said by the server’s name: the original version, with subtitles.')
   :t('Said by the server’s name: “{label}”.',{label})
@@ -36,7 +37,8 @@ export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrong
  // Another audio track of this stream in a language wanted: that one; else another server or source.
  const better=(tracks||[]).findIndex((_x:any,i:number)=>{const l=audioFromTracks(tracks,i)?.lang||'';return!!l&&wanted.includes(l)})
  const find=better>=0&&onTrack?()=>onTrack(better):onWrongAudio
- const button=<button className={'trackbtn audio-lang'+(mismatch?' warn':'')} aria-expanded={open} onClick={()=>setOpen(o=>!o)} title={how}>{mismatch&&<Icon name="alert" inline/>}{t('Audio: {lang}',{lang:name})}</button>
+ // (On a phone: the icon and the language's code, "EN"; the words stay for screen readers.)
+ const button=<button className={'trackbtn audio-lang'+(mismatch?' warn':'')} data-short={guess?.lang?guess.lang.toUpperCase():'?'} aria-expanded={open} onClick={()=>setOpen(o=>!o)} title={how}><Icon name={mismatch?'alert':'volume'} inline/><span className="tb-label">{t('Audio: {lang}',{lang:name})}</span></button>
  const panel=open?<div className="audio-panel" role="group" aria-label={t('Audio language')}>
   <p className="ap-how">{how}</p>
   <span>{t('Which language do you hear?')}</span>

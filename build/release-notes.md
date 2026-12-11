@@ -1,3 +1,12 @@
+## NovelReader 0.78.0
+
+- **La langue de l'audio avant de lancer.** Sur la page d'un titre, une ligne dit quelles langues ont les serveurs de l'épisode, par exemple « Épisode 3 · audio : anglais (1 serveur), hindi (2 serveurs) ». L'appli lit ce que la source donne (le nom du serveur, la liste des pistes) et, quand rien n'est dit, ce qui est écrit au début de la vidéo (quelques Ko, seulement en Wi-Fi).
+- **« Choisir mes langues »** apparaît sur cette ligne quand plusieurs langues sont là : une fois choisies, l'appli prend toute seule un serveur dans ta langue, et attend jusqu'à 3 secondes de savoir laquelle avant de lancer.
+- **La bonne piste dans une même vidéo** : quand une vidéo contient plusieurs audios (hindi et anglais par exemple), l'appli choisit la piste dans ta langue, même si la vidéo met le hindi par défaut.
+- La liste des serveurs du lecteur montre le nom de chaque serveur et, une fois connue, la langue de son audio.
+
+---
+
 ## NovelReader 0.77.0
 
 - **Ton choix de source est respecté.** Dans « Source », sur la page d'un titre, la source que tu choisis passe toujours en premier, même si une autre est plus rapide, et elle a le temps de répondre. « Automatique » montre la source utilisée en ce moment : la plus rapide est prise seulement la première fois, parmi les sites de la même langue, puis la même source pour les épisodes suivants.
