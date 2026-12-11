@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-10T07:50:47.857Z",
+ "at": "2026-12-11T06:09:15.519Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1159,5 +1159,625 @@
    "fd8b6ada2eb24995065606a77da2a795a8585b74061d674e618c082c0f1b4455"
   ]
  },
- "wait": {}
+ "wait": {
+  "arabic/ArNovel[madara].js": {
+   "h": "234d0b7da858e23a40c1fe5d4038c3ff19b74e049191a1be6ffe3de5592adf94",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/Azora[madara].js": {
+   "h": "c6c3a7f47abc93d290a99663b12d71cfebde40b7b39b67fa3c9ec4ba0f7750a6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/FreeKolNovel[lightnovelwp].js": {
+   "h": "e0306fe5083f27923e056c4eac2476e7d88158b826a4b8d7348b54c9a1540036",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/HizoManga[madara].js": {
+   "h": "1ca9af600abf912f7d195034df729a4efa53a28cd9d94331d4eda07193c7d244",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/KolNovel[lightnovelwp].js": {
+   "h": "e11f562dbdf2221132f9abd6962f1e6f8fe7e1be12d407f48aa36cea38ac84fe",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/Novel4Up[madara].js": {
+   "h": "a64a16a7c001a200e86d5a40e6e36038ad7b18829edca33cbf3d54a09979516c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/NovelsParadise[lightnovelwp].js": {
+   "h": "0c772cbf46e0f89d176caa234f5967fc5e471588450fa0f63d00d5dc855f8808",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/Olaoecyou[madara].js": {
+   "h": "085041ca5eafa865c916abbfcc9ceeb58343632c7c69749af91a4fc7066a0539",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/Riwyat[madara].js": {
+   "h": "55016612f4d68239b882893801fdc2275bbf68f77102bffc0567781ba85cfc33",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "arabic/galaxynovels.js": {
+   "h": "81135a837d3dddebea804bb3c7e2a688c83d61886910dddad48e985a647ed6be",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/ArcaneTranslations[lightnovelwp].js": {
+   "h": "436bcb649bfccb779eb01f2c79886fb38c84c375f0def8c854a0e274fb4df75c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/BelleRepository[madara].js": {
+   "h": "37463081b3dd74b20d92c60e8d53a1c2fb1cd40202e609c5a245b5c55bcbde16",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/BlumeVerse[lightnovelwp].js": {
+   "h": "ee877492392cb43a4552e6590d42f603ea688ae4e19b72ad7dce1342f2419f8d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/BoxNovel[madara].js": {
+   "h": "c1710402ed5570bc8fb5c984d6b65ee3f52b745d3a2c17cdd25221a1cba2b628",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/CPUnovel[lightnovelwp].js": {
+   "h": "67ef39605b1fc1cfed3b68d7b816b07d8d02b4d4bceef518fa603a7478ba60ac",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/CitrusAurora[madara].js": {
+   "h": "f60c2a72aa9ba083e1479fdf8681ce640d29a6d482331f753eb2fdaf941d4b0a",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/CoralBoutique[madara].js": {
+   "h": "92e4cbd302439a21cd9f0be472fc95a4b6d5cf9ec961dd5e00496dfede094759",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/DaoNovel[madara].js": {
+   "h": "be01db439881f5fc5e8af98acc40baeb80ba5c0cedef274a841dc0b42a26b766",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/DaoTranslate[lightnovelwp].js": {
+   "h": "0af0a58eeed929ec5ee216345c16c454c543f5bbaaad1101ec818abfad2c63ce",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/DobyNovels[lightnovelwp].js": {
+   "h": "0475f0496965483b31f870dc7bf67da233955215e69e9239a46abe1ba2e119cd",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/DragonTea[madara].js": {
+   "h": "1b153608347931c0238faf4f6bfd745dba7ac2fee4a6e998b2d7d2135295b15e",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/DuskBlossoms[madara].js": {
+   "h": "98366d0f0981d8cf118ed187809b153b69c1f92de8c28191c5076df360a74be5",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/ElloTL[lightnovelwp].js": {
+   "h": "cc3d2dcfea1a10a74b8c081950f8c17f7d7c9a37b7db63d2fe1ea0707c09ccb6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Eternalune[madara].js": {
+   "h": "185e55c6a2365041e3cf9cff8650da8a1371388bcc645930ea3321871a126772",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/EtudeTranslations[madara].js": {
+   "h": "68f17c5769cd94ad8af5ab81223bc7bb42a52c520a61c1174bd16a79c580fbff",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/FansTranslations[madara].js": {
+   "h": "5c626a62777958d6f99f29a31178c04f4debdd4f231e1271db464b462a6912c7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/FirstKissNovel[madara].js": {
+   "h": "2b8db0b70815ff26d5bafe6e1ce251c3db573e841c37cba345ca2d8761b3f0a7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Foxaholic[madara].js": {
+   "h": "c8698d261197d3824dab07bb3136b238c6e76bd809256b82d50abb4b0fdec08c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/GalaxyTranslations[madara].js": {
+   "h": "fd31785ffb77680215c7b14f2bc2031e6e648dbda3f954531e72ced06c487f7f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Guavaread[madara].js": {
+   "h": "f4588ecf1cc0e8d6367c7d9ba50b0486915c1001b445a2a21e19a5f381d67c1a",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/HiraethTranslation[madara].js": {
+   "h": "2db3c47bc615b8743cf627b595a153c639d79d0945e2165504664444ff4557d6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/HyacinthinBloom[lightnovelwp].js": {
+   "h": "bf5581405b73dc6b15460511804cc37056566ddbaf8f0525af2dcc8f22fa3184",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Ippotranslations[lightnovelwp].js": {
+   "h": "839f4271be30c631ad3217806e6671bd1a89cda56fe42d2fa77c0c0b51dd81ce",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/KeopiTranslations[lightnovelwp].js": {
+   "h": "7eb82a3765be6b663ac8b3f18385b274338be4961019156e55d572b71b31d44f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/KnoxT[lightnovelwp].js": {
+   "h": "eedeeed6750bdb823aadd30702343f60be334f1da00c27b89186c3ed27cd9b07",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/LazyGirlTranslations[lightnovelwp].js": {
+   "h": "7d0866eea5f85b483e6b14758712baef1cd2f972e399ffe6a86500d3ee534221",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/LightNovelHeaven[madara].js": {
+   "h": "fdd979e1e642a13c171f6e7f535f697207a6f3906486371e5afdc812902123f7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/LightNovelUpdates[madara].js": {
+   "h": "22f1c25bf02d7b27f093f9b7ff0bc788ee87f7c00de5add8ea309fb48894601d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Lovelyblossoms[madara].js": {
+   "h": "24d55304fdf413b59d674b9e7a991da97ca1dd44fab9e1509dfa99314fdae369",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/LulloBox[madara].js": {
+   "h": "d61991f6ecc52a9487c1bd07011b11da3bb841203b1b454c607e7cf2735305df",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/LunarLetters[madara].js": {
+   "h": "a015a3f3fddbeaeba368b7bf608f3ba3323042addda11b024fdd902210fdd13f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/MTLNovel[madara].js": {
+   "h": "a028846098a752d39a452f27c16e00ac3d9ef686027e0c2db34d357499d524a6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Meownovel[madara].js": {
+   "h": "9f88f1367e1b73bd8d3a351ea318fa730bf62e630f310395e15066399f105ef9",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/MoonlightNovels[lightnovelwp].js": {
+   "h": "204b12f61b362fe7fc1eb367473e4737952e33a1a9cbd5e4df7afa40e81ce86a",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/MostNovel[madara].js": {
+   "h": "0a37484724794c3b3b510bc76cff1b2caae3c7ece4002c6844a08a609022e65c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/MysticalSeries[madara].js": {
+   "h": "d4cef8e0767576233628a1ba63c2bb70862f189daf7d627947269d95ce48e0f7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NeoSekaiTranslations[madara].js": {
+   "h": "bcd327dacd588c3e9c839ffd730251f686fbe99aec5f9976f2b4917840c08376",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NitroManga[madara].js": {
+   "h": "624d88ae219dcb51fa0ddc7f1ce5521c97e59d72e5e6b69b04ad26c215f2803d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NobleMTL[lightnovelwp].js": {
+   "h": "ef96b31198e3238484a3cb3964493bee4e532c071317eeaad8a18bbf174683e0",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NoiceTranslations[madara].js": {
+   "h": "e02ccb2fe8991079394ccff737f843d4cc1b4cdec4d1da5d759ab660aab532bd",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelMultiverse[madara].js": {
+   "h": "12227b38dc0bb57d879167bc0cc42fce8b8524674a46235e6c5cede9bc0d88d9",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelNice[madara].js": {
+   "h": "ae594885143ae2c46ba5fcfd207a45c12a4bd9b1a966c345083ca951f8199eb7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelNinja[madara].js": {
+   "h": "ec5e431557507b8e6d8ba00a6c9fc0614e0aa1d704abecef94dcab07e2f1464f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelShort[madara].js": {
+   "h": "3ecbefbec9512ec34c1a7efac099184612749d3ae7ed924ea2279b8990db3978",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelTranslate[madara].js": {
+   "h": "506e2027d6272677b52b222be3f5f4d36bf9f752854c960f4bb0a7d54a3ab585",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/NovelsKnight[lightnovelwp].js": {
+   "h": "8d79207f5656bb73382b76d5bd447205695561ec21e1e9a6934133fb197080c0",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/OssanTL[lightnovelwp].js": {
+   "h": "0ab9c7edf1d6cde3815f16f770116025994a511eb05d60c219bc817aeadc69be",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/PandaMachineTranslations[lightnovelwp].js": {
+   "h": "7ade3f22d26015c33c975d2738611c487e4bbffc17e8f7e3a67c871be304fd2f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/PastelTales[madara].js": {
+   "h": "ed6ca076c77bd1cc064fbe7430572ad839033963f677ed664d2a9996e723c62f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/PrimodialTranslation[lightnovelwp].js": {
+   "h": "23b4558dc07a16fb64807853039cd35dc08594effd97790932c0e1abed523a57",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/Ranovel[madara].js": {
+   "h": "4494d4946fbb2cb4fb3b14b05f3df718be9862a6ebbef7eb33cdd01b522da6e4",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/ReadFanfic[madara].js": {
+   "h": "799712fd27973f734d7e07c5644bb8902be09e8228d545e3022ad74f39a4ed30",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/RequiemTranslations[lightnovelwp].js": {
+   "h": "6f256f1759756172f8f4e290d985572e16e86c8eac51e1f006f62be9a995aad9",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SalmonLatte[madara].js": {
+   "h": "980be80f577ef8091a4f5c0e90b3a5588c19dfc8df09e6fe8cac84f2a5fe30c8",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SleepyTranslations[madara].js": {
+   "h": "906d3f3bb25ef40db84e3d26d0bb507260c3670cfe430c462eecea151a66f959",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SonicMTL[madara].js": {
+   "h": "3b26cb5f2b3d25d91281f1585b3c389d6e7d2ee433f2e763944d7e200618e7c2",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SrankManga[madara].js": {
+   "h": "8e94f7918766e0a0bf7ff12273feea1c7142671e8649e343830b80be25c7fcbe",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SweetEscape[madara].js": {
+   "h": "476fb43ee99e292c26c057582ccdf501a19543835c9bae1fb201d6665be62f35",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/SystemTranslation[lightnovelwp].js": {
+   "h": "02b6b68ec79a983fc8e953793658d034af436f9d5c88555daf350ce6a810d8c6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/TangerineArchive[madara].js": {
+   "h": "3a9a846f26787ce90854b01b6dd02e45e24faa73fd6147b37b4401af5db6830b",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/TranslatinOtaku[madara].js": {
+   "h": "a2d334dd5204e1d00780439eb997c4d96622e2e2da9e85873149a5641029eefb",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/TranslationWeaver[lightnovelwp].js": {
+   "h": "a4644fa8d76b1de9de43ed994b1de714bd5ee22794446ccd68449577b665a8ef",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/UniversalNovel[lightnovelwp].js": {
+   "h": "18f1c46e03c26d99eea484293027473d18af186a6096149fd531af7b031e0583",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/VandyTranslate[lightnovelwp].js": {
+   "h": "379fc67a930ef5c83bbf1dd156fb763fbe726289d961e54adec230ea583075cf",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/VioletLily[madara].js": {
+   "h": "3bcfb4397128635b60f3ceae9036888951076ebc84121d14f88e0e7f9706a1a7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/WebNovelLover[madara].js": {
+   "h": "d2b639a94e2d50dafd509d67582d516f1320b3af691ad4ca04acd254729afd4e",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/WhiteMoonlightNovels[lightnovelwp].js": {
+   "h": "bd34a1c42f629b63b888985d53034ebb132460165504b876b78ffcad90176eb0",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/WooksTeahouse[madara].js": {
+   "h": "137507bb71d8df055c17141eb5d18ea70621a7e1d1bf6ab362afe475e3b1c681",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/WordExcerpt[madara].js": {
+   "h": "fac364dfe21a8fc4edc64a594fc3b149e1af7f6f366065093326b20aa4f1927f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/ZetroTranslation[madara].js": {
+   "h": "3685506327273612cd9fd48d8a7bca5d14e0054006a4558e96e03561eda2ab4b",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/asianovel.js": {
+   "h": "6b8d68a698a020943988610d6bc0767927ccf500692b40b86558a1a380dbf624",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/fenrirrealm.js": {
+   "h": "ae23e490ae3b8e049e6bb17cbf2c759539115b7e33a887d197aab3e50d6b2db4",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/lunoxscans.js": {
+   "h": "64c08f2f9e6510dd6d287324523c64e22ad5c3ee66089ebbee173514fcd1f94c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/nobadnovel.js": {
+   "h": "934c2a35d37655be2ec95d684506312535bc117263f7c4f06ad7c426d4e360bf",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/readhive.js": {
+   "h": "448a1a15d1ab528e89b8ea4628c7a87e8cc5c4499c3c8549c43096a8f677c295",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-18T06:09:15.519Z",
+   "why": [
+    "uses XMLHttpRequest"
+   ]
+  },
+  "english/scrollerspub.js": {
+   "h": "3bb41df216255cb5bbf3f9b171774ec5d2aa1db32d1533ea14c15d42ffc9ef7d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "english/wuxiaclick.js": {
+   "h": "6c0ce44d665d593d8a0d07feb6616a97a8c89872ad2b2403dd4505fcdd9fc734",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-18T06:09:15.519Z",
+   "why": [
+    "address cdn.wuxiaworld.eu"
+   ]
+  },
+  "french/LighNovelFR[lightnovelwp].js": {
+   "h": "50de0e818c4cbdec9d9476341a8885694f80cc602228e444775d0d4cec34384f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "french/MassNovel[madara].js": {
+   "h": "da51b8935a44c5205cc0d84f0ca98dce3827f1cde1e117a7aab1061f4bd723cc",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/BacaLightNovel[lightnovelwp].js": {
+   "h": "12fc44228b1748334c87774f7ef34e0f32739849af4749bdf4ee488ec25ee52d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/NovelBookID[madara].js": {
+   "h": "50668c3b0bd081004ed07400e636d8a3b3599036d2b0bb19288d1c1439252a0c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/SekteNovel[lightnovelwp].js": {
+   "h": "8c737611ddf04271ac160e5e66b93570bcab221067941ddeb96810e6992b750e",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/Vanovel[madara].js": {
+   "h": "8d504b90bde3694e5e88cadc078c4c41688fb7a357cfdb7d5bc3ac2f33810c75",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/WBNovel[madara].js": {
+   "h": "26dfc1167410cc5553fc760bcbd05f8672fab09976944e0ea9f7a63b8eb55c62",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/novelId.js": {
+   "h": "1d4838e872823d78a74fa905b5cfd1209c60acbdb64ec14ee7a4efd6a4c2c164",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/novelgratis.js": {
+   "h": "050ce0a15880605edb1c8f639b23d453419ccfc1336af0a0c2738616ca3cc709",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "indonesian/wattpad.js": {
+   "h": "cf5446adc68760315f51283cfa9472ae66c5cd01ed3acf9e1264f5984f291f8b",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "korean/FortuneEternal[madara].js": {
+   "h": "0000ab328a7fab36ee09131707b3ff1591e24965cdf3f543a75017d39393233c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "portuguese/BetterNovels[lightnovelwp].js": {
+   "h": "971bc2342423379e935456580b4ac71a8df19c7fc85b39ce0d84c1be35bbfa40",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "portuguese/CentralNovel[lightnovelwp].js": {
+   "h": "60a0d84366b36f44ca36dddb993fffa81c4532d2dee4899a3956917455009599",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "portuguese/Kiniga[madara].js": {
+   "h": "ae1fd427ebe8c35514d9921cd0caedd10d006bb248590bdf6b08d59672a2d648",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "portuguese/LightNovelBrasil[lightnovelwp].js": {
+   "h": "1d032bd85d64aa3187b0c428c36b39d670c958292f73254752e4d39a1980bd0c",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/AllNovelRead[lightnovelwp].js": {
+   "h": "810a3d258d1ea285a351c4a1bf4071334e07ad246a08006cae1c4fa38f557591",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/AnimesHoy12[madara].js": {
+   "h": "1b2350bf88667d06ee4bc9a7941b943c5d386dff6f7ed6c34202e0faab8f52a7",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/Anslid[madara].js": {
+   "h": "1bf2e4ee3908a253d8484dd6e7ce3a2d5c444e3eb17e1de87ffc749f5c5ff0e1",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/PanchoTranslations[madara].js": {
+   "h": "96fd5e78504e51fe9aa6f89266d8b3789870b15523880b9368f27139a0dfb3cc",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/TC&Sega[lightnovelwp].js": {
+   "h": "f7e3f31fbbd754e785702724a2404d7c2c7b01001e32427f3afe20e239f6a7a1",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/TraduccionesAmistosas[madara].js": {
+   "h": "11734890fce4ba8e9c0e11473523fa61bf6c6a51962a959eef679eb938968f2f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "spanish/devilnovels.js": {
+   "h": "4afa186947967609acdd8ea711b629b41f8a837c4fd96d20264dc586dae2a28f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-18T06:09:15.519Z",
+   "why": [
+    "uses XMLHttpRequest"
+   ]
+  },
+  "thai/NovelLucky[madara].js": {
+   "h": "d9dc606b53b9cd829002b18d7bbe71e76d646f203be8cd2113fe9a76cacc13ff",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "thai/NovelPDF[madara].js": {
+   "h": "03e6a09da4354c3619308e1380ce19b23d19cb68dc48cd55505b4cfe1eaa51d9",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/ArazNovel[madara].js": {
+   "h": "ae6f4130d03f223d4935e5fc3de755b91df06e220c20f13a77b16ecb92e11153",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/EKTAPLAR[madara].js": {
+   "h": "f86c8be2607054f2b5077e323a208f353022ad7393d1d6b8f68d489ed02ce34f",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/KodeksLibrary[lightnovelwp].js": {
+   "h": "e522b3b641adbea6a6ed328bba05686c8a6c6f8f9448dc827f9a111bce9f3f01",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/NABSCANS[madara].js": {
+   "h": "1532b395481e02a7cf514d1d1d1758999647fd47578b2767f97ac1859c1d4dfb",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/Namevt[lightnovelwp].js": {
+   "h": "6a36f0cac062bef30e4665068e0426964945e983db96b03c5e04e6292f0ce150",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/NovelTR[lightnovelwp].js": {
+   "h": "85f357f7f5592afe1dcd8a280becca3befb4a43db549f5941173d9262dd402bd",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/Noveloku[madara].js": {
+   "h": "4202eb459441f1f9be6e6ff44bed883439fd801fecc74703c299680f1c014f9d",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/RagnarScans[madara].js": {
+   "h": "931e63829e21101e5d1fe979ed003fd8474b2f8a438279bbbaaba1166d198535",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/TurkceLightNovels[madara].js": {
+   "h": "df3cb82f15260e7b9a12892f41e474ba08dbe88fb064631219ad4e56b9cec6c6",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/WebNovelOku[madara].js": {
+   "h": "97fd90834a272286f6db8eb8003c5dfafe1c4b13c64761bba746519afafa5e1a",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  },
+  "turkish/kakikata[madara].js": {
+   "h": "b47fe9f7fad1a6c275fb350e8136349556c1b3355450bf6ff7bf824ecd112518",
+   "since": "2026-12-11T06:09:15.519Z",
+   "until": "2026-12-14T06:09:15.519Z"
+  }
+ }
 }
