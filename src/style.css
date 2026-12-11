@@ -442,6 +442,37 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .update-banner>div{display:flex;gap:8px}
 /* The engine could not start in the box of the video sources (src/features/engine-box.tsx). */
 .update-banner.engine-box-notice{background:var(--bg-warn);border-color:var(--line-warn);color:var(--text)}
+/* Watch party, away from the group's film (another page with the small window closed, another
+   title): the way back, at the top of every page (features/party-ui.tsx PartyReturn). */
+.party-return{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:-8px 0 18px;padding:10px 14px;border:1px solid var(--line-accent);border-radius:var(--radius-md);background:var(--bg-accent-soft);color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pr-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:var(--bg-accent);color:var(--on-accent)}
+.pr-text{flex:1;min-width:min(220px,100%);display:grid;gap:2px}
+.pr-text b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-text small{color:var(--text-2);font-size:var(--fs-sm)}
+.party-return button.primary{min-height:36px;padding:0 16px;border:1px solid var(--line-accent-solid);border-radius:var(--radius-sm);background:var(--bg-accent);color:var(--on-accent);font:inherit;font-weight:600;cursor:pointer}
+/* The film going on in a small window while the person looks at another page (main.tsx miniOf):
+   only the picture and a bar (back to its page, close). */
+.media-detail-page.party-mini{position:fixed;right:18px;bottom:18px;z-index:120;width:min(380px,calc(100vw - 36px));margin:0;padding:0;display:flex;flex-direction:column;gap:0;border:1px solid var(--line-strong);border-radius:var(--radius-lg);overflow:hidden;background:#000;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.media-detail-page.party-mini>:not(.media-player-top):not(.party-mini-bar){display:none!important}
+.party-mini .media-player-top{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#000!important;box-shadow:none!important}
+.party-mini .media-player-top>:not(.remote-player):not(.player-loading){display:none!important}
+.party-mini .remote-player>:not(.player-stage){display:none!important}
+.party-mini .remote-player,.party-mini .player-stage{margin:0!important;border-radius:0!important}
+.party-mini .player-stage video{display:block;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:16/9;border-radius:0!important;background:#000}
+.party-mini .po-bar{display:none}
+.party-mini .player-loading{margin:0;padding:28px 14px;color:#ddd}
+.party-mini-bar{display:flex;align-items:center;gap:2px;padding:3px 4px 3px 6px;background:var(--bg-surface);border-bottom:1px solid var(--line)}
+.pmb-title{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 6px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);font:inherit;font-size:var(--fs-sm);text-align:left;cursor:pointer}
+.pmb-title:hover{background:var(--bg-raised)}
+.pmb-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.party-mini-bar .iconbtn{flex:none;min-width:36px;min-height:36px}
+/* (Room below the page, so what the small window covers can be scrolled above it.) */
+.app:has(.media-detail-page.party-mini) main{padding-bottom:calc(var(--mini-room,260px) + 24px)}
+/* (Beside the party's panel when it is open, not under it.) */
+.app:has(.wp-panel) .media-detail-page.party-mini{right:376px}
+.app.phone .media-detail-page.party-mini{right:8px;bottom:calc(76px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 16px))}
+.app.phone:has(.wp-panel) .media-detail-page.party-mini{right:8px}
+.app.phone.immersive .media-detail-page.party-mini{bottom:calc(12px + env(safe-area-inset-bottom))}
 .engine-box-state.warn{color:var(--text-warn)}
 .update-banner button{min-height:34px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-md);cursor:pointer}
 .update-banner button.primary{background:var(--bg-accent);border-color:var(--line-accent-solid);color:var(--on-accent);font-weight:600}

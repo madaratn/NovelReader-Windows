@@ -167,10 +167,14 @@ type Chat={name:string,text:string,at:number,mine?:boolean,system?:boolean,old?:
 export type View={id:string,state:'asking'|'on'|'error',error:string,why:string,stream:MediaStream|null}
 // v2: the host speaks the newer protocol (clock, presence, streams). synced: this PC's clock is in
 // step with the host's. lock: only the host drives the video. cast: who sends their video to everyone.
-type Snapshot={role:''|'host'|'guest',code:string,status:'idle'|'connecting'|'ready'|'error',error:string,members:Member[],chat:Chat[],unread:number,state:PartyState|null,stateAt:number,voice:'off'|'joining'|'on',muted:boolean,speaking:string[],voiceError:string,selfId:string,waiting:{id:string,name:string}[],missing:PartyMedia|null,missingState:''|'installing'|'error',missingError:string,reconnecting:boolean,ptt:boolean,talking:boolean,cam:'off'|'starting'|'on',camError:string,camLocal:MediaStream|null,cams:{id:string,stream:MediaStream,live?:boolean,failed?:string}[],v2:boolean,synced:boolean,rtt:number|null,lock:boolean,cast:string,presence:Record<string,Presence>,typing:{id:string,name:string}[],count:{at:number,name:string}|null,view:View|null,viewers:string[],cue:string,room:boolean,net:Record<string,Link>}
+type Snapshot={role:''|'host'|'guest',code:string,status:'idle'|'connecting'|'ready'|'error',error:string,members:Member[],chat:Chat[],unread:number,state:PartyState|null,stateAt:number,voice:'off'|'joining'|'on',muted:boolean,speaking:string[],voiceError:string,selfId:string,waiting:{id:string,name:string}[],missing:PartyMedia|null,missingState:''|'installing'|'error',missingError:string,reconnecting:boolean,ptt:boolean,talking:boolean,cam:'off'|'starting'|'on',camError:string,camLocal:MediaStream|null,cams:{id:string,stream:MediaStream,live?:boolean,failed?:string}[],v2:boolean,synced:boolean,rtt:number|null,lock:boolean,cast:string,presence:Record<string,Presence>,typing:{id:string,name:string}[],count:{at:number,name:string}|null,view:View|null,viewers:string[],cue:string,room:boolean,net:Record<string,Link>,here:boolean,follow:boolean}
 // 3: calls can be asked the other way round (pull: cameras, film stream, voice call back).
 const PROTOCOL=3
-const FRESH={v2:false,synced:false,rtt:null,lock:false,cast:'',presence:{},typing:[],count:null,view:null,viewers:[],cue:'',room:false,net:{}}
+// here: this window shows the group's film (its page, or the small window it goes on in while the
+// person looks at another page: main.tsx). follow: this window goes along when the group's film
+// changes; off once the person left the film themselves (closed the small window, opened another
+// title), back on when they return to it (party-ui.tsx PartyReturn, or by opening it again).
+const FRESH={v2:false,synced:false,rtt:null,lock:false,cast:'',presence:{},typing:[],count:null,view:null,viewers:[],cue:'',room:false,net:{},here:false,follow:true}
 export const REACTIONS=['😂','❤️','😮','😱','🔥','👏','😢']
 const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const newCode=()=>Array.from({length:6},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join('')
@@ -203,7 +207,13 @@ class Party{
  private names=new Map<string,string>()
  private vers=new Map<string,number>()
  onRemoteState:((s:PartyState)=>void)|null=null
+ // (Set by the bridge: opens the group's film where the group is.)
+ onReturn:(()=>void)|null=null
  panelOpen=false
+ setHere(v:boolean){if(this.snap.here!==v)this.set({here:v})}
+ setFollow(v:boolean){if(this.snap.follow!==v)this.set({follow:v})}
+ /** Back to the group's film, where the group is now. */
+ returnToFilm(){this.setFollow(true);this.onReturn?.()}
  subscribe(f:()=>void){this.subs.add(f);return()=>{this.subs.delete(f)}}
  private set(p:Partial<Snapshot>){this.snap={...this.snap,...p};for(const f of this.subs)f()}
  // (The automatic relay is asked for first, a few seconds at most: lib/relay-auto.ts.)
@@ -271,7 +281,7 @@ class Party{
   this.transport!.onCall(c=>this.route(c));this.set({role:'host',code,status:'ready',reconnecting:false,selfId:this.transport!.selfId(),v2:true,synced:true,rtt:0,lock:lsGet('partyLock')==='1',cast:'',room});this.sendMembers();this.keepAlive()
   if(followed)window.dispatchEvent(new Event('nr-party-reopen'))}
  async host(){
-  this.leave();this.myName=partyName()||t('Guest');this.set({role:'host',status:'connecting',error:'',members:[],chat:[]})
+  this.leave();this.myName=partyName()||t('Guest');this.set({role:'host',status:'connecting',error:'',members:[],chat:[],here:false,follow:true})
   // My room first (same code as always). Taken: a friend who became the host is still in it
   // (I join them), or the connection server has not let go of my last session yet (another code for now).
   const mine=roomFixed()?roomCode():''
@@ -287,7 +297,7 @@ class Party{
  /** room: the name of the friend whose room this is, when it comes from the rooms joined before. */
  async join(code:string,room=''){
   const c=code.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){this.set({status:'error',error:t('The code has 6 letters or numbers.')});return}
-  this.leave();this.myName=partyName()||t('Guest');this.set({role:'guest',code:c,status:'connecting',error:'',chat:[]});this.log('joining '+c)
+  this.leave();this.myName=partyName()||t('Guest');this.set({role:'guest',code:c,status:'connecting',error:'',chat:[],here:false,follow:true});this.log('joining '+c)
   try{await this.connectGuest(c)}
   catch(e:any){this.transport?.destroy();this.transport=null;const msg=String(e?.message||e);this.log('could not join: '+msg)
    // A room joined before that does not answer is simply closed for now (the code is not wrong).
@@ -933,9 +943,17 @@ export function WatchPartyBridge({current,open}:{current:()=>PartyOpen|null,open
    // Watching someone's stream: nothing to open or to move here, the picture comes from them.
    if(party.snap.view){pending.current=null;return}
    if(sameEp(s)){const v=video();if(v&&v.readyState>=1&&apply(s))pending.current=null;else{pending.current=s;pendingAt.current=Date.now()}return}
-   pending.current=s;pendingAt.current=Date.now();quietUntil.current=Date.now()+15000;lastEp.current=s.media.sourceId+'|'+s.media.url+'|'+s.episodeUrl;openRef.current({media:s.media,episodeUrl:s.episodeUrl,episodeName:s.episodeName,episodeNumber:s.episodeNumber})}
-  return()=>{party.onRemoteState=null}
+   // Away from the film by choice (another page with the small window closed, another title): the
+   // group's film does not take this window back; the bar at the top of the page offers it.
+   if(!party.snap.follow){pending.current=null;return}
+   follow(s)}
+  // Back to the group's film (the bar at the top): opened, then put where the group is.
+  party.onReturn=()=>{const s=party.snap.state;if(!s?.media)return
+   if(sameEp(s)){document.querySelector('.media-player-top')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+   seq.current++;follow(s,party.snap.stateAt||Date.now())}
+  return()=>{party.onRemoteState=null;party.onReturn=null}
  },[])
+ const follow=(s:PartyState,at=Date.now())=>{if(!s.media)return;pending.current=s;pendingAt.current=at;quietUntil.current=Date.now()+15000;lastEp.current=s.media.sourceId+'|'+s.media.url+'|'+s.episodeUrl;openRef.current({media:s.media,episodeUrl:s.episodeUrl,episodeName:s.episodeName,episodeNumber:s.episodeNumber})}
  useEffect(()=>{if(!active)return
   let attached:HTMLVideoElement|null=null,hb:any=0
   let lockSaid=0
@@ -981,6 +999,9 @@ const onInput=()=>{lastInput=Date.now()};window.addEventListener('pointerdown',o
    // What this player is doing, for the others (shown next to my name).
    // (An episode page without a video yet, e.g. a source this PC does not have, is "no video".)
    party.reportPresence({ep:c&&v?c.media.sourceId+'|'+c.media.url+'|'+c.episodeUrl:'',pos:v?v.currentTime:0,playing:!!v&&!v.paused,buf:!!v&&!v.paused&&!v.seeking&&v.readyState<3,can:!!c&&lsGet('partyShare')!=='0'&&canStream()})
+   // The group's film on this window (its page or the small window): the bar at the top goes away;
+   // back on it, whatever the way, this window follows the group again.
+   {const gs=party.snap.state,here=!!c&&!!v&&!!gs?.media&&sameEp(gs);party.setHere(here);if(here&&!party.snap.follow)party.setFollow(true)}
    if(!v||!c){nudge.current.on=false;return}
    // Watching someone's stream: a player that starts by itself underneath (an episode found in another source) would talk over it.
    if(party.snap.view){if(!v.paused)v.pause();return}
