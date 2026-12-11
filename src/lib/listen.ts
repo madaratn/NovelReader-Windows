@@ -170,5 +170,7 @@ export function listenTo(video:any,o:{title:string}):Promise<Heard|null>{
  running.set(url,p)
  return p}
 
-// For the check with the real files (tests/ui/listen-real.spec.ts): the language of a sound.
+// For the checks with the real files (tests/ui/listen-real.spec.ts, scripts/android-smoke.cjs on the
+// emulator): download them, and the language of a sound.
+;(globalThis as any).__nrListenInstall=installListen
 ;(globalThis as any).__nrListenPcm=async(pcm:Float32Array)=>{await engine();const r=await call({type:'detect',pcm});rest();return{...r,heard:heardFrom(r)}}
