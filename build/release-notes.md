@@ -1,3 +1,12 @@
+## NovelReader 0.77.0
+
+- **Ton choix de source est respecté.** Dans « Source », sur la page d'un titre, la source que tu choisis passe toujours en premier, même si une autre est plus rapide, et elle a le temps de répondre. « Automatique » montre la source utilisée en ce moment : la plus rapide est prise seulement la première fois, parmi les sites de la même langue, puis la même source pour les épisodes suivants.
+- **Retour à ta source en un geste** : quand une autre source joue, le message propose « Lire depuis… » ta source.
+- **La langue de l'audio** : sous la vidéo, « Audio » dit ce qu'on sait (les pistes de la vidéo, le nom du serveur ou ce que tu as noté). Touche-le pour dire quelle langue tu entends et quelles langues tu veux. Si l'audio n'est pas dans tes langues, « Chercher en… » prend une autre piste, un autre serveur ou une autre source, et la source notée passe en dernier pour ce titre.
+- Réglages › Vidéo › Langue de l'audio : tes langues, et les titres notés. Dans « Source », chaque source dit la langue de son site et, une fois notée, celle de son audio.
+
+---
+
 ## NovelReader 0.76.0
 
 - **Le code des sources de livres est vérifié avant de tourner.** Chaque nouvelle version du code d'une source attend 3 jours sans changer (7 jours si elle contacte une nouvelle adresse ou utilise quelque chose de nouveau) avant que l'appli ne la lance. Une mauvaise version retirée entre-temps ne tourne donc jamais chez toi. En attendant, l'appli lance la version déjà vérifiée : la source continue de marcher.

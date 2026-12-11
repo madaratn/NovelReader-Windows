@@ -233,7 +233,7 @@ test('dead sources: a title whose source is not working says so, offers a source
   await cardx.locator('.lib-trouble').getByRole('button', { name: 'Other source' }).click()
   const bar = page.locator('.source-trouble')
   await expect(bar).toContainText('LaMovie is not working on this device now: its videos may not start.')
-  await expect(page.locator('.source-picker select option')).toHaveText(['LaMovie · not working now', 'Mapple'])
+  await expect(page.locator('.source-picker select option')).toHaveText(['Automatic (the fastest that works)', 'LaMovie · site in English · not working now', 'Mapple · site in English'])
   // Playing: the source that works is tried before the broken one.
   await page.locator('.media-hero .primary').click()
   await expect.poll(() => page.evaluate(() => (window as any).__videosAsked)).toEqual(['42'])
