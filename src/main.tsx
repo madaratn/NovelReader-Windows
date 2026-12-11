@@ -458,7 +458,7 @@ const playAnimeEpisode=async(ep:any,mediaOverride?:any)=>{const media=mediaOverr
    :ownHeard?t('{source} is in {lang} here: playing from {other}.',{source:ownName,lang:audioLangName(ownHeard),other:name})
    :looking.has(main)&&main!==name?t('{source} was slow to answer: playing from {other}.',{source:main,other:name})
    :t('Primary source failed. Playing from {source}.',{source:name})
-  return{ok:true,scope:'detail',text,action:ownHeard||failures.some(f=>f.startsWith((ownName||'Current source')+': '))?undefined:backToOwn(media,ep,ownName)}}
+  return{ok:true,scope:'detail',text,action:ownHeard||ownSkipped||failures.some(f=>f.startsWith((ownName||'Current source')+': '))?undefined:backToOwn(media,ep,ownName)}}
 const isMoviePlayback=playbackMode==='movies';
  let lastError:any=null;const failures:string[]=[];const failedHere:string[]=[];const fail=(name:string,why:any)=>{const msg=String(why?.message||why||'unknown error');failures.push(name+': '+friendlyFailure(msg));console.warn('[novelreader] playback-source-failed',{source:name,error:msg});startFailed(name,friendlyFailure(msg));lastError=why
   // (A title or an episode a source does not have says nothing about the source itself.)
