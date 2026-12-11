@@ -7,6 +7,8 @@ import React,{useEffect,useState}from'react'
 import{t,plural}from'../i18n'
 import{Icon}from'../ui/common'
 import{AUDIO_CHOICES,audioFromTracks,audioLangName,audioOk,audioWanted,forgetNoted,guessAudio,loadSiteLangs,notedAudio,notedCount,noteAudio,serverLabel,setAudioWanted,siteLangOf}from'../lib/audio-lang'
+import{canListen,isListening,listenTo}from'../lib/listen'
+import{ListenOffer,ListenSettings,useListen}from'./listen'
 
 const useAudioTick=()=>{const[,tick]=useState(0);useEffect(()=>{const f=()=>tick(x=>x+1);window.addEventListener('nr-audio-lang',f);return()=>window.removeEventListener('nr-audio-lang',f)},[])}
 const toggleWanted=(l:string)=>{const w=audioWanted();setAudioWanted(w.includes(l)?w.filter(x=>x!==l):[...w,l])}
@@ -16,13 +18,19 @@ function LangButtons({langs,on,pick}:{langs:string[],on:(l:string)=>boolean,pick
 export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrongAudio}:{video:any,tracks:any[],trackIndex:number,kind?:string,title:string,onTrack?:(i:number)=>void,onWrongAudio?:()=>void}){
  const[open,setOpen]=useState(false),[hidden,setHidden]=useState('')
  useAudioTick()
+ const listen=useListen()
  const[,siteTick]=useState(0)
  useEffect(()=>{loadSiteLangs().then(()=>siteTick(x=>x+1)).catch(()=>{})},[])
  useEffect(()=>{setOpen(false)},[video?.streamUrl])
  const sid=String(video?.sourceId||''),label=serverLabel(video)
+ const local=!sid||!title||video?.offline
+ const guess=local?null:guessAudio(video,{tracks,trackIndex,title,kind})
+ // A server that says nothing: the listener hears it once it has played a little (8 s: the start
+ // of the video comes first).
+ const unknown=!local&&!guess?.lang
+ useEffect(()=>{if(!unknown||listen.phase!=='ready')return;const id=setTimeout(()=>{if(canListen())listenTo(video,{title}).catch(()=>{})},8000);return()=>clearTimeout(id)},[video?.streamUrl,unknown,listen.phase])
  // (A file on this device, a YouTube video: nothing to say.)
- if(!sid||!title||video?.offline)return{button:null,panel:null,banner:null}
- const guess=guessAudio(video,{tracks,trackIndex,title,kind})
+ if(local)return{button:null,panel:null,banner:null}
  const wanted=audioWanted(),site=siteLangOf(sid)
  const mismatch=!!guess?.lang&&!audioOk(guess.lang,wanted)
  const name=guess?.lang?audioLangName(guess.lang,true):guess?.original?t('Original version'):t('Not stated')
@@ -30,6 +38,7 @@ export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrong
   :guess.how==='track'?t('Said by the stream itself (its audio tracks).')
   :guess.how==='stream'?t('Written in the video itself (read before it played).')
   :guess.how==='noted'?(guess.often?t('Noted by you for other titles of this source.'):t('Noted by you for this title.'))
+  :guess.how==='heard'?t('Recognized by listening (an AI on this device, {p} % sure).',{p:Math.round((guess.p||0)*100)})
   :guess.original?t('Said by the server’s name: the original version, with subtitles.')
   :t('Said by the server’s name: “{label}”.',{label})
  const noted=notedAudio(sid,title,label),heard=noted&&!noted.often?noted.lang:''
@@ -41,6 +50,7 @@ export function useAudioLang({video,tracks,trackIndex,kind,title,onTrack,onWrong
  const button=<button className={'trackbtn audio-lang'+(mismatch?' warn':'')} data-short={guess?.lang?guess.lang.toUpperCase():'?'} aria-expanded={open} onClick={()=>setOpen(o=>!o)} title={how}><Icon name={mismatch?'alert':'volume'} inline/><span className="tb-label">{t('Audio: {lang}',{lang:name})}</span></button>
  const panel=open?<div className="audio-panel" role="group" aria-label={t('Audio language')}>
   <p className="ap-how">{how}</p>
+  {unknown&&(isListening(video)?<p className="ap-listening" role="status">{t('Listening to find its language…')}</p>:listen.phase!=='ready'?<ListenOffer/>:null)}
   <span>{t('Which language do you hear?')}</span>
   <LangButtons langs={[...AUDIO_CHOICES.slice(0,8),'other']} on={l=>heard===l} pick={l=>noteAudio(sid,title,heard===l?'':l,label)}/>
   <span>{t('Languages you want to hear')}</span>
@@ -63,4 +73,5 @@ export function AudioLangSettings(){
   <LangButtons langs={AUDIO_CHOICES} on={l=>wanted.includes(l)} pick={toggleWanted}/>
   <p className="settings-help">{wanted.length?t('Servers and sources known to be in another language come last; the player offers to find the video in {langs}.',{langs:wanted.map(l=>audioLangName(l)).join(', ')}):t('No preference: every language plays.')}</p>
   {n>0&&<div className="settings-row audio-noted"><span>{plural(n,'{n} title noted with the language you heard.','{n} titles noted with the language you heard.')}</span><button onClick={()=>forgetNoted()}>{t('Forget them')}</button></div>}
+  <ListenSettings/>
  </section>}

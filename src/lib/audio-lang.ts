@@ -4,6 +4,7 @@
 //  - the stream's own audio tracks (HLS renditions, tracks of a file), when they are labelled;
 //  - what the person noted for this source and this title (the player's "Audio" chip), or for this
 //    source in general once two titles agree;
+//  - what the listener heard (lib/listen.ts: an AI on this device, for the servers that say nothing);
 //  - the server's name ("Hindi", "VF", "English Dub", "VOSTFR", "Dual Audio [Hindi-English]"…);
 //  - nothing: the site's language is only shown as a hint.
 // The languages the person wants to hear (Settings › Video › Audio language, or the chip) put the
@@ -44,7 +45,7 @@ export function audioLangName(code:string,cap=false):string{
 // The languages offered in the player and in Settings (the most common first).
 export const AUDIO_CHOICES=['en','fr','ja','hi','ar','es','ko','zh','ta','te','pt','de','it','tr','ru']
 
-export type AudioGuess={lang:string,how:'track'|'stream'|'noted'|'label',langs?:string[],original?:boolean,multi?:boolean,often?:boolean}
+export type AudioGuess={lang:string,how:'track'|'stream'|'noted'|'heard'|'label',langs?:string[],original?:boolean,multi?:boolean,often?:boolean,p?:number}
 /** What a server's name says of its audio ([kind] 'anime': the original audio is Japanese; [siteLang]:
  *  the language of a dub that does not name it). null when it says nothing. */
 export function audioFromLabel(label:string,o:{kind?:string,siteLang?:string}={}):AudioGuess|null{
@@ -92,6 +93,27 @@ export function unwantedSource(sourceId:string,title:string,wanted=audioWanted()
 export const notedCount=()=>Object.values(readNoted()).reduce((n,m)=>n+Object.keys(m||{}).length,0)
 export function forgetNoted(){try{localStorage.removeItem(NOTED)}catch{};if(typeof window!=='undefined')window.dispatchEvent(new Event('nr-audio-lang'))}
 
+// ---- What the listener heard (lib/listen.ts) -------------------------------------------------------
+// {sourceId: {title key: {server: [lang, how sure (%), when]}}}, at most 300 servers (the oldest go).
+// lang '': listened to, but no language was clear enough (music, no speech); asked again after a week.
+const HEARD='audioHeard',AGAIN=7*86400e3
+type Heard=Record<string,Record<string,Record<string,[string,number,number]>>>
+function readHeard():Heard{try{const v=JSON.parse(localStorage.getItem(HEARD)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
+export function noteHeard(sourceId:string,title:string,server:string,lang:string,sure:number,now=Date.now()){
+ if(!sourceId||!title)return
+ const all=readHeard(),mine=all[sourceId]=all[sourceId]||{},t=mine[title]=mine[title]||{}
+ t[String(server||'')]=[lang,Math.round(sure),now]
+ const every=Object.entries(all).flatMap(([s,m])=>Object.entries(m).flatMap(([k,v])=>Object.entries(v).map(([x,e])=>({s,k,x,at:Number(e?.[2])||0})))).sort((a,b)=>b.at-a.at)
+ for(const e of every.slice(300)){delete all[e.s][e.k][e.x];if(!Object.keys(all[e.s][e.k]).length)delete all[e.s][e.k]}
+ try{localStorage.setItem(HEARD,JSON.stringify(all))}catch{}
+ if(typeof window!=='undefined')window.dispatchEvent(new Event('nr-audio-lang'))}
+const heardEntry=(video:any,title:string)=>readHeard()[String(video?.sourceId||'')]?.[title]?.[serverKey(video)]
+/** What the listener heard on this server of this source, for this title. */
+export function heardAudio(video:any,title:string):AudioGuess|null{const e=heardEntry(video,title);return e?.[0]?{lang:e[0],how:'heard',p:(Number(e[1])||0)/100}:null}
+/** Listened to already: a language heard, or nothing clear less than a week ago. */
+export function listenedTo(video:any,title:string,now=Date.now()){const e=heardEntry(video,title);return!!e&&(!!e[0]||now-(Number(e[2])||0)<AGAIN)}
+export function forgetHeard(){try{localStorage.removeItem(HEARD)}catch{};if(typeof window!=='undefined')window.dispatchEvent(new Event('nr-audio-lang'))}
+
 // ---- The languages the person wants to hear ------------------------------------------------------
 const WANTED='audioWanted'
 export function audioWanted():string[]{try{const v=JSON.parse(localStorage.getItem(WANTED)||'[]');return Array.isArray(v)?v.map(String).filter(Boolean):[]}catch{return[]}}
@@ -127,6 +149,8 @@ export const siteLangOf=(sourceId:string)=>siteLangs.get(String(sourceId))||''
 
 /** The name of a stream as shown, and as noted: its server, then its own name. */
 export const serverLabel=(video:any)=>[String(video?.hosterName||''),String(video?.videoTitle||video?.title||video?.quality||'')].filter(Boolean).join(' · ')
+/** One server's qualities are one server ("Hindi - 1080p" and "Hindi - 720p"; alpha's 1080p and 720p). */
+export const serverKey=(v:any)=>String(v?.hosterName||'')||serverLabel(v).replace(/\s*[-–·|,]?\s*\(?\b\d{3,4}p\b\)?.*$/i,'').replace(/\(\d+x\d+\)/g,'').trim()||serverLabel(v)
 /** What the stream itself says (lib/audio-probe.ts), when it was read. */
 export function streamAudio(video:any):AudioGuess|null{
  const p=probedAudio(String(video?.streamUrl||''));if(!p)return null
@@ -135,7 +159,8 @@ export function streamAudio(video:any):AudioGuess|null{
  return{lang:first,how:'stream',...(langs.length>1?{langs,multi:true}:{})}}
 /** Everything known of a stream's audio, the surest first: its audio tracks (the ones playing, or
  *  the list the source gives before it plays), what was noted for the same server, what the stream
- *  says of itself, its server's name, what was noted for this source. */
+ *  says of itself, what the listener heard on this server, its server's name, what was noted for
+ *  this source. */
 export function guessAudio(video:any,o:{tracks?:any[],trackIndex?:number,title?:string,kind?:string}={}):AudioGuess|null{
  const sid=String(video?.sourceId||''),label=serverLabel(video)
  const tracks=o.tracks&&o.tracks.length?o.tracks:Array.isArray(video?.audioTracks)?video.audioTracks:[]
@@ -143,5 +168,6 @@ export function guessAudio(video:any,o:{tracks?:any[],trackIndex?:number,title?:
  const fromLabel=audioFromLabel(String(video?.videoTitle||video?.title||video?.quality||''),{kind:o.kind,siteLang:siteLangOf(sid)})
  const same=sid&&o.title?notedAudio(sid,o.title,label,true):null;if(same)return same
  const fromStream=streamAudio(video);if(fromStream)return fromStream
+ const heard=o.title?heardAudio(video,o.title):null;if(heard)return heard
  if(fromLabel)return fromLabel
  return sid&&o.title?notedAudio(sid,o.title,label,false):null}
