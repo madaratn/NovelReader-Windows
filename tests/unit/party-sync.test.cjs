@@ -70,18 +70,30 @@ test('drift: nothing for a tiny gap, a few percent of speed, a jump when far', (
   let f = driftFix(0.1, false); assert.equal(f.jump, false); near(f.factor, 1.05)
   // Early by 0.1 s: a little slower.
   f = driftFix(-0.1, false); near(f.factor, 0.95)
-  // Never more than 6 %.
+  // Never more than 6 % within a second of gap, 8 % beyond.
   near(driftFix(0.6, false).factor, 1 + DRIFT.max)
   near(driftFix(-0.9, false).factor, 1 - DRIFT.max)
+  near(driftFix(1.5, false).factor, 1 + DRIFT.far)
+  near(driftFix(-2.5, false).factor, 1 - DRIFT.far)
   // Once correcting, it goes on until the gap is really small.
   near(driftFix(0.035, true).factor, 1 + DRIFT.min)
   near(driftFix(0.05, true).factor, 1.025)
   assert.equal(driftFix(0.02, true).factor, 1)
-  // Far off: jump.
-  assert.deepEqual(driftFix(1.2, true), { jump: true, factor: 1 })
+  // Keeping in step jumps only past 3 s: a second or two behind (a connection that hesitated)
+  // is caught up by the speed, nothing skipped.
+  assert.deepEqual(driftFix(1.2, true), { jump: false, factor: 1 + DRIFT.far })
   assert.deepEqual(driftFix(-3, false), { jump: true, factor: 1 })
-  assert.deepEqual(driftFix(1.2, false, 1.5), { jump: false, factor: 1 + DRIFT.max })
+  assert.deepEqual(driftFix(4, true), { jump: true, factor: 1 })
+  // Another limit can be given (what someone did lands at 1 s).
+  assert.deepEqual(driftFix(1.2, false, DRIFT.hard), { jump: true, factor: 1 })
   assert.deepEqual(driftFix(NaN, false), { jump: false, factor: 1 })
+})
+
+test('drift: following the rule closes a 2 s gap in well under a minute, without a jump', () => {
+  let gap = 2, correcting = false, t = 0
+  while (t < 60) { const f = driftFix(gap, correcting); assert.equal(f.jump, false); if (f.factor === 1) break; correcting = true; gap -= (f.factor - 1) * 0.25; t += 0.25 }
+  assert.ok(Math.abs(gap) < DRIFT.ok + 1e-9, 'gap left: ' + gap)
+  assert.ok(t > 20 && t < 40, 'took ' + t + ' s')
 })
 
 test('drift: following the rule closes a half second gap in a few seconds', () => {
