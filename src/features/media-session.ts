@@ -22,6 +22,8 @@ export function useMediaSession(ref:React.RefObject<HTMLVideoElement|null>,activ
   const seek=(d:number)=>{try{v.currentTime=Math.max(0,Math.min((v.duration||1e9)-1,v.currentTime+d))}catch{}}
   const handle=(a:string,pos?:number)=>{
    if(!mine())return
+   // (The person acting, from the media keys or the phone's controls: a watch party shares it.)
+   window.dispatchEvent(new Event('nr-user-input'))
    if(a==='play')v.play().catch(()=>{});else if(a==='pause')v.pause()
    else if(a==='next')act.current.onNext?.();else if(a==='prev')act.current.onPrev?.()
    else if(a==='forward')seek(10);else if(a==='backward')seek(-10)

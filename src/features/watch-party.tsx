@@ -928,10 +928,14 @@ export function WatchPartyBridge({current,open}:{current:()=>PartyOpen|null,open
  const nudge=useRef({on:false,base:1,set:0,at:0}),appliedAt=useRef(0),jumpAt=useRef(0)
  const setSpeed=(v:HTMLVideoElement,rate:number)=>{if(Math.abs(v.playbackRate-rate)<0.0005)return;nudge.current.set=rate;nudge.current.at=Date.now();v.playbackRate=rate;for(const a of Array.from(v.closest('.remote-player')?.querySelectorAll('audio')||[]))(a as HTMLAudioElement).playbackRate=rate}
  const stopNudge=(v:HTMLVideoElement|null)=>{const n=nudge.current;if(!n.on)return;n.on=false;if(v&&Math.abs(v.playbackRate-n.set)<0.0005)setSpeed(v,n.base)}
- const apply=(s:PartyState,recvAt=Date.now())=>{const v=video();if(!v||!sameEp(s))return false;const ex=expect_.current
+ // soft: the leader's regular "here I am" (hb) while this player already plays along: only keeping
+ // in step, a jump past 3 s and the speed below. Anything else (what someone did, catching up after
+ // loading or after a stream) lands exactly.
+ const apply=(s:PartyState,recvAt=Date.now(),soft=false)=>{const v=video();if(!v||!sameEp(s))return false;const ex=expect_.current
   const exact=s.at!=null&&party.hostNow()!=null,target=groupPos(s,recvAt)
   // Exact: a playing video only jumps when it is far (the speed closes the rest), a paused one lands on the same picture.
-  if(Math.abs(v.currentTime-target)>(exact?(s.playing?DRIFT.hard:0.05):1.5)){ex.seek=target;v.currentTime=target}
+  const far=soft?DRIFT.drift:exact?DRIFT.hard:1.5
+  if(Math.abs(v.currentTime-target)>(s.playing?far:exact?0.05:1.5)){ex.seek=target;v.currentTime=target}
   const mine=nudge.current.on?nudge.current.base:v.playbackRate
   if(s.rate&&mine!==s.rate){stopNudge(null);ex.rate++;v.playbackRate=s.rate}
   appliedAt.current=Date.now()
@@ -942,7 +946,7 @@ export function WatchPartyBridge({current,open}:{current:()=>PartyOpen|null,open
   party.onRemoteState=s=>{if(!s.media)return;seq.current++
    // Watching someone's stream: nothing to open or to move here, the picture comes from them.
    if(party.snap.view){pending.current=null;return}
-   if(sameEp(s)){const v=video();if(v&&v.readyState>=1&&apply(s))pending.current=null;else{pending.current=s;pendingAt.current=Date.now()}return}
+   if(sameEp(s)){const v=video();if(v&&v.readyState>=1&&apply(s,Date.now(),s.why==='hb'&&!pending.current))pending.current=null;else{pending.current=s;pendingAt.current=Date.now()}return}
    // Away from the film by choice (another page with the small window closed, another title): the
    // group's film does not take this window back; the bar at the top of the page offers it.
    if(!party.snap.follow){pending.current=null;return}
@@ -959,6 +963,11 @@ export function WatchPartyBridge({current,open}:{current:()=>PartyOpen|null,open
   let lockSaid=0
   const send=(e?:Event,reason='')=>{const v=attached,c=curRef.current();if(!v||!c)return;const ex=expect_.current,type=e?.type
    if(type==='seeked'&&ex.seek!=null&&Math.abs(v.currentTime-ex.seek)<0.6){ex.seek=null;return}
+   // A jump the player made by itself, with nobody touching anything (hls.js skipping a hole or
+   // nudging past a stall on a slow connection, a stream picking up again): not shared. It used
+   // to move the whole group 1 or 2 s. This player gets back in step with the group by its speed.
+   // A jump by hand (the timeline, keys, a skip button, a remote, the media keys) is shared.
+   if(type==='seeked'&&Date.now()-lastInput>2000)return
    if(type==='play'&&ex.play>0){ex.play--;return}
    // The player can restart playback by itself (stall recovery, autoplay): without a
    // click or key press, keep the group's pause instead of un-pausing everyone.
@@ -991,7 +1000,7 @@ export function WatchPartyBridge({current,open}:{current:()=>PartyOpen|null,open
   // recovery): treat it like a new video, then put it back on the group's position.
   const onReload=()=>{if(!attached)return;attachAt=Date.now();settled=0;const st=party.snap.state;if(st&&sameEp(st)&&!pending.current){pending.current=st;pendingAt.current=party.snap.stateAt||Date.now()}}
   window.addEventListener('nr-player-reload',onReload)
-const onInput=()=>{lastInput=Date.now()};window.addEventListener('pointerdown',onInput,true);window.addEventListener('keydown',onInput,true);window.addEventListener('nr-user-input',onInput)
+const onInput=()=>{lastInput=Date.now()};window.addEventListener('pointerdown',onInput,true);window.addEventListener('pointerup',onInput,true);window.addEventListener('keydown',onInput,true);window.addEventListener('nr-user-input',onInput)
   const iv=setInterval(()=>{const v=video();if(v!==attached){for(const e of evs)attached?.removeEventListener(e,send);const replaced=!!attached;attached?.removeEventListener('canplay',onCanPlay);attached=v;attachAt=Date.now();settled=v&&v.readyState>=3?Date.now():0;v?.addEventListener('canplay',onCanPlay);if(v)for(const e of evs)v.addEventListener(e,send)
     // The player rebuilt its video (stream switch, reload): put it back on the group's state.
     const st=party.snap.state;if(v&&replaced&&st&&sameEp(st)&&!pending.current){pending.current=st;pendingAt.current=party.snap.stateAt||Date.now()}}
@@ -1024,7 +1033,7 @@ const onInput=()=>{lastInput=Date.now()};window.addEventListener('pointerdown',o
   },400)
   // The tempo: whoever leads says where it is every 5 s while playing.
   hb=setInterval(()=>{if(leads()&&attached&&!attached.paused&&!attached.seeking&&attached.readyState>=3&&!pending.current&&Date.now()>=quietUntil.current)send(undefined,'hb')},5000)
-  return()=>{clearInterval(iv);clearInterval(hb);stopNudge(attached);attached?.removeEventListener('canplay',onCanPlay);window.removeEventListener('pointerdown',onInput,true);window.removeEventListener('keydown',onInput,true);window.removeEventListener('nr-user-input',onInput);window.removeEventListener('nr-player-reload',onReload);for(const e of evs)attached?.removeEventListener(e,send)}
+  return()=>{clearInterval(iv);clearInterval(hb);stopNudge(attached);attached?.removeEventListener('canplay',onCanPlay);window.removeEventListener('pointerdown',onInput,true);window.removeEventListener('pointerup',onInput,true);window.removeEventListener('keydown',onInput,true);window.removeEventListener('nr-user-input',onInput);window.removeEventListener('nr-player-reload',onReload);for(const e of evs)attached?.removeEventListener(e,send)}
  },[active])
  useEffect(()=>{if(active)videoSources().catch(()=>{})},[active])
  // Back from someone's stream with the same episode open here: this player rejoins the group.

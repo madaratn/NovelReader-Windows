@@ -293,7 +293,8 @@ function RemoteVideo({video,mediaKey,onNext,onPrev,onUnsupported,variants,onVari
  const handled=useRef(new Set<string>()),[skipped,setSkipped]=useState<{from:number,to:number}|null>(null)
  useEffect(()=>{handled.current=new Set();setSkipped(null)},[video?.streamUrl])
  useEffect(()=>{if(!seg)return;const k=String(seg.start)+'-'+String(seg.end);if(handled.current.has(k))return;handled.current.add(k);const el=ref.current;if(!el)return
-  if(isOpening(seg)&&autoSkip){const from=el.currentTime;el.currentTime=Number(seg.end);setSkipped({from,to:Number(seg.end)});setTimeout(()=>setSkipped(x=>x&&x.to===Number(seg.end)?null:x),6000)}
+  // (Skipping by itself is still this person's choice, Settings › Video: a watch party shares it.)
+  if(isOpening(seg)&&autoSkip){const from=el.currentTime;window.dispatchEvent(new Event('nr-user-input'));el.currentTime=Number(seg.end);setSkipped({from,to:Number(seg.end)});setTimeout(()=>setSkipped(x=>x&&x.to===Number(seg.end)?null:x),6000)}
   else if(isEnding(seg)&&autoNext&&onNext&&nextIn==null&&!videoSleep.end)countDown(10)},[seg?.start,seg?.end])
  // The sleep timer's time: the video pauses (the position is kept), and says so.
  useEffect(()=>{if(!sleep.until)return;const id=setInterval(()=>{if(!videoSleep.until||Date.now()<videoSleep.until)return;setVideoSleep(0);const el=ref.current;if(el&&!el.paused)el.pause();setNextIn(null);setSlept(true)},1000);return()=>clearInterval(id)},[sleep.until])

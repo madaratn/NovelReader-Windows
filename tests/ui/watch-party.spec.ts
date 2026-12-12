@@ -1,6 +1,8 @@
 import { test, expect, Page, BrowserContext } from '@playwright/test'
 import { setup } from './helpers'
 import fs from 'fs'
+// (A click or a key just before: what the person does is shared, not what their player does by itself.)
+const byHand = (p: Page) => p.evaluate(() => { window.dispatchEvent(new Event('nr-user-input')) })
 
 // Two windows of the same browser stand for two PCs (BroadcastChannel instead of PeerJS).
 const series = (i: number, name: string) => ({ id: 'series' + i, name, sourceId: '42', sourceName: 'Mapple', url: '/series/' + i, thumbnail: '', episodes: 4, addedAt: Date.now() })
@@ -72,11 +74,14 @@ test('watch party: create, join with the code, same episode, pause and position 
   await expect.poll(() => video(a).evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(2)
   await expect.poll(() => video(b).evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(2)
   await a.waitForTimeout(300)
+  // (By hand: a jump the player makes by itself is not shared, watch-party-steady.spec.ts.)
+  await byHand(a)
   await video(a).evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 9 })
   await expect.poll(() => video(b).evaluate((v: HTMLVideoElement) => Math.round(v.currentTime))).toBe(9)
   expect(await video(b).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
   // ...in both directions (once the guest's player has settled)
   await b.waitForTimeout(2600)
+  await byHand(b)
   await video(b).evaluate((v: HTMLVideoElement) => { v.currentTime = 4 })
   await expect.poll(() => video(a).evaluate((v: HTMLVideoElement) => Math.round(v.currentTime))).toBe(4)
   // Chat
