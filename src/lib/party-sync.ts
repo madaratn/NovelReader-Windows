@@ -38,16 +38,22 @@ export function posNow(s:SyncState,c:Clock):number{
  return s.time+(Math.max(0,c.now-c.recvAt)/1000+0.25)*rate
 }
 
-export const DRIFT={ok:0.03,start:0.08,max:0.06,min:0.02,gain:0.5,hard:1}
+// ok/start: a gap that small is left alone (corrected from 80 ms, until under 30 ms). The speed
+// then changes by gain × the gap, between min and max (6 %), up to far (8 %) past a second of gap.
+// hard: what someone did (their play, pause, seek, episode) lands exactly once 1 s off. drift: the
+// regular keeping in step only jumps past 3 s: a player a second or two off after its connection
+// hesitated catches up by playing a little faster (or slower) rather than skipping a moment
+// (Ali: "the film advances by itself 1 or 2 s").
+export const DRIFT={ok:0.03,start:0.08,max:0.06,far:0.08,min:0.02,gain:0.5,hard:1,drift:3}
 /** What a player does about its gap with the group (gap = where it should be − where it is, in
  * seconds; positive = it is late). Small gaps are left alone; then the speed changes by a few
  * percent until the gap is closed (`correcting` = it was already doing so); a big gap is a jump. */
-export function driftFix(gap:number,correcting:boolean,hard=DRIFT.hard):{jump:boolean,factor:number}{
+export function driftFix(gap:number,correcting:boolean,hard=DRIFT.drift):{jump:boolean,factor:number}{
  const a=Math.abs(gap)
  if(!Number.isFinite(gap))return{jump:false,factor:1}
  if(a>=hard)return{jump:true,factor:1}
  if(a<(correcting?DRIFT.ok:DRIFT.start))return{jump:false,factor:1}
- const f=Math.max(DRIFT.min,Math.min(DRIFT.max,a*DRIFT.gain))
+ const f=Math.max(DRIFT.min,Math.min(a>1?DRIFT.far:DRIFT.max,a*DRIFT.gain))
  return{jump:false,factor:gap>0?1+f:1-f}
 }
 

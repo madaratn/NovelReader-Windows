@@ -1,3 +1,10 @@
+## NovelReader 0.81.0
+
+- **Regarder ensemble : le film n'avance plus tout seul.** Quand la connexion de quelqu'un hésite, son lecteur saute parfois une ou deux secondes de lui-même pour passer un bout qui n'arrive pas. Ce saut était envoyé à tout le monde, et le film de tout le groupe avançait de 1 ou 2 secondes. Maintenant, seuls les sauts faits à la main sont partagés : barre de lecture, touches, « Passer l'intro », télécommande, touches multimédia.
+- **Plus de petits sauts pour rester synchronisé.** Un lecteur en retard ou en avance d'une ou deux secondes (après un petit chargement) rattrape le groupe en lisant un peu plus vite ou plus lentement, de 2 à 8 %, sans changer les voix, au lieu de sauter ce que tu as manqué. Il ne saute qu'à plus de 3 secondes d'écart.
+
+---
+
 ## NovelReader 0.80.0
 
 - **Regarder ensemble : la séance reste.** Pendant une séance, tu peux aller dans les Réglages, la bibliothèque ou ailleurs : le film continue dans une petite fenêtre en bas de l'écran, toujours synchronisé avec les autres. Un clic sur ⤢ et tu reviens au film, au même moment, sans qu'il se recharge.
