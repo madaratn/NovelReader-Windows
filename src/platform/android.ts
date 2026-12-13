@@ -177,6 +177,10 @@ export function installAndroidBridge(version:string,ios=false){
   // A file the person saves (a novel exported as EPUB): where to is asked by the system.
   saveFile:async(o:{name:string,type:string,data:Uint8Array})=>{let b='';for(let i=0;i<o.data.length;i+=0x8000)b+=String.fromCharCode.apply(null,Array.from(o.data.subarray(i,i+0x8000)));const r=await files()?.save?.({name:o.name,type:o.type||'application/octet-stream',data:btoa(b)});return r?.ok?{ok:true,path:String(r.path||o.name)}:{ok:false,canceled:!!r?.canceled}},
   keepAwake:async(on:boolean)=>{await (window as any).Capacitor?.Plugins?.Player?.keepAwake?.({on:!!on});return !!on},
+  // In a watch party: the screen stays on in the app, and the app keeps going out of it (PartyService.java),
+  // whose notification has a button to leave.
+  partyAlive:async(on:boolean,o?:{title?:string,text?:string,leave?:string})=>{await (window as any).Capacitor?.Plugins?.Player?.party?.({on:!!on,...(o||{})});return !!on},
+  onPartyLeave:(cb:()=>void)=>{let h:any=null,off=false;const p=(window as any).Capacitor?.Plugins?.Player;if(!p?.addListener)return()=>{};Promise.resolve(p.addListener('partyLeave',()=>cb())).then((x:any)=>{h=x;if(off)h?.remove?.()}).catch(()=>{});return()=>{off=true;h?.remove?.()}},
   offlineSave:offline.save,offlineGet:offline.get,offlineList:offline.list,offlineRemove:offline.remove,offlineUsage:offline.usage,offlineClear:offline.clear,
   miwayomiStatus,miwayomiFetch,
   ...androidSync,
