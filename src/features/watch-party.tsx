@@ -19,6 +19,7 @@ import{StreamSource,streamQuality,canStream}from'./party-stream'
 import{autoRelays,autoRelayExpires,loadAutoRelay}from'../lib/relay-auto'
 import{iceConfig,linkOf,linkFromStats,validRelay,netTest as runNetTest,relayLabel,netVerdict,type Relay,type Link,type NetTest}from'../lib/party-net'
 import{partySound}from'./party-sounds'
+import{quietLimit,takeOverOrder,mayTakeOver,retryWait,RECOVER_FOR,ASLEEP,type LinkState}from'../lib/party-link'
 
 export type PartyMedia={kind:'anime'|'series'|'movie',sourceId:string,sourceName?:string,sourcePkg?:string,url:string,name:string,cover?:string,id?:string}
 // What a PC needs to show the same episode; episodeNumber lets a PC without the source find it elsewhere.
@@ -35,7 +36,8 @@ export type Presence={ep:string,pos:number,playing:boolean,buf:boolean,view:stri
 type Line={name:string,text:string,at:number}
 type Msg={t:'hello',name:string,v?:number}|{t:'welcome',v:number,lock:boolean,cast:string,history:Line[],relay?:Relay}|{t:'members',list:Member[]}|{t:'state',s:PartyState}|{t:'chat',name:string,text:string,at:number}|{t:'voice',on:boolean,muted:boolean,cam?:boolean}|{t:'camfix',to:string,from:string,n:number}|{t:'buffer',on:boolean,time:number}|{t:'react',emoji:string,name:string}|{t:'wait',list:{id:string,name:string}[]}|{t:'bye',end?:boolean,next?:string,kicked?:boolean}|{t:'ping',c?:number}|{t:'pong',c:number,h:number}|{t:'me',p:Presence}|{t:'presence',list:(Presence&{id:string})[]}|{t:'typing',id:string,name:string}|{t:'opts',lock:boolean,cast:string}|{t:'cast',on:boolean}|{t:'count',at:number,name:string}|{t:'stream',op:'ask'|'stop'|'no',to:string,from:string,why?:string}|{t:'cue',to:string,from:string,text:string}
 // pc: the connection underneath (its statistics say whether it goes direct or through a relay).
-type Conn={id:string,send:(m:Msg)=>void,onMessage:(cb:(m:Msg)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void,pc?:()=>RTCPeerConnection|undefined}
+// link: whether packets still go through underneath (lib/party-link.ts), even when the app on the other side says nothing.
+type Conn={id:string,send:(m:Msg)=>void,onMessage:(cb:(m:Msg)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void,pc?:()=>RTCPeerConnection|undefined,link?:()=>LinkState}
 type CallKind='voice'|'cam'|'stream'
 type CallStats={state:string,inBytes:number,inFrames:number,outBytes:number,outFrames:number,height:number,fps:number,codec?:string,via?:'direct'|'relay'}
 // replace: same call, other tracks (the film changes episode). tune: ceiling on the bitrate
@@ -45,7 +47,7 @@ type CallStats={state:string,inBytes:number,inFrames:number,outBytes:number,outF
 // back: a voice call made back after the other's did not get through (always taken).
 type Call={peer:string,kind:CallKind,pulled?:boolean,back?:boolean,stats:()=>Promise<CallStats|null>,limit:(bps:number)=>void,tune:(q:{bps:number,height:number})=>void,replace:(s:MediaStream)=>void,smooth:(ms:number)=>void,answer:(s:MediaStream)=>void,onStream:(cb:(s:MediaStream)=>void)=>void,onClose:(cb:()=>void)=>void,close:()=>void}
 // setIce: the servers used by the connections made from now on (a relay given by the host).
-type Transport={host:(code:string,onConn:(c:Conn)=>void)=>Promise<void>,join:(code:string,patience?:number)=>Promise<Conn>,destroy:()=>void,selfId:()=>string,call:(peer:string,s:MediaStream,kind?:CallKind,codec?:string,pull?:boolean,back?:boolean)=>Call,onCall:(cb:(c:Call)=>void)=>void,setIce:(cfg:RTCConfiguration)=>void}
+type Transport={host:(code:string,onConn:(c:Conn)=>void)=>Promise<void>,join:(code:string,patience?:number)=>Promise<Conn>,destroy:()=>void,selfId:()=>string,call:(peer:string,s:MediaStream,kind?:CallKind,codec?:string,pull?:boolean,back?:boolean)=>Call,onCall:(cb:(c:Call)=>void)=>void,setIce:(cfg:RTCConfiguration)=>void,onTaken?:(cb:()=>void)=>void}
 // The host answered, but the two devices found no path to each other (no direct one, no relay).
 const netFail=()=>t("Your friend's party answered, but your two connections cannot reach each other (one of the networks blocks direct connections). Try another network, for example your phone's connection sharing, or ask the host to set a relay in the options.")
 
@@ -87,9 +89,11 @@ const backWait=()=>Number((globalThis as any).__partyBackWait)||10000
 // A dropped call made again: after HEAL (the other person HEAL×3), then less and less often.
 const HEAL=Number((globalThis as any).__partyHealWait)||3000,HEAL_FIRST=HEAL,HEAL_SECOND=3*HEAL,HEAL_BACKOFF=[0,HEAL*10/3,HEAL*10,HEAL*20]
 const PREFIX='novelreader-wp-'
+// The state of a WebRTC connection, as lib/party-link.ts reads it.
+const iceLink=(pc:RTCPeerConnection|null|undefined):LinkState=>{const s=pc?.iceConnectionState;return s==='connected'||s==='completed'?'up':s==='disconnected'||s==='failed'||s==='closed'?'down':''}
 async function peerTransport(ice:RTCConfiguration):Promise<Transport>{
  const{default:Peer}=await import('peerjs')
- let peer:any=null,cfg=ice
+ let peer:any=null,cfg=ice,taken=()=>{}
  const opts=()=>({debug:0,config:cfg})
  // The code only works while this PC is registered on the connection server. That
  // link drops now and then (server restart, Wi-Fi hiccup, PC waking up); without
@@ -102,10 +106,12 @@ async function peerTransport(ice:RTCConfiguration):Promise<Transport>{
   const check=()=>{if(p!==peer||p.destroyed){clearInterval(iv);window.removeEventListener('online',check);return}if(p.disconnected)again()}
   const iv=setInterval(check,20000);window.addEventListener('online',check)
   if((window as any).__partyDebug)(window as any).__partyPeer=p}
- const wrap=(c:any):Conn=>({id:String(c.peer),send:m=>{try{c.open&&c.send(m)}catch{}},onMessage:cb=>c.on('data',(d:any)=>cb(d as Msg)),onClose:cb=>{c.on('close',cb);c.on('error',cb)},close:()=>{try{c.close()}catch{}},pc:()=>c.peerConnection||undefined})
+ const wrap=(c:any):Conn=>({id:String(c.peer),send:m=>{try{c.open&&c.send(m)}catch{}},onMessage:cb=>c.on('data',(d:any)=>cb(d as Msg)),onClose:cb=>{c.on('close',cb);c.on('error',cb)},close:()=>{try{c.close()}catch{}},pc:()=>c.peerConnection||undefined,link:()=>iceLink(c.peerConnection)})
  const failure=(e:any)=>new Error(e?.type==='peer-unavailable'?t('No watch party with this code. Check the code with your friend.'):e?.type==='unavailable-id'?'taken':e?.type==='network'||e?.type==='server-error'||e?.type==='socket-error'?t('Could not reach the connection server. Check your internet connection.'):String(e?.message||e))
  return{
-  host:(code,onConn)=>new Promise((res,rej)=>{peer=new Peer(PREFIX+code.toLowerCase(),opts());stayRegistered(peer);peer.on('open',()=>res());peer.on('error',(e:any)=>rej(failure(e)));peer.on('connection',(c:any)=>c.on('open',()=>onConn(wrap(c))))}),
+  // Registered again after a cut (stayRegistered) and told the code is taken: another device
+  // took it over meanwhile (a friend became the host while this one was away).
+  host:(code,onConn)=>new Promise((res,rej)=>{peer=new Peer(PREFIX+code.toLowerCase(),opts());stayRegistered(peer);let open=false;peer.on('open',()=>{open=true;res()});peer.on('error',(e:any)=>{if(!open)rej(failure(e));else if(e?.type==='unavailable-id')taken()});peer.on('connection',(c:any)=>c.on('open',()=>onConn(wrap(c))))}),
   // The host may be re-registering at this very moment (its link to the server
   // dropped for a few seconds): "no such party" is only believed after four tries.
   join:(code,patience=0)=>new Promise((res,rej)=>{peer=new Peer(opts());stayRegistered(peer);let tries=0,done=false,last:any=null
@@ -120,6 +126,7 @@ async function peerTransport(ice:RTCConfiguration):Promise<Transport>{
   destroy:()=>{try{peer?.destroy()}catch{}peer=null},
   selfId:()=>String(peer?.id||''),
   setIce:c=>{cfg=c;try{if(peer?.options)peer.options.config=c}catch{}},
+  onTaken:cb=>{taken=cb},
   // (A pull offers to receive: the one asked answers with what it sends.)
   call:(id,stream,kind='voice',codec='',pull=false,back=false)=>wrapCall(peer.call(id,stream,{metadata:{kind,...(pull?{pull:true}:{}),...(back?{back:true}:{})},...(pull?{constraints:{offerToReceiveAudio:kind!=='cam',offerToReceiveVideo:kind!=='voice'}}:{}),...(kind==='stream'?{sdpTransform:(sdp:string)=>opusMusic(sdp)}:codec?{sdpTransform:(sdp:string)=>preferVideoCodec(sdp,codec)}:{})})),
   onCall:cb=>{peer.on('call',(mc:any)=>cb(wrapCall(mc)))}
@@ -148,12 +155,32 @@ function fakeTransport():Transport{
   else if(d.bye&&pc){pc.close();pcs.delete(d.id);live.delete(d.id)}
   else if(d.fail){const l=live.get(d.id);pcs.delete(d.id);l?.end()}}
  ;(window as any).__partyDrop=(kind?:string,both=true)=>{let n=0;for(const[id,l]of[...live])if(!kind||l.kind===kind){n++;if(both)sig.postMessage({to:l.peer,from:me,id,fail:1});pcs.delete(id);l.end()}return n}
- const pipe=(name:string,peerId:string):Conn=>{const ch=new BroadcastChannel(name);chans.push(ch);let onMsg:(m:Msg)=>void=()=>{},onClose:()=>void=()=>{};ch.onmessage=e=>{const d=e.data;if(d.from===me)return;if(d.bye)onClose();else onMsg(d.m)};return{id:peerId,send:m=>ch.postMessage({from:me,m}),onMessage:cb=>{onMsg=cb},onClose:cb=>{onClose=cb},close:()=>{ch.postMessage({from:me,bye:1});ch.close()}}}
+ // (Tests: __partyOfflineUntil: this device's network is out until then, nothing goes through, not even the
+ // server; __partyHoldUntil: its app is frozen until then, as in the background: it sends nothing and what
+ // comes in waits, but the link underneath still answers. Each link beats on a channel of its own, as
+ // WebRTC checks its connections, which says whether it is up.)
+ const w=window as any,timers:any[]=[],offline=()=>Date.now()<(Number(w.__partyOfflineUntil)||0),held=()=>Date.now()<(Number(w.__partyHoldUntil)||0)
+ const noServer=()=>new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error(t('Could not reach the connection server. Check your internet connection.'))),300))
+ let taken=()=>{}
+ const pipe=(name:string,peerId:string):Conn=>{const ch=new BroadcastChannel(name),beat=new BroadcastChannel(name+'~link');chans.push(ch,beat);let onMsg:(m:Msg)=>void=()=>{},onClose:()=>void=()=>{},heard=0,later:Msg[]=[]
+  const iv=setInterval(()=>{if(!offline())beat.postMessage({from:me})},500);timers.push(iv)
+  beat.onmessage=e=>{if(e.data?.from!==me&&!offline())heard=Date.now()}
+  // (What came in while frozen is handled a moment after waking: after the first checks, the worst case.)
+  const drain=()=>{if(held()){setTimeout(drain,250);return}setTimeout(()=>{const l=later;later=[];for(const m of l)onMsg(m)},1200)}
+  ch.onmessage=e=>{const d=e.data;if(d.from===me||offline())return;if(d.bye){clearInterval(iv);onClose()}else if(held()||later.length){later.push(d.m);if(later.length===1)drain()}else onMsg(d.m)}
+  return{id:peerId,send:m=>{if(!offline()&&!held())ch.postMessage({from:me,m})},onMessage:cb=>{onMsg=cb},onClose:cb=>{onClose=cb},close:()=>{clearInterval(iv);if(!offline())ch.postMessage({from:me,bye:1});ch.close();beat.close()},link:()=>!heard?'':Date.now()-heard<2000?'up':'down'}}
  return{
-  // (A code already hosted by another window answers "here": taken, like on the real server.)
-  host:async(code,onConn)=>{const lobby=new BroadcastChannel('wp-'+code);chans.push(lobby);const taken=await new Promise<boolean>(r=>{const tm=setTimeout(()=>r(false),500);lobby.onmessage=e=>{if(e.data?.here){clearTimeout(tm);r(true)}};lobby.postMessage({who:1})});if(taken){lobby.close();throw new Error('taken')}me='host';lobby.onmessage=e=>{if(e.data?.who)lobby.postMessage({here:1});else if(e.data?.knock){const c=pipe('wp-'+code+'-'+e.data.knock,e.data.knock);lobby.postMessage({welcome:e.data.knock});onConn(c)}}},
-  join:code=>new Promise((res,rej)=>{if((window as any).__partyJoinFail){setTimeout(()=>rej(new Error(netFail())),300);return}const lobby=new BroadcastChannel('wp-'+code);chans.push(lobby);const tm=setTimeout(()=>rej(new Error(t('No watch party with this code. Check the code with your friend.'))),1500);lobby.onmessage=e=>{if(e.data?.welcome===me){clearTimeout(tm);res(pipe('wp-'+code+'-'+me,'host'))}};lobby.postMessage({knock:me})}),
-  destroy:()=>{for(const p of pcs.values())p.close();pcs.clear();for(const c of chans)try{c.close()}catch{}chans=[]},
+  // (A code already hosted by another window answers "here": taken, like on the real server. A host
+  // whose network comes back asks again: someone else answering took the code over meanwhile.)
+  host:async(code,onConn)=>{if(offline())return noServer();const lobby=new BroadcastChannel('wp-'+code);chans.push(lobby)
+   const ask=()=>{const q=Math.random().toString(36).slice(2);lobby.postMessage({who:q});return q}
+   const taken0=await new Promise<boolean>(r=>{const tm=setTimeout(()=>r(false),500);const q=ask();lobby.onmessage=e=>{if(e.data?.here===q||e.data?.here===1){clearTimeout(tm);r(true)}}});if(taken0){lobby.close();throw new Error('taken')}
+   me='host';let gone=false,off=false,q=''
+   lobby.onmessage=e=>{const d=e.data;if(gone||offline())return;if(d?.who)lobby.postMessage({here:d.who});else if(d?.here&&d.here===q){gone=true;lobby.close();taken()}else if(d?.knock){const c=pipe('wp-'+code+'-'+d.knock,d.knock);lobby.postMessage({welcome:d.knock});onConn(c)}}
+   const iv=setInterval(()=>{if(gone){clearInterval(iv);return}const o=offline();if(off&&!o)q=ask();off=o},250);timers.push(iv)},
+  join:code=>new Promise((res,rej)=>{if((window as any).__partyJoinFail){setTimeout(()=>rej(new Error(netFail())),300);return}if(offline()){noServer().catch(rej);return}const lobby=new BroadcastChannel('wp-'+code);chans.push(lobby);const tm=setTimeout(()=>rej(new Error(t('No watch party with this code. Check the code with your friend.'))),1500);lobby.onmessage=e=>{if(e.data?.welcome===me&&!offline()){clearTimeout(tm);res(pipe('wp-'+code+'-'+me,'host'))}};lobby.postMessage({knock:me})}),
+  destroy:()=>{for(const p of pcs.values())p.close();pcs.clear();for(const c of chans)try{c.close()}catch{}chans=[];for(const i of timers)clearInterval(i);timers.length=0},
+  onTaken:cb=>{taken=cb},
   selfId:()=>me,
   setIce:()=>{},
   call:(peer,stream,kind='voice',codec='',pull=false,back=false)=>{const id=Math.random().toString(36).slice(2);const pc=new RTCPeerConnection();pcs.set(id,pc);const w=window as any,cut=!!w.__partyNoPathOut;if(cut)blocked.add(id);const c=mkCall(peer,id,pc,undefined,kind,pull,back);if(kind==='cam')(w.__partyCamCalls=w.__partyCamCalls||[]).push(pull?'pull:'+codec:codec);if(kind==='stream')(w.__partyStreamCalls=w.__partyStreamCalls||[]).push({peer,pc,pull});if(kind==='voice')(w.__partyVoiceCalls=w.__partyVoiceCalls||[]).push(peer);for(const tr of stream.getTracks())pc.addTrack(tr,stream);if(pull){if(kind!=='voice')pc.addTransceiver('video',{direction:'recvonly'});if(kind!=='cam')pc.addTransceiver('audio',{direction:'recvonly'})}pc.createOffer().then(async o=>{if(kind==='stream'&&o.sdp)o={type:o.type,sdp:opusMusic(o.sdp)};else if(codec&&o.sdp)o={type:o.type,sdp:preferVideoCodec(o.sdp,codec)};await pc.setLocalDescription(o);sig.postMessage({to:peer,from:me,id,offer:o,kind,pull,back,blocked:cut})});return c},
@@ -215,7 +242,15 @@ class Party{
  /** Back to the group's film, where the group is now. */
  returnToFilm(){this.setFollow(true);this.onReturn?.()}
  subscribe(f:()=>void){this.subs.add(f);return()=>{this.subs.delete(f)}}
- private set(p:Partial<Snapshot>){this.snap={...this.snap,...p};for(const f of this.subs)f()}
+ private set(p:Partial<Snapshot>){const was=!!this.snap.role;this.snap={...this.snap,...p};if(was!==!!this.snap.role)this.stayAlive(!was);for(const f of this.subs)f()}
+ // While in a party the device stays awake, and on a phone the app keeps going out of sight (a
+ // notification says so, with a button to leave): a screen that goes off or another app opened
+ // would freeze it, and the friends would lose it (all of them, when it is the host's).
+ private stayAlive(on:boolean){const api=window.novelReader as any
+  try{api?.partyAlive?.(on,on?{title:t('Watch together'),text:t('Watch party in progress. The app stays active so the party does not drop.'),leave:t('Leave')}:undefined)?.catch?.(()=>{})}catch{}
+  // (Its button "Leave": the host hands the party over, as with its own button "Leave".)
+  if(on&&!this.leaveWatch)try{this.leaveWatch=api?.onPartyLeave?.(()=>{if(!this.snap.role)return;this.log('left from the notification');if(this.snap.role==='host')this.handOver();else this.leave()})||null}catch{}}
+ private leaveWatch:(()=>void)|null=null
  // (The automatic relay is asked for first, a few seconds at most: lib/relay-auto.ts.)
  private async make(){if((window as any).__partyFake)return fakeTransport();await loadAutoRelay(3000);return peerTransport(iceFor(this.sharedRelay))}
  // The relay the host gave with the welcome (for the calls of this party).
@@ -225,8 +260,15 @@ class Party{
  // A new access to the automatic relay (or the first one): used by the next calls.
  private relayWatch=typeof window!=='undefined'?window.addEventListener('nr-relay-auto',()=>this.relayChanged()):undefined
  // ---- What happened, for a report ("Copy a party report") ----
- private events:{at:number,text:string}[]=[]
- log(text:string){this.events.push({at:Date.now(),text:String(text).slice(0,300)});if(this.events.length>150)this.events.shift()}
+ // (Kept on this device a little while: a party that dropped yesterday is still in the report today.)
+ private events:{at:number,text:string}[]=(()=>{try{const l=JSON.parse(lsGet('partyLog')||'[]');return Array.isArray(l)?l.filter((e:any)=>Number(e?.at)>Date.now()-3*86400e3).map((e:any)=>({at:Number(e.at),text:String(e.text||'').slice(0,300)})).slice(-150):[]}catch{return[]}})()
+ private saving:any=null
+ log(text:string){this.events.push({at:Date.now(),text:String(text).slice(0,300)});if(this.events.length>150)this.events.shift()
+  if(!this.saving)this.saving=setTimeout(()=>{this.saving=null;try{lsSet('partyLog',JSON.stringify(this.events.slice(-150)))}catch{}},2000)}
+ // What happens to the device during a party, for the report (a phone sent to the background, a network that goes).
+ private lifeWatch=typeof window!=='undefined'?(()=>{const note=(what:string)=>()=>{if(this.snap.role)this.log(what)}
+  window.addEventListener('offline',note('this device went offline'));window.addEventListener('online',note('this device is online again'))
+  document.addEventListener('visibilitychange',()=>{if(this.snap.role)this.log(document.hidden?'the app went to the background':'the app is in front again')})})():undefined
  private lastTest:NetTest|null=null
  /** Test of this device's connection: public address, an address that changes, the relay. */
  async testNet():Promise<NetTest>{const mine=partyRelay(),fake=(window as any).__partyNetTest;if(!fake)await loadAutoRelay(3000);const r:NetTest=fake?{...fake}:await runNetTest(iceFor(this.sharedRelay),!!(mine||this.sharedRelay||autoRelays().length));this.lastTest=r;this.lastTestAt=Date.now();this.log('connection test: '+netVerdict(r)+' public='+r.public+' changing='+r.changing+' relay='+JSON.stringify(r.relay)+(r.errors.length?' errors: '+r.errors.join(' | '):''));return r}
@@ -260,6 +302,8 @@ class Party{
   * message. No password, nor the account of a relay. */
  report():string{
   const s=this.snap,now=Date.now(),clock=(at:number)=>{try{return new Date(at).toTimeString().slice(0,8)}catch{return''}}
+  // (Events of another day, kept from a party before: with their date.)
+  const stamp=(at:number)=>{try{const d=new Date(at);return(d.toDateString()===new Date(now).toDateString()?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' ')+clock(at)}catch{return''}}
   const ua=navigator.userAgent,platform=/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Mac OS/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'?'
   const mine=partyRelay(),out=['NovelReader '+__APP_VERSION__+' · '+platform+' · watch party report · '+new Date(now).toISOString(),
    'role: '+(s.role||'none')+' · status: '+s.status+(s.reconnecting?' (reconnecting)':'')+(s.code?' · code '+s.code:'')+' · host protocol '+(s.members[0]?.v||(s.v2?2:1))+' · clock '+(s.synced?'in step':'not yet')+(s.rtt!=null?' · round trip '+s.rtt+' ms':''),
@@ -271,13 +315,16 @@ class Party{
   out.push('voice: '+s.voice+(s.voiceError?' ('+s.voiceError+')':'')+' · camera: '+s.cam+(s.camError?' ('+s.camError+')':'')+' · stream: '+(s.view?'watching '+this.nameOf(s.view.id)+' ('+s.view.state+(s.view.error?', '+s.view.error:'')+')':s.viewers.length?'sent to '+s.viewers.length:s.cast?'cast by '+this.nameOf(s.cast):'none'))
   if(s.state?.media)out.push('video: '+s.state.media.kind+' · '+(s.state.media.sourceName||s.state.media.sourceId)+' · '+(s.state.playing?'playing':'paused')+' at '+Math.round(s.state.time)+' s')
   if(this.callDiag.length){out.push('calls:');for(const l of this.callDiag)out.push('- '+l)}
-  if(this.events.length){out.push('events:');for(const e of this.events.slice(-60))out.push(clock(e.at)+' '+e.text)}
+  if(this.events.length){out.push('events:');for(const e of this.events.slice(-80))out.push(stamp(e.at)+' '+e.text)}
   return out.join('\n')}
  private lastTestAt=0
  private asHost(code:string,room:boolean){
  this.log('hosting the party '+code+(room?' (my room)':''))
   // (Taking over as host after the old one vanished: a stream for everyone that this PC followed is over.)
   const followed=!!this.snap.cast&&this.snap.cast!==this.snap.selfId&&!this.ownSources&&!!this.snap.state?.media
+  // Another device took this code over while this one was cut off (a friend became the host):
+  // this one joins them, with whoever was still here.
+  const tr=this.transport!;tr.onTaken?.(()=>{if(this.transport===tr&&this.snap.role==='host'&&!this.recovering)this.lost('','another device took over the code '+code)})
   this.transport!.onCall(c=>this.route(c));this.set({role:'host',code,status:'ready',reconnecting:false,selfId:this.transport!.selfId(),v2:true,synced:true,rtt:0,lock:lsGet('partyLock')==='1',cast:'',room});this.sendMembers();this.keepAlive()
   if(followed)window.dispatchEvent(new Event('nr-party-reopen'))}
  async host(){
@@ -305,9 +352,12 @@ class Party{
    this.set({status:'error',error:room&&closed?t('The room of {name} is not open right now.',{name:room}):msg,role:''})}
  }
  private async connectGuest(code:string,patience=0){
-  this.transport=await this.make();const conn=await this.transport.join(code,patience);this.conns=[conn];this.seen_.set(conn,Date.now());this.clock.reset()
+  const tr=this.transport=await this.make(),conn=await tr.join(code,patience)
+  // (Left while this was connecting: nothing to set up.)
+  if(this.transport!==tr||!this.snap.role){conn.close();if(this.transport===tr){tr.destroy();this.transport=null}throw new Error('left')}
+  this.conns=[conn];this.seen_.set(conn,Date.now());this.clock.reset()
   conn.onMessage(m=>{this.seen_.set(conn,Date.now());this.receive(m,conn)})
-  conn.onClose(()=>{if(this.snap.role==='guest'&&this.conns.includes(conn))this.lost()})
+  conn.onClose(()=>{if(this.snap.role==='guest'&&this.conns.includes(conn))this.lost('','the link closed')})
   this.transport.onCall(c=>this.route(c));conn.send({t:'hello',name:this.me(),v:PROTOCOL});this.set({status:'ready',selfId:this.transport.selfId(),reconnecting:false,v2:false,synced:false,rtt:null});this.keepAlive();this.log('connected to the host of '+code)
   // (The first measure of the link at once, not 4 s later.)
   setTimeout(()=>this.measureLinks(),1500)
@@ -315,41 +365,69 @@ class Party{
   for(const d of [0,250,600,1200,2000])setTimeout(()=>{if(this.conns[0]===conn)conn.send({t:'ping',c:Date.now()})},d)
  }
  // ---- Staying connected ----
- // Every PC sends a small "ping" every 3 s. A guest that hears nothing from the host
- // for 10 s reconnects; if the host is gone for good, the first guest becomes the
- // host under the same code and the others join it. The host drops a silent guest
- // after 15 s. The host answers a guest's ping with its clock ("pong").
+ // Every PC sends a small "ping" every 3 s; the host answers a guest's ping with its clock
+ // ("pong"). How long a silent friend is waited for depends on the link underneath
+ // (lib/party-link.ts): a link that still answers is an app only quiet for a while (a phone in
+ // the background), given long; a link that stopped is lost after a dozen seconds. A guest that
+ // lost its host reconnects; if the host is gone for good, the first guest becomes the host
+ // under the same code and the others join it. The host lets a lost guest go.
  private seen_=new Map<Conn,number>()
  private alive:any=null
  private recovering=false
- private keepAlive(){clearInterval(this.alive);let n=0;this.alive=setInterval(()=>{const now=Date.now();n++
+ // When the checks last ran, and when this device last woke up (its timers had stopped: asleep,
+ // in the background). The others' silence is counted from then: the messages that waited
+ // during the sleep are still on their way.
+ private tick=0
+ private woke=0
+ private linkWas=new Map<Conn,LinkState>()
+ private keepAlive(){clearInterval(this.alive);let n=0;this.tick=Date.now();this.alive=setInterval(()=>{
+  if(Date.now()<(Number((window as any).__partyHoldUntil)||0))return // (tests: this app frozen, as in the background)
+  const now=Date.now(),guest=this.snap.role==='guest';n++
+  if(now-this.tick>ASLEEP){this.woke=now;this.log('this device was asleep or held up for '+Math.round((now-this.tick)/1000)+' s'+(document.hidden?' (in the background)':''));for(const c of this.conns)c.send(guest?{t:'ping',c:now}:{t:'ping'})}
+  this.tick=now
+  const quiet=(c:Conn)=>now-Math.max(this.seen_.get(c)||now,this.woke)
+  const linkOf=(c:Conn)=>{const l=c.link?.()||'',was=this.linkWas.get(c);if(l!==was){this.linkWas.set(c,l);if(was!==undefined)this.log('link '+(guest?'to the host':'of '+(this.names.get(c.id)||c.id))+': '+(l||'unknown'))}return l}
   if(n%3===0){
-   for(const c of this.conns)c.send(this.snap.role==='guest'?{t:'ping',c:now}:{t:'ping'})
-   if(this.snap.role==='host')for(const c of [...this.conns])if(now-(this.seen_.get(c)||now)>15000){c.close();this.dropGuest(c)}}
-  // A recent host says something every 2 or 3 s: 8 s of silence is a lost link (10 s with an older one).
-  if(this.snap.role==='guest'){const c=this.conns[0];if(c&&now-(this.seen_.get(c)||now)>(this.snap.v2?8000:10000)){this.lost();return}}
+   for(const c of this.conns)c.send(guest?{t:'ping',c:now}:{t:'ping'})
+   if(this.snap.role==='host')for(const c of [...this.conns]){const l=linkOf(c),q=quiet(c);if(q>quietLimit('host',l)){this.log((this.names.get(c.id)||c.id)+' silent for '+Math.round(q/1000)+' s, link '+(l||'unknown'));c.close();this.dropGuest(c)}}}
+  if(guest){const c=this.conns[0];if(c){const l=linkOf(c),q=quiet(c);if(q>quietLimit('guest',l)){this.lost('','the host silent for '+Math.round(q/1000)+' s, link '+(l||'unknown'));return}}}
   if(n%2===0)this.presenceTick()
   if(n%2===1)this.heal(now)
   if(n%4===1)this.measureLinks()
   this.forgetTyping(now)
   if(this.snap.count&&(this.hostNow()??now)>this.snap.count.at+1500)this.set({count:null})},1000)}
- private dropGuest(c:Conn){if(!this.conns.includes(c))return;const quiet=this.kicked.delete(c.id);this.log((this.names.get(c.id)||c.id)+(quiet?' removed':' left'));this.links.delete(c.id);this.conns=this.conns.filter(x=>x!==c);this.seen_.delete(c);const n=this.names.get(c.id);this.names.delete(c.id);this.vers.delete(c.id);this.theirs.delete(c.id);this.typingAt.delete(c.id);this.voiceOf.delete(c.id);this.hangUp(c.id);this.stopServing(c.id);if(this.snap.view?.id===c.id)this.dropView();this.noteBuffer(c.id,false,0);if(n&&!quiet){this.system(t('{name} left.',{name:n}));partySound('leave')}if(this.snap.cast===c.id){this.applyCast('');this.sendOpts();this.system(t('The stream for everyone ended.'))}this.sendMembers()}
- private closeLinks(){clearInterval(this.alive);this.alive=null;this.voiceLeave(true);this.camStop(true);for(const c of [...this.camIn.values(),...this.camSpare.values()]){try{c.close()}catch{}}this.camIn.clear();this.camSpare.clear();this.camTries.clear();this.camAsked.clear();this.voiceBack.clear();this.callDiag=[];this.camRetry.clear();this.camGone.clear();this.voiceMiss.clear();this.voiceTries.clear();this.dropView();this.stopServing();this.set({cams:[],typing:[],presence:{},viewers:[],count:null});for(const c of this.conns)c.close();this.conns=[];this.seen_.clear();this.names.clear();this.vers.clear();this.theirs.clear();this.typingAt.clear();this.mine=null;this.voiceOf.clear();this.buffering.clear();this.links.clear();if(Object.keys(this.snap.net).length)this.set({net:{}});this.transport?.destroy();this.transport=null}
- private lost(next?:string){
+ private dropGuest(c:Conn){if(!this.conns.includes(c))return;const quiet=this.kicked.delete(c.id);this.log((this.names.get(c.id)||c.id)+(quiet?' removed':' left'));this.links.delete(c.id);this.conns=this.conns.filter(x=>x!==c);this.seen_.delete(c);this.linkWas.delete(c);const n=this.names.get(c.id);this.names.delete(c.id);this.vers.delete(c.id);this.theirs.delete(c.id);this.typingAt.delete(c.id);this.voiceOf.delete(c.id);this.hangUp(c.id);this.stopServing(c.id);if(this.snap.view?.id===c.id)this.dropView();this.noteBuffer(c.id,false,0);if(n&&!quiet){this.system(t('{name} left.',{name:n}));partySound('leave')}if(this.snap.cast===c.id){this.applyCast('');this.sendOpts();this.system(t('The stream for everyone ended.'))}this.sendMembers()}
+ private closeLinks(){clearInterval(this.alive);this.alive=null;this.voiceLeave(true);this.camStop(true);for(const c of [...this.camIn.values(),...this.camSpare.values()]){try{c.close()}catch{}}this.camIn.clear();this.camSpare.clear();this.camTries.clear();this.camAsked.clear();this.voiceBack.clear();this.callDiag=[];this.camRetry.clear();this.camGone.clear();this.voiceMiss.clear();this.voiceTries.clear();this.dropView();this.stopServing();this.set({cams:[],typing:[],presence:{},viewers:[],count:null});for(const c of this.conns)c.close();this.conns=[];this.seen_.clear();this.linkWas.clear();this.names.clear();this.vers.clear();this.theirs.clear();this.typingAt.clear();this.mine=null;this.voiceOf.clear();this.buffering.clear();this.links.clear();if(Object.keys(this.snap.net).length)this.set({net:{}});this.transport?.destroy();this.transport=null}
+ // The link to the party is lost (or the host handed it over to [next]): this device finds the
+ // party again, for minutes if need be (a network out for a while). Someone takes over the code
+ // when the host is gone (lib/party-link.ts: the friend named, else the guests in order); a code
+ // that turns out to be held (the host is back, or a friend took over first) is joined.
+ private lost(next='',why=''){
   if(this.recovering||!this.snap.role)return
-  const code=this.snap.code,self=this.snap.selfId,members=this.snap.members,hostId=members[0]?.id
-  const successor=next||members.find(m=>m.id!==hostId)?.id||''
-  this.recovering=true;this.log(next?'host handed over to '+(this.snap.members.find(m=>m.id===next)?.name||next):'connection lost, reconnecting');this.closeLinks()
+  const code=this.snap.code,self=this.snap.selfId,ids=this.snap.members.map(m=>m.id)
+  const rank=takeOverOrder(ids,ids[0]||'',next).indexOf(self),named=!!next
+  this.recovering=true;this.log(next?'host handed over to '+(this.snap.members.find(m=>m.id===next)?.name||next):'connection lost, reconnecting'+(why?' ('+why+')':''));this.closeLinks()
   this.set({status:'connecting',reconnecting:true,waiting:[]})
   if(!next)this.system(t('Connection to the watch party lost. Reconnecting…'))
-  ;(async()=>{const until=Date.now()+60000;let joinFails=0
+  const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms))
+  ;(async()=>{const start=Date.now();let fails=0
    // The old host needs a moment to let go of the code.
-   if(next)await new Promise(r=>setTimeout(r,successor===self?500:1200))
-   while(this.recovering&&Date.now()<until){
-    // The successor takes over the code once the old host has been gone a few seconds.
-    if(successor===self&&(next||joinFails>=2)){try{this.transport=await this.make();await this.transport.host(code,c=>this.accept(c));this.asHost(code,this.snap.room);this.system(t('You are now the host of the watch party.'));this.log('now the host');this.recovering=false;return}catch{this.transport?.destroy();this.transport=null}}
-    else{try{this.set({role:'guest'});await this.connectGuest(code,6000);this.recovering=false;this.system(t('Reconnected.'));this.log('reconnected');return}catch(e:any){this.log('reconnect attempt failed: '+String(e?.message||e).slice(0,120));this.transport?.destroy();this.transport=null;joinFails++}}
-    await new Promise(r=>setTimeout(r,1000))}
+   if(next)await wait(rank===0?500:1200)
+   while(this.recovering&&Date.now()-start<RECOVER_FOR){
+    if(mayTakeOver(rank,fails,named)){
+     let held=false
+     try{const tr=this.transport=await this.make();await tr.host(code,c=>this.accept(c))
+      if(!this.recovering||this.transport!==tr){tr.destroy();return} // (left meanwhile)
+      this.asHost(code,this.snap.room);this.system(t('You are now the host of the watch party.'));this.log('now the host');this.recovering=false;return}
+     catch(e:any){this.transport?.destroy();this.transport=null;held=e?.message==='taken'
+      this.log(held?'the code is held by another device'+(named&&rank===0?'':': joining it'):'could not take over the code: '+String(e?.message||e).slice(0,120))}
+     // (Named by the host: its code is free in a moment. Else, held: join whoever holds it, now.)
+     if(!held||(named&&rank===0)){await wait(retryWait(Date.now()-start));continue}
+     fails=0}
+    if(!this.recovering)return
+    try{this.set({role:'guest'});await this.connectGuest(code,6000);this.recovering=false;this.system(t('Reconnected.'));this.log('reconnected after '+Math.round((Date.now()-start)/1000)+' s');return}
+    catch(e:any){if(!this.recovering)return;this.log('reconnect attempt failed: '+String(e?.message||e).slice(0,120));this.transport?.destroy();this.transport=null;fails++}
+    await wait(retryWait(Date.now()-start))}
    if(this.recovering){this.recovering=false;this.log('could not reconnect');this.leave(t('Could not reconnect to the watch party.'))}})()
  }
  // The host leaves but the party goes on: the first guest becomes the host.

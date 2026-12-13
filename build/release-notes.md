@@ -1,3 +1,13 @@
+## NovelReader 0.82.0
+
+- **Regarder ensemble : la séance ne coupe plus.** Un téléphone qui passe en arrière-plan (tu réponds à un message, l'écran s'éteint) n'est plus lâché par les autres : tant que sa connexion répond, la séance l'attend. Avant, 8 secondes de silence suffisaient à le croire parti, et quand c'était le téléphone de l'hôte, la séance coupait pour tout le monde.
+- **Sur Android, l'appli reste active pendant une séance**, même écran éteint ou dans une autre appli : une notification « Regarder ensemble » le dit, avec un bouton Quitter. Et l'écran ne s'éteint plus tout seul pendant une pause.
+- **Sur PC, pendant une séance**, l'ordinateur ne se met plus en veille, la fenêtre réduite garde son rythme, et l'appli ne s'installe plus une mise à jour toute seule.
+- **Une coupure de réseau ne termine plus la séance.** Ton appareil retrouve la séance tout seul, même après plusieurs minutes (avant, il abandonnait au bout d'une minute : « Impossible de se reconnecter à la séance »). Le premier invité retrouve l'hôte au lieu de rester bloqué à vouloir prendre sa place, et un hôte parti assez longtemps pour qu'un ami ait repris la séance la rejoint à son retour au lieu de se retrouver seul.
+- Le rapport de séance garde les coupures des derniers jours, même après avoir fermé l'appli. Hors séance, il est dans le panneau, sous « Test de connexion et rapport de séance ».
+
+---
+
 ## NovelReader 0.81.0
 
 - **Regarder ensemble : le film n'avance plus tout seul.** Quand la connexion de quelqu'un hésite, son lecteur saute parfois une ou deux secondes de lui-même pour passer un bout qui n'arrive pas. Ce saut était envoyé à tout le monde, et le film de tout le groupe avançait de 1 ou 2 secondes. Maintenant, seuls les sauts faits à la main sont partagés : barre de lecture, touches, « Passer l'intro », télécommande, touches multimédia.

@@ -86,6 +86,13 @@
             android:stopWithTask="true"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- A watch party going on with the screen off or another app in front (PartyService.java). -->
+        <service
+            android:name=".PartyService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Home-screen widget "Continue" -->
         <receiver
             android:name=".ContinueWidget"

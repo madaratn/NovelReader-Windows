@@ -114,6 +114,9 @@ function NetResult({n}:{n:NetTest}){
    {n.changing!=null&&line(!n.changing,n.changing?t('This network gives a new address for every contact (frequent on 4G): with a friend in the same case, a relay is needed.'):t('The address stays the same: direct connections work with most networks.'))}
    {line(n.relay.set?!!relay:null,n.relay.set?(relay?t('The relay answers ({list}).',{list:relay}):t('The relay does not answer: check its address, user and password.')):t('No relay set.'))}
   </ul></div>}
+// (Folded until opened: nothing of it is in the page before.)
+function NetFold(){const[open,setOpen]=useState(false)
+ return <details className="wp-relay wp-net-idle" onToggle={e=>setOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>{t('Connection test and party report')}</summary>{open&&<NetSection/>}</details>}
 function NetSection(){
  const cur=partyRelay()
  const[res,setRes]=useState<NetTest|null>(null),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false),[urls,setUrls]=useState(cur?.urls||''),[user,setUser]=useState(cur?.username||''),[pass,setPass]=useState(cur?.credential||''),[saved,setSaved]=useState(''),[bad,setBad]=useState(false)
@@ -193,9 +196,13 @@ export function WatchPartyPanel(){
    {recent.length>0&&<div className="wp-recent"><span className="wp-recent-title">{t('Join again')}</span>{recent.map(r=><div className="wp-recent-row" key={r.code}><button className="wp-recent-go" disabled={snap.status==='connecting'} onClick={()=>{saveName();setCode(r.code);party.join(r.code,r.name)}}><span className="wp-avatar" style={{'--hue':nameHue(r.name)} as React.CSSProperties} aria-hidden="true">{r.name.slice(0,1).toUpperCase()}</span><span className="wp-recent-name">{t('Room of {name}',{name:r.name})}</span><code>{r.code}</code></button><button className="wp-x wp-recent-x" aria-label={t('Forget the room of {name}',{name:r.name})} title={t('Forget')} onClick={()=>forgetParty(r.code)}>×</button></div>)}</div>}
    {snap.status==='error'&&<p className="wp-error" role="alert">{snap.error}</p>}
    {/* (When a party does not connect: test this network, copy a report, set a relay.) */}
-   {snap.status==='error'&&<NetSection/>}
+   {snap.status==='error'?<NetSection/>:
+    // (Out of a party too, folded: test this network before starting, or copy the report of a
+    // party that dropped, kept a few days.)
+    <NetFold/>}
   </div>:<div className="wp-body">
-   {snap.status==='connecting'?<p className="wp-help"><span className="spinner"/> {snap.reconnecting?t('Reconnecting to the watch party…'):snap.role==='host'?t('Creating the watch party…'):t('Joining…')}</p>:opts?
+   {snap.status==='connecting'?<><p className="wp-help"><span className="spinner"/> {snap.reconnecting?t('Reconnecting to the watch party…'):snap.role==='host'?t('Creating the watch party…'):t('Joining…')}</p>
+    {snap.reconnecting&&<p className="wp-hint wp-recover">{t('The party comes back by itself as soon as the connection does, even after a few minutes.')}</p>}</>:opts?
     // What is chosen once and left alone has its own page (the gear), out of the way of the party.
     <div className="wp-options">
      <h3>{t('Options')}</h3>

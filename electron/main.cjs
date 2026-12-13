@@ -316,6 +316,10 @@ ipcMain.handle('comic:image',plainErr((_e,url,referer)=>comicImage(bookWeb,url,r
 // A chapter scrolling by itself: the screen stays on meanwhile.
 let awakeBlocker=null
 ipcMain.handle('power:awake',(_e,on)=>{try{if(on&&awakeBlocker==null)awakeBlocker=powerSaveBlocker.start('prevent-display-sleep');else if(!on&&awakeBlocker!=null){powerSaveBlocker.stop(awakeBlocker);awakeBlocker=null}}catch{}return awakeBlocker!=null})
+// In a watch party: the PC does not go to sleep, and the window keeps its pace when it is minimized or
+// covered (Windows slows such a window down; the friends would stop hearing from it and lose it).
+let partyBlocker=null
+ipcMain.handle('party:alive',(e,on)=>{on=!!on;try{if(on&&partyBlocker==null)partyBlocker=powerSaveBlocker.start('prevent-app-suspension');else if(!on&&partyBlocker!=null){powerSaveBlocker.stop(partyBlocker);partyBlocker=null}}catch{}try{e.sender.setBackgroundThrottling(!on)}catch{}return on})
 ipcMain.handle('offline:save',plainErr((_e,o)=>offline.save(String(o.novelId||''),String(o.path||''),String(o.html||''),o.name)))
 ipcMain.handle('offline:get',plainErr((_e,o)=>offline.get(String(o.novelId||''),String(o.path||''))))
 ipcMain.handle('offline:list',plainErr((_e,o)=>offline.list(String(o.novelId||''))))
