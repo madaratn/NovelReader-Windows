@@ -19,6 +19,9 @@
     <string name="media_play">Lecture</string>
     <string name="media_pause">Pause</string>
     <string name="media_next">Suivant</string>
+    <string name="party_channel">Regarder ensemble</string>
+    <string name="party_running">Séance en cours</string>
+    <string name="party_leave">Quitter</string>
     <string name="widget_continue">Continuer</string>
     <string name="widget_empty">Rien en cours</string>
     <string name="widget_description">Reprendre le dernier épisode ou chapitre en un geste</string>

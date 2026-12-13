@@ -5,13 +5,48 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.Build;
 import com.getcapacitor.JSArray;
 
 /** Video player helpers: the small floating window (a video in full screen only). */
 @CapacitorPlugin(name = "Player")
 public class PlayerPlugin extends Plugin {
+    private BroadcastReceiver partyLeave;
+
+    @Override
+    public void load() {
+        // The "Leave" button of the watch party's notification (PartyService).
+        partyLeave = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { notifyListeners("partyLeave", new JSObject()); }
+        };
+        IntentFilter f = new IntentFilter(PartyService.LEAVE);
+        if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(partyLeave, f, Context.RECEIVER_NOT_EXPORTED);
+        else getContext().registerReceiver(partyLeave, f);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        try { getContext().unregisterReceiver(partyLeave); } catch (Exception ignored) {}
+        // The page that held the party is gone with the app's window.
+        PartyService.set(getContext(), false, null, null, null);
+    }
+
+    /**
+     * In a watch party ({on, title, text, leave}): the screen stays on while the app is in front, and
+     * the app keeps going when it is not (PartyService), so the friends do not lose this phone.
+     */
+    @PluginMethod
+    public void party(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        PartyService.set(getContext(), on, call.getString("title", ""), call.getString("text", ""), call.getString("leave", ""));
+        getActivity().runOnUiThread(() -> { ((MainActivity) getActivity()).partyAwake(on); call.resolve(); });
+    }
+
     @PluginMethod
     public void enterPip(PluginCall call) {
         getActivity().runOnUiThread(() -> {

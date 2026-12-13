@@ -1009,6 +1009,9 @@ html.tv-mode .resultcard:focus-within,html.tv-mode .libcard:focus-within,html.tv
 .wp-net-verdict.ok{color:var(--text-ok)}.wp-net-verdict.warn{color:var(--text-warn)}
 .wp-relay summary{cursor:pointer;color:var(--text-2);font-size:var(--fs-sm);min-height:32px;display:flex;align-items:center}
 .wp-relay[open]>*+*{margin-top:8px}
+/* (Out of a party, folded under its own title: no second title, no line above.) */
+.wp-net-idle .wp-net-section{border-top:0;padding-top:0}
+.wp-net-idle .wp-net-section>h4{display:none}
 .wp-relay-form{display:flex;flex-direction:column;gap:8px}
 .wp-select{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text-2);font-size:var(--fs-sm)}
 .wp-select>span{display:inline-flex;align-items:center;gap:6px;min-width:0}

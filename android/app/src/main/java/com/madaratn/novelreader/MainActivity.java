@@ -99,12 +99,16 @@ public class MainActivity extends BridgeActivity {
     static volatile boolean volumePaging = false;
     // The reader asked for the screen to stay on (a chapter scrolling by itself); a video in full
     // screen asks too, and leaving it does not turn the screen off under the reader.
-    private boolean readerKeepsAwake = false;
+    // A watch party asks too (PlayerPlugin.party): a screen that goes off sends the app to the background.
+    private boolean readerKeepsAwake = false, partyKeepsAwake = false;
 
-    void readerAwake(boolean on) {
-        readerKeepsAwake = on;
-        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else if (fullscreenView == null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    void readerAwake(boolean on) { readerKeepsAwake = on; screenAwake(); }
+
+    void partyAwake(boolean on) { partyKeepsAwake = on; screenAwake(); }
+
+    private void screenAwake() {
+        if (readerKeepsAwake || partyKeepsAwake || fullscreenView != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
@@ -157,7 +161,7 @@ public class MainActivity extends BridgeActivity {
         lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         getWindow().setAttributes(lp);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).show(WindowInsetsCompat.Type.systemBars());
-        if (!readerKeepsAwake) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        screenAwake();
         setRequestedOrientation(orientationBefore);
         if (fullscreenCallback != null) fullscreenCallback.onCustomViewHidden();
         fullscreenCallback = null;

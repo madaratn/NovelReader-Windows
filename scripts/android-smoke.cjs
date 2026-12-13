@@ -54,6 +54,18 @@ async function connect() {
     const got = await evaluate(async () => { try { const st = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true, video: false }), new Promise((_, ko) => setTimeout(() => ko(new Error('no answer in 20 s')), 20000))]); const n = st.getAudioTracks().filter(t => t.readyState === 'live').length; st.getTracks().forEach(t => t.stop()); return { tracks: n } } catch (e) { return { error: String(e && e.name || e) + ': ' + String(e && e.message || '') } } })
     party.mic = { declared, ...got }
   } catch (e) { party.error = String(e && e.message || e).slice(0, 300) }
+  // - in a party the app keeps going out of sight (PartyService.java, a foreground service with
+  //   its notification) and the screen stays on; both end with the party.
+  try {
+    const sh = c => require('child_process').execSync(c, { timeout: 30000 }).toString()
+    const service = () => /PartyService/.test(sh('adb shell dumpsys activity services com.madaratn.novelreader'))
+    await evaluate(() => window.novelReader.partyAlive(true, { title: 'Watch together', text: 'Smoke test', leave: 'Leave' }))
+    await sleep(2500)
+    const on = service(), screen = /KEEP_SCREEN_ON/.test(sh('adb shell dumpsys window windows'))
+    await evaluate(() => window.novelReader.partyAlive(false))
+    await sleep(2500)
+    party.alive = { on, screen, off: !service() }
+  } catch (e) { party.alive = { error: String(e && e.message || e).slice(0, 300) } }
   console.log('watch party:', JSON.stringify(party))
   const r = await evaluate(async (manifest) => {
     const all = await (await fetch(manifest)).json()
@@ -732,6 +744,7 @@ async function connect() {
   if (!party.link || !party.link.panel || party.link.code !== 'ABC234') { console.error('An invitation link did not open the watch party in the app'); process.exit(1) }
   // (No microphone on some emulators is not the app's doing; a refusal is: the permission is missing or not passed on.)
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }
+  if (!party.alive || !party.alive.on || !party.alive.off) { console.error('A watch party does not keep the app going out of sight on Android: ' + JSON.stringify(party.alive)); process.exit(1) }
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
   if (!played || played.step !== 'playing') { console.error('The player did not play'); process.exit(1) }
   if (!stream || !stream.ok) { console.error('The phone cannot send its video to a watch party'); process.exit(1) }

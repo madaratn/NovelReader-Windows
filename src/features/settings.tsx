@@ -187,8 +187,9 @@ export function SettingsPage({lang,onLang,onWelcome,onShortcuts,update,onImportL
 export function useAppVersion(){const[v,setV]=useState('');useEffect(()=>{window.novelReader.appVersion?.().then(setV).catch(()=>{})},[]);return v}
 export function useUpdateStatus(){const[s,setS]=useState<UpdateStatus|null>(null);useEffect(()=>{let off:any;window.novelReader.updateStatus?.().then(setS).catch(()=>{});off=window.novelReader.onUpdateStatus?.(setS);return()=>{off&&off()}},[]);return s}
 const autoIdleOn=()=>lsGet('updateAutoIdle')!=='0'
-// Tells the app when something is playing (no idle install then), every minute.
-export function useUpdateBusyReport(){useEffect(()=>{const send=()=>{const busy=[...document.querySelectorAll('video,audio')].some((v:any)=>!v.paused&&!v.ended);window.novelReader?.updateBusy?.({busy,auto:autoIdleOn()}).catch(()=>{})};send();const id=setInterval(send,60_000);return()=>clearInterval(id)},[])}
+// Tells the app when something is playing or a watch party is on (no idle install then: it
+// closes the app), every minute and when a party starts.
+export function useUpdateBusyReport(){useEffect(()=>{const send=()=>{const busy=!!party.snap.role||[...document.querySelectorAll('video,audio')].some((v:any)=>!v.paused&&!v.ended);window.novelReader?.updateBusy?.({busy,auto:autoIdleOn()}).catch(()=>{})};send();const id=setInterval(send,60_000);let was=!!party.snap.role;const off=party.subscribe(()=>{const on=!!party.snap.role;if(on!==was){was=on;send()}});return()=>{clearInterval(id);off()}},[])}
 // Interface updates without closing (electron/ui-update.cjs): applied by reloading the
 // window when nothing is going on (no video playing, no watch party, app in the
 // background or untouched for 2 minutes), or at once with the button.
@@ -199,7 +200,7 @@ export function useUiUpdate(){
  useEffect(()=>{if(ui?.state!=='ready')return
   let lastInput=Date.now();const touch=()=>{lastInput=Date.now()}
   for(const e of['pointerdown','keydown','wheel'])window.addEventListener(e,touch,{passive:true})
-  const iv=setInterval(()=>{const calm=!playingNow()&&party.snap.status!=='ready'&&!document.querySelector('.readertools')
+  const iv=setInterval(()=>{const calm=!playingNow()&&!party.snap.role&&!document.querySelector('.readertools')
    if(calm&&(document.hidden||Date.now()-lastInput>120000))window.novelReader?.uiApply?.().catch(()=>{})},15000)
   return()=>{clearInterval(iv);for(const e of['pointerdown','keydown','wheel'])window.removeEventListener(e,touch)}},[ui?.state])
  return ui

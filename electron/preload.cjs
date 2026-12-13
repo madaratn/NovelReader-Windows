@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('novelReader',{
  updateBusy:(o)=>ipcRenderer.invoke('update:busy',o),
  comicImage:(url,referer)=>ipcRenderer.invoke('comic:image',String(url||''),String(referer||'')),
  keepAwake:(on)=>ipcRenderer.invoke('power:awake',!!on),
+ partyAlive:(on)=>ipcRenderer.invoke('party:alive',!!on),
  saveFile:(o)=>ipcRenderer.invoke('file:save',{name:String(o&&o.name||''),type:String(o&&o.type||''),data:o&&o.data}),
  revealFile:(p)=>ipcRenderer.invoke('file:reveal',String(p||'')),
  takeOpenedBook:()=>ipcRenderer.invoke('book:take'),
