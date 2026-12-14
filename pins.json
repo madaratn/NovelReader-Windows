@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-11T06:09:15.519Z",
+ "at": "2026-12-14T03:58:51.364Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1566,9 +1566,9 @@
    "until": "2026-12-14T06:09:15.519Z"
   },
   "english/fenrirrealm.js": {
-   "h": "ae23e490ae3b8e049e6bb17cbf2c759539115b7e33a887d197aab3e50d6b2db4",
-   "since": "2026-12-11T06:09:15.519Z",
-   "until": "2026-12-14T06:09:15.519Z"
+   "h": "0d01cb1af4a6cf2af8596722d3943f929dd84b6824cf32d335c78eef08e707c9",
+   "since": "2026-12-14T03:58:51.364Z",
+   "until": "2026-12-17T03:58:51.364Z"
   },
   "english/lunoxscans.js": {
    "h": "64c08f2f9e6510dd6d287324523c64e22ad5c3ee66089ebbee173514fcd1f94c",
