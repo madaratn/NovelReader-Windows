@@ -194,7 +194,8 @@ test('scrolling by itself: it scrolls, a key pauses it, faster and slower, then 
 })
 
 test('scrolling by itself keeps the screen on while it scrolls, and only then', async ({ page }) => {
-  await start(page, { flow: 'scroll', autoSpeed: 5 })
+  // (Reading itself keeps the screen on for a while after each touch: not here, to see the scrolling alone.)
+  await start(page, { flow: 'scroll', autoSpeed: 5, awake: 'system' })
   await page.addInitScript(() => { const w = window as any; const set = () => { if (w.novelReader && !w.novelReader.__awakeWrapped) { w.novelReader.keepAwake = async (on: boolean) => { (w.__awake ||= []).push(on); return on }; w.novelReader.__awakeWrapped = true } }; set(); setInterval(set, 50) })
   await page.reload()
   await openChapter(page)
@@ -207,6 +208,38 @@ test('scrolling by itself keeps the screen on while it scrolls, and only then', 
   await expect.poll(() => page.evaluate(() => (window as any).__awake?.at(-1))).toBe(true)
   await page.locator('.backbtn').click()
   await expect.poll(() => page.evaluate(() => (window as any).__awake?.at(-1))).toBe(false)
+})
+
+test('while reading, the screen stays on (and bright) for the time chosen after the last touch, then the PC decides again', async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(() => { const w = window as any; const set = () => { if (w.novelReader && !w.novelReader.__awakeWrapped) { w.novelReader.keepAwake = async (on: boolean) => { (w.__awake ||= []).push(on); return on }; w.novelReader.__awakeWrapped = true } }; set(); setInterval(set, 50) })
+  await start(page, { flow: 'scroll' })
+  const awake = () => page.evaluate(() => (window as any).__awake?.at(-1))
+  await openChapter(page)
+  await expect.poll(awake).toBe(true)
+  // 15 minutes by default: still on after 14 without a touch, off after 15.
+  await page.clock.fastForward('14:00')
+  expect(await awake()).toBe(true)
+  await page.clock.fastForward('01:30')
+  await expect.poll(awake).toBe(false)
+  // Reading on (a scroll) turns it back on.
+  await page.mouse.wheel(0, 300)
+  await expect.poll(awake).toBe(true)
+  // Always: as long as the book is open.
+  await page.locator('.readersettings-btn').click()
+  await page.getByRole('radio', { name: 'Always' }).click()
+  await page.clock.fastForward('45:00')
+  expect(await awake()).toBe(true)
+  // System: as the PC decides.
+  await page.getByRole('radio', { name: 'System' }).click()
+  await expect.poll(awake).toBe(false)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('readerPrefs') || '{}').awake)).toBe('system')
+  // 5 minutes; leaving the book lets go at once. No brightness on a PC.
+  await page.getByRole('radio', { name: '5 min', exact: true }).click()
+  await expect.poll(awake).toBe(true)
+  await expect(page.getByRole('slider', { name: 'Reading brightness' })).toHaveCount(0)
+  await page.locator('.backbtn').click()
+  await expect.poll(awake).toBe(false)
 })
 
 test('on the phone, the volume buttons turn the pages when asked (and only in the reader)', async ({ page }) => {

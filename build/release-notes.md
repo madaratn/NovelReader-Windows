@@ -1,3 +1,11 @@
+## NovelReader 0.83.0
+
+- **Lecture : l'écran reste allumé pendant que tu lis.** Avant, le téléphone baissait la luminosité puis éteignait l'écran au milieu d'une longue page. Maintenant, dans un livre ou un manga, l'écran reste allumé et bien lumineux pendant 15 minutes après ton dernier geste (une page tournée, un défilement, un toucher). Tu peux changer ça dans les réglages de lecture (Aa) › « Écran allumé » : Système, 5 min, 15 min ou Toujours (tant que le livre est ouvert). Ça marche aussi sur PC.
+- **Luminosité de lecture (Android).** Dans les réglages de lecture, choisis la luminosité qui te va pour lire : elle ne baisse plus avec la luminosité automatique du téléphone, et le téléphone retrouve la sienne dès que tu quittes le livre. « Auto » garde celle du téléphone.
+- Les réglages de lecture tiennent maintenant dans l'écran d'un petit téléphone (ils défilent si besoin).
+
+---
+
 ## NovelReader 0.82.0
 
 - **Regarder ensemble : la séance ne coupe plus.** Un téléphone qui passe en arrière-plan (tu réponds à un message, l'écran s'éteint) n'est plus lâché par les autres : tant que sa connexion répond, la séance l'attend. Avant, 8 secondes de silence suffisaient à le croire parti, et quand c'était le téléphone de l'hôte, la séance coupait pour tout le monde.

@@ -29,7 +29,7 @@ import{landing,sameChapters,type Landing}from'./lib/migrate'
 import type{Annotation}from'./features/annotations'
 import{readableBlocks}from'./features/reader'
 import{useFolderSync}from'./features/sync'
-import{FindBar,readerFont,READER_WIDTHS,ReaderSettings,ReaderTTS,chapterHtml,loadReaderPrefs}from'./features/reader'
+import{FindBar,readerFont,READER_WIDTHS,ReaderSettings,ReaderTTS,chapterHtml,loadReaderPrefs,useReadingAwake,useReaderBrightness}from'./features/reader'
 import type{ReaderPrefs}from'./features/reader'
 import{NovelDiscover,NovelSearch,SourcesPage,normTitle}from'./features/search'
 import{ReportButton,captureUiLogs,noteForReport}from'./features/report'
@@ -669,6 +669,10 @@ useLayoutEffect(()=>{const was=wasPaged.current;wasPaged.current=pagedOn;if(!was
 const[autoOn,setAutoOn]=useState(false)
 useEffect(()=>{if(page!=='reader'||pagedOn||comic)setAutoOn(false)},[page,pagedOn,!!comic])
 // (While reading aloud, the volume buttons are the volume again.)
+// While a book is open: the screen stays on and bright for a while after each touch, at the
+// brightness chosen for reading on the phone (features/reader.tsx).
+useReadingAwake(page==='reader'&&!!reader,readerPrefs.awake)
+useReaderBrightness(page==='reader'&&!!reader,readerPrefs.brightness)
 useVolumeKeys(page==='reader'&&!!reader&&readerPrefs.volumeKeys&&!ttsOpen,d=>{if(pagedOn)paging.go(d);else if(comic&&comicPrefs.mode==='pages')window.dispatchEvent(new KeyboardEvent('keydown',{key:d>0?'PageDown':'PageUp'}));else window.scrollBy({top:d*(window.innerHeight-90),behavior:'smooth'})})
 useTvAndGamepad(()=>goBackRef.current(),()=>setQsOpen(true))
 useEffect(()=>{const f=(e:any)=>{const q=String(e?.detail||'');if(!q)return;sessionStorage.setItem('autoSearch','anime');setAnimeQuery(q);switchMode('anime');setPage('animeSearch')};window.addEventListener('nr-search-anime',f);return()=>window.removeEventListener('nr-search-anime',f)},[])
@@ -944,7 +948,7 @@ useEffect(()=>{const W=(window as any).Capacitor?.Plugins?.Widget;if(!W?.update)
    <div className="readerbar-title"><b>{reader.novel.name}</b><small>{title}</small></div>
    <div className="readertools">{!comic&&<><BookmarkButton rootRef={readerArticleRef} ctx={{novelId:reader.novel.id,novelName:reader.novel.name,chapterPath:reader.chapter.path||reader.chapter.url,chapterIndex:reader.index,chapterTitle:title}}/><button className={'themebtn tts-toggle'+(ttsOpen?' on':'')} aria-pressed={ttsOpen} title={t('Read aloud')} aria-label={t('Read aloud')} onClick={()=>setTtsOpen(o=>!o)}><Icon name="volume"/></button><TranslateControl novelId={reader.novel.id} active={!!trans&&trans.key===trKey} busy={transBusy} onTranslate={doTranslate} onOriginal={()=>setTrans(null)}/><button className="themebtn find-toggle" title={t('Find in chapter…')+' (Ctrl+F)'} aria-label={t('Find in chapter…')} onClick={()=>setFindOpen(o=>!o)}><Icon name="search"/></button></>}{!comic&&!pagedOn&&<button className={'themebtn autoscroll-toggle'+(autoOn?' on':'')} aria-pressed={autoOn} title={t('Scroll by itself')} aria-label={t('Scroll by itself')} onClick={()=>setAutoOn(o=>!o)}><Icon name="autoscroll"/></button>}<span className="readerpos" title={t('Chapter position')}>{reader.index+1} / {total}</span><button className="themebtn readersettings-btn" aria-expanded={readerSettingsOpen} title={t('Reading settings')} onClick={()=>setReaderSettingsOpen(o=>!o)}>Aa</button></div>
    <div className="readprogress" aria-hidden="true"><span style={{width:(readProgress*100).toFixed(1)+'%'}}/></div>
-   {readerSettingsOpen&&(comic?<ComicSettings prefs={comicPrefs} onChange={updateComicPrefs} theme={readerPrefs.theme} onTheme={th=>updateReaderPrefs({theme:th})} onClose={()=>setReaderSettingsOpen(false)}/>:<ReaderSettings arabic={/[\u0600-\u06ff]/.test(String(reader?.content||'').slice(0,20000))} prefs={readerPrefs} onChange={updateReaderPrefs} onAutoScroll={()=>{setReaderSettingsOpen(false);setAutoOn(true)}} onClose={()=>setReaderSettingsOpen(false)}/>)}
+   {readerSettingsOpen&&(comic?<ComicSettings prefs={comicPrefs} onChange={updateComicPrefs} theme={readerPrefs.theme} onTheme={th=>updateReaderPrefs({theme:th})} reader={readerPrefs} onReader={updateReaderPrefs} onClose={()=>setReaderSettingsOpen(false)}/>:<ReaderSettings arabic={/[\u0600-\u06ff]/.test(String(reader?.content||'').slice(0,20000))} prefs={readerPrefs} onChange={updateReaderPrefs} onAutoScroll={()=>{setReaderSettingsOpen(false);setAutoOn(true)}} onClose={()=>setReaderSettingsOpen(false)}/>)}
    {findOpen&&<FindBar key={findKey} initial={findInitial} rootRef={readerArticleRef} chapterKey={reader.novel.id+':'+reader.index} onClose={()=>{setFindOpen(false);setFindInitial(undefined)}}/>}
   </div>
   {comic&&<ComicReader pages={comic} source={reader.novel.source} novelId={String(reader.novel.id)} chapterKey={reader.novel.id+':'+reader.index} start={comicStartRef.current?.key===reader.novel.id+':'+reader.index?comicStartRef.current.start:null} prefs={comicPrefs} onPrefs={updateComicPrefs} onProgress={saveComicPlace} hasNext={!last} hasPrev={!first} onNext={()=>moveChapter(1)} onPrev={()=>{comicStartRef.current={key:reader.novel.id+':'+(reader.index-1),start:'end'};moveChapter(-1)}} nextPages={nextComicPages} onToggleBars={()=>setReaderBarHidden(h=>!h)}/>}

@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState}from'react'
 import{t}from'../i18n'
 import{Icon}from'../ui/common'
+import{stayAwake}from'../lib/awake'
 
 // ---- A novel page by page, or scrolling by itself -----------------------------------------
 // Pages: the chapter is laid out in columns as tall as the window, one shown at a time (the
@@ -156,7 +157,7 @@ export function PageFooter({page,pages,rtl,onGo,onShow,atEnd=false,noteTick=0}:{
 const LINES=[8,11,15,20,26,33,41,50,60,72] // lines a minute (so the pace is the same whatever the text size)
 const lineHeight=()=>{const el=document.querySelector('.readerpage .readercontent');if(!el)return 34;const cs=getComputedStyle(el),lh=parseFloat(cs.lineHeight);return lh>0?lh:(parseFloat(cs.fontSize)||20)*1.5}
 /** The screen stays on (the phone would turn it off with nobody touching it). */
-export const keepAwake=(on:boolean)=>{try{(window as any).novelReader?.keepAwake?.(on)?.catch?.(()=>{})}catch{}}
+export const keepAwake=(on:boolean)=>stayAwake('autoscroll',on)
 export function AutoScroll({chapterKey,speed,onSpeed,hasNext,onNext,onClose}:{chapterKey:string,speed:number,onSpeed:(n:number)=>void,hasNext:boolean,onNext:()=>void,onClose:()=>void}){
  const[paused,setPaused]=useState(false)
  const speedRef=useRef(speed);speedRef.current=speed
