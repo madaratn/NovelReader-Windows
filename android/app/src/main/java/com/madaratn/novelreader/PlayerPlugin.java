@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Build;
+import android.view.WindowManager;
 import com.getcapacitor.JSArray;
 
 /** Video player helpers: the small floating window (a video in full screen only). */
@@ -34,6 +35,22 @@ public class PlayerPlugin extends Plugin {
         try { getContext().unregisterReceiver(partyLeave); } catch (Exception ignored) {}
         // The page that held the party is gone with the app's window.
         PartyService.set(getContext(), false, null, null, null);
+    }
+
+    /**
+     * The screen's brightness while a book is open ({value}: 0.05 to 1; below 0, the phone's own
+     * again). Android keeps it for this app's window only; the phone's automatic brightness
+     * does not lower it meanwhile.
+     */
+    @PluginMethod
+    public void brightness(PluginCall call) {
+        double v = call.getDouble("value", -1.0);
+        getActivity().runOnUiThread(() -> {
+            WindowManager.LayoutParams lp = getActivity().getWindow().getAttributes();
+            lp.screenBrightness = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : (float) Math.max(0.05, Math.min(1.0, v));
+            getActivity().getWindow().setAttributes(lp);
+            call.resolve();
+        });
     }
 
     /**

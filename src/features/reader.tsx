@@ -1,10 +1,11 @@
-import React,{useEffect,useRef,useState}from'react'
+import React,{useEffect,useLayoutEffect,useRef,useState}from'react'
 import{t,getLang}from'../i18n'
 import{revealPaged}from'./paged'
 import{foldText,foldQuery,findAll}from'../lib/text-search'
 import{markActivity}from'../features/stats'
 import{clamp,lsGet,lsSet}from'../lib/util'
 import{Icon}from'../ui/common'
+import{stayAwake}from'../lib/awake'
 
 // ---- Novel reader preferences ---------------------------------------------
 export type ReaderTheme='dark'|'sepia'|'light'|'black'
@@ -12,8 +13,11 @@ export type ReaderTheme='dark'|'sepia'|'light'|'black'
 // volumeKeys: on the phone, the volume buttons turn the pages (or scroll a screen).
 export type ReaderFont='serif'|'sans'|'literata'|'atkinson'
 export type ArabicFont='naskh'|'amiri'|'system'
-export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:ReaderFont,arabicFont:ArabicFont,flow:'scroll'|'pages',volumeKeys:boolean,autoSpeed:number}
-export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif',arabicFont:'naskh',flow:'scroll',volumeKeys:false,autoSpeed:4}
+// awake: how long the screen stays on, and bright, after the last touch while reading (useReadingAwake).
+// brightness: the screen's brightness while reading, on the phone (0: the phone's own).
+export type ReaderAwake='system'|'5'|'15'|'always'
+export type ReaderPrefs={theme:ReaderTheme,size:number,leading:number,width:'narrow'|'medium'|'wide'|'full',font:ReaderFont,arabicFont:ArabicFont,flow:'scroll'|'pages',volumeKeys:boolean,autoSpeed:number,awake:ReaderAwake,brightness:number}
+export const READER_DEFAULTS:ReaderPrefs={theme:'dark',size:20,leading:1.85,width:'full',font:'serif',arabicFont:'naskh',flow:'scroll',volumeKeys:false,autoSpeed:4,awake:'15',brightness:0}
 export const READER_WIDTHS={narrow:'640px',medium:'760px',wide:'920px',full:'none'}
 export const READER_FONTS:Record<ReaderFont,string>={serif:"Georgia,'Iowan Old Style','Palatino Linotype',serif",sans:"'Inter Variable',Inter,'Segoe UI',system-ui,sans-serif",literata:"'NR Literata',Georgia,serif",atkinson:"'NR Atkinson','Segoe UI',system-ui,sans-serif"}
 // (src/reader-fonts.css: each covers Arabic letters only, so it goes first and the rest falls through.)
@@ -21,9 +25,15 @@ const ARABIC_FONTS:Record<ArabicFont,string>={naskh:"'NR Naskh',",amiri:"'NR Ami
 /** The reader's font: the Arabic one for Arabic letters, the chosen one for everything else. */
 export const readerFont=(p:ReaderPrefs)=>ARABIC_FONTS[p.arabicFont]+READER_FONTS[p.font]
 export const READER_THEMES:{id:ReaderTheme,label:string}[]=[{id:'dark',label:'Dark'},{id:'sepia',label:'Sepia'},{id:'light',label:'Light'},{id:'black',label:'Black'}]
-export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font in READER_FONTS?p.font:'serif',arabicFont:p.arabicFont in ARABIC_FONTS?p.arabicFont:'naskh',flow:p.flow==='pages'?'pages':'scroll',volumeKeys:p.volumeKeys===true,autoSpeed:clamp(Math.round(Number(p.autoSpeed)||4),1,10)}}
+export function loadReaderPrefs():ReaderPrefs{let saved:any={};try{saved=JSON.parse(localStorage.getItem('readerPrefs')||'{}')||{}}catch{}const legacy=lsGet('readerTheme');const appLight=document.documentElement.dataset.theme==='light';const p={...READER_DEFAULTS,...(legacy==='light'||(!legacy&&appLight)?{theme:'light'}:{}),...saved};return{theme:READER_THEMES.some(t=>t.id===p.theme)?p.theme:'dark',size:clamp(Number(p.size)||20,14,32),leading:clamp(Number(p.leading)||1.85,1.3,2.4),width:p.width in READER_WIDTHS?p.width:'full',font:p.font in READER_FONTS?p.font:'serif',arabicFont:p.arabicFont in ARABIC_FONTS?p.arabicFont:'naskh',flow:p.flow==='pages'?'pages':'scroll',volumeKeys:p.volumeKeys===true,autoSpeed:clamp(Math.round(Number(p.autoSpeed)||4),1,10),awake:p.awake in AWAKE_FOR?p.awake:'15',brightness:Number(p.brightness)>0?clamp(Math.round(Number(p.brightness)),5,100):0}}
+// The settings stay within the screen (a phone's is short): they scroll inside if need be.
+export function useFitPanel(ref:React.RefObject<HTMLElement|null>){
+ useLayoutEffect(()=>{const el=ref.current;if(!el)return
+  const fit=()=>{el.style.maxHeight=Math.max(160,Math.floor(window.innerHeight-el.getBoundingClientRect().top-12))+'px'}
+  fit();window.addEventListener('resize',fit);return()=>window.removeEventListener('resize',fit)},[])}
 export function ReaderSettings({prefs,onChange,onClose,onAutoScroll,arabic=false}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void,onAutoScroll?:()=>void,arabic?:boolean}){
  const ref=useRef<HTMLDivElement>(null)
+ useFitPanel(ref)
  useEffect(()=>{ref.current?.querySelector<HTMLElement>('button')?.focus();const away=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node)&&!(e.target as HTMLElement).closest?.('.readersettings-btn'))onClose()};document.addEventListener('mousedown',away);return()=>document.removeEventListener('mousedown',away)},[])
  const seg=(key:'width'|'font'|'flow'|'arabicFont',opts:[string,string,string?][])=><div className="rs-seg" role="radiogroup">{opts.map(([v,l,f])=><button key={v} role="radio" aria-checked={prefs[key]===v} className={prefs[key]===v?'on':''} style={f?{fontFamily:f}:undefined} onClick={()=>onChange({[key]:v} as any)}>{l}</button>)}</div>
  return <div className="readersettings" ref={ref} role="dialog" aria-label={t('Reading settings')}>
@@ -34,11 +44,55 @@ export function ReaderSettings({prefs,onChange,onClose,onAutoScroll,arabic=false
   <div className="rs-row"><span>{t('Font')}</span>{seg('font',[['serif','Serif',READER_FONTS.serif],['sans','Sans',READER_FONTS.sans],['literata','Literata',READER_FONTS.literata],['atkinson',t('Easy to read'),READER_FONTS.atkinson]])}</div>
   {arabic&&<div className="rs-row"><span>{t('Arabic font')}</span>{seg('arabicFont',[['naskh','نسخ · Naskh',"'NR Naskh',sans-serif"],['amiri','أميري · Amiri',"'NR Amiri',serif"],['system',t('System')]])}</div>}
   <div className="rs-row"><span>{t('Reading mode')}</span>{seg('flow',[['scroll',t('Scrolling')],['pages',t('Pages')]])}</div>
+  <ScreenRows prefs={prefs} onChange={onChange}/>
   {prefs.flow==='scroll'&&onAutoScroll&&<button className="rs-auto" onClick={onAutoScroll}><Icon name="autoscroll"/>{t('Scroll by itself')}</button>}
   {(window as any).Capacitor?.Plugins?.Player&&<label className="rs-row rs-check"><span>{t('The volume buttons turn the pages')}</span><input type="checkbox" checked={prefs.volumeKeys} onChange={e=>onChange({volumeKeys:e.target.checked})}/></label>}
   <div className="rs-foot"><button className="rs-reset" onClick={()=>onChange(READER_DEFAULTS)}>{t('Reset')}</button><small>{prefs.flow==='pages'?t('← → pages · + − text size'):t('← → chapters · + − text size')}</small></div>
  </div>
 }
+
+// ---- The screen while reading (novels and comics) ------------------------------------
+// The phone turns its screen off, after dimming it, when nobody touched it for a minute or
+// two: in the middle of a long page. While a book is open it stays on, and bright, for the
+// time chosen after the last touch, key, scroll or page turned ('always': as long as the book
+// is open; 'system': as the phone or the PC decides), then they decide again (a phone left
+// on the table does not stay lit). Never while the app is out of sight.
+const AWAKE_FOR:Record<ReaderAwake,number>={system:0,'5':5*60000,'15':15*60000,always:Infinity}
+export function useReadingAwake(active:boolean,mode:ReaderAwake){
+ useEffect(()=>{const span=AWAKE_FOR[mode]||0
+  if(!active||!span)return
+  let timer:any=null,last=0,on=false
+  const rest=()=>{clearTimeout(timer);timer=null;on=false;stayAwake('reading',false)}
+  const wake=()=>{if(document.hidden)return;const now=Date.now();if(on&&now-last<1500)return;last=now;on=true;stayAwake('reading',true);if(span!==Infinity){clearTimeout(timer);timer=setTimeout(rest,span)}}
+  const seen=()=>{if(document.hidden)rest();else wake()}
+  const evs=['pointerdown','keydown','wheel','touchstart','scroll']
+  wake();for(const e of evs)window.addEventListener(e,wake,{passive:true,capture:true})
+  document.addEventListener('visibilitychange',seen)
+  return()=>{for(const e of evs)window.removeEventListener(e,wake,{capture:true});document.removeEventListener('visibilitychange',seen);rest()}},[active,mode])}
+
+// On the phone: this app's own brightness while a book is open (Android keeps it for the app's
+// window only, the phone's automatic brightness does not lower it), the phone's own again after.
+const canBrighten=()=>typeof (window as any).novelReader?.screenBrightness==='function'
+const brighten=(v:number)=>{try{(window as any).novelReader?.screenBrightness?.(v)?.catch?.(()=>{})}catch{}}
+export function useReaderBrightness(active:boolean,level:number){
+ const set=useRef(false)
+ useEffect(()=>{if(active&&level>0&&canBrighten()){brighten(level/100);set.current=true}else if(set.current){brighten(-1);set.current=false}},[active,level])
+ useEffect(()=>()=>{if(set.current)brighten(-1)},[])}
+
+// The rows of the reading settings (novels and comics). The brightness follows the slider at
+// once and is kept when it is let go.
+export function ScreenRows({prefs,onChange}:{prefs:ReaderPrefs,onChange:(p:Partial<ReaderPrefs>)=>void}){
+ const[level,setLevel]=useState(prefs.brightness||60),now=useRef(level),slider=useRef<HTMLInputElement>(null)
+ const keep=useRef(()=>{});keep.current=()=>{if(prefs.brightness!==now.current)onChange({brightness:now.current})}
+ useEffect(()=>{const el=slider.current;if(!el)return;const f=()=>keep.current();el.addEventListener('change',f);return()=>el.removeEventListener('change',f)},[])
+ const auto=!prefs.brightness
+ return <>
+  <div className="rs-row"><span>{t('Screen stays on')}</span><div className="rs-seg" role="radiogroup" aria-label={t('Screen stays on')}>{([['system',t('System')],['5','5 min'],['15','15 min'],['always',t('Always')]] as [ReaderAwake,string][]).map(([v,l])=><button key={v} role="radio" aria-checked={prefs.awake===v} className={prefs.awake===v?'on':''} onClick={()=>onChange({awake:v})}>{l}</button>)}</div></div>
+  {canBrighten()&&<div className="rs-row"><span>{t('Brightness')}</span><div className={'rs-bright'+(auto?' auto':'')}>
+   <button aria-pressed={auto} className={auto?'on':''} title={t("The phone's own brightness")} onClick={()=>onChange({brightness:auto?now.current:0})}>{t('Auto')}</button>
+   <input ref={slider} type="range" min={5} max={100} step={5} value={level} aria-label={t('Reading brightness')} onChange={e=>{const v=Number(e.target.value);now.current=v;setLevel(v);brighten(v/100)}}/>
+  </div></div>}
+ </>}
 
 // ---- Read aloud (Web Speech API, uses the voices installed in Windows) ------------
 export type TtsPrefs={rate:number,voice:string,autoNext:boolean,words:boolean}

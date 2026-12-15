@@ -58,6 +58,8 @@ test('a chapter of pictures opens as a long strip; the place is kept by picture;
   await page.locator('.readersettings-btn').click()
   const settings = page.getByRole('dialog', { name: 'Reading settings' })
   await expect(settings.getByRole('radio', { name: 'Long strip' })).toHaveAttribute('aria-checked', 'true')
+  // The screen while reading, as for novels: on for 15 minutes after the last touch by default.
+  await expect(settings.getByRole('radiogroup', { name: 'Screen stays on' }).getByRole('radio', { name: '15 min' })).toHaveAttribute('aria-checked', 'true')
   await expect(settings.locator('.comic-width')).toHaveText('820 px')
   await page.locator('.readerbar-title').click()
   // Wider with +, narrower with −.

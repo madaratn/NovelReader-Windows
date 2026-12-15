@@ -2,7 +2,7 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState}from'react'
 import{t}from'../i18n'
 import{lsGet,lsSet}from'../lib/util'
 import{refererOf}from'../lib/comic'
-import{READER_THEMES,type ReaderTheme}from'./reader'
+import{READER_THEMES,ScreenRows,useFitPanel,type ReaderTheme,type ReaderPrefs}from'./reader'
 
 // ---- Reading a chapter made of pictures (manhwa, manhua, manga, webtoons) ----------------
 // Two ways, kept per title: one long strip that scrolls (webtoons, manhwa), or one page at a
@@ -163,8 +163,9 @@ function Pages({pages,referer,first,prefs,onPrefs,onProgress,hasNext,hasPrev,onN
  </div>}
 
 // The settings of the picture reader (in place of the text ones): the same panel, the same theme.
-export function ComicSettings({prefs,onChange,theme,onTheme,onClose}:{prefs:ComicPrefs,onChange:(p:ComicPrefs)=>void,theme:ReaderTheme,onTheme:(t:ReaderTheme)=>void,onClose:()=>void}){
+export function ComicSettings({prefs,onChange,theme,onTheme,reader,onReader,onClose}:{prefs:ComicPrefs,onChange:(p:ComicPrefs)=>void,theme:ReaderTheme,onTheme:(t:ReaderTheme)=>void,reader?:ReaderPrefs,onReader?:(p:Partial<ReaderPrefs>)=>void,onClose:()=>void}){
  const ref=useRef<HTMLDivElement>(null)
+ useFitPanel(ref)
  useEffect(()=>{ref.current?.querySelector<HTMLElement>('button')?.focus();const away=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node)&&!(e.target as HTMLElement).closest?.('.readersettings-btn'))onClose()};document.addEventListener('mousedown',away);return()=>document.removeEventListener('mousedown',away)},[])
  const wi=Math.max(0,WIDTHS.indexOf(prefs.width))
  const radio=(on:boolean,label:string,set:()=>void)=><button role="radio" aria-checked={on} className={on?'on':''} onClick={set}>{label}</button>
@@ -173,5 +174,6 @@ export function ComicSettings({prefs,onChange,theme,onTheme,onClose}:{prefs:Comi
   <div className="rs-row"><span>{t('Reading mode')}</span><div className="rs-seg" role="radiogroup" aria-label={t('Reading mode')}>{radio(prefs.mode==='strip',t('Long strip'),()=>onChange({...prefs,mode:'strip'}))}{radio(prefs.mode==='pages',t('Page by page'),()=>onChange({...prefs,mode:'pages'}))}</div></div>
   {prefs.mode==='pages'&&<div className="rs-row"><span>{t('Direction')}</span><div className="rs-seg" role="radiogroup" aria-label={t('Direction')}>{radio(!prefs.rtl,t('Left to right'),()=>onChange({...prefs,rtl:false}))}{radio(prefs.rtl,t('Right to left (manga)'),()=>onChange({...prefs,rtl:true}))}</div></div>}
   {prefs.mode==='strip'&&<div className="rs-row"><span>{t('Width')}</span><div className="rs-step"><button aria-label={t('Narrower')} disabled={wi<=0} onClick={()=>onChange({...prefs,width:WIDTHS[wi-1]})}>−</button><output className="comic-width">{prefs.width?prefs.width+' px':t('Whole width')}</output><button aria-label={t('Wider')} disabled={wi>=WIDTHS.length-1} onClick={()=>onChange({...prefs,width:WIDTHS[wi+1]})}>+</button></div></div>}
+  {reader&&onReader&&<ScreenRows prefs={reader} onChange={onReader}/>}
   <div className="rs-foot"><small>{prefs.mode==='pages'?t('Tap the edges or swipe to turn the page, the middle for the bars. Double tap to zoom.'):t('+ − (or Ctrl and the wheel): width · ← → chapters')}</small></div>
  </div>}
