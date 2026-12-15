@@ -2101,8 +2101,15 @@ html.android .rs-foot small{display:none}
 .autoscroll-bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:999px;background:var(--r-btn);border:1px solid var(--r-border);box-shadow:0 8px 28px rgba(0,0,0,.25);color:var(--r-fg)}
 .autoscroll-bar .iconbtn{min-width:38px;min-height:38px;color:var(--r-fg);font-size:18px}
 .autoscroll-speed{min-width:92px;text-align:center;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.readersettings{overflow-y:auto;overscroll-behavior:contain}
 .readersettings .rs-check{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
 .readersettings .rs-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--r-accent,#8b7cff);cursor:pointer}
+/* Brightness while reading (phone): "Auto" (the phone's own) beside a slider; the slider looks off while Auto is on. */
+.rs-bright{display:flex;align-items:center;gap:10px}
+.rs-bright button{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text-2);font:inherit;cursor:pointer}
+.rs-bright button.on{background:var(--bg-accent);border-color:transparent;color:var(--on-accent)}
+.rs-bright input{flex:1;min-width:0;height:36px;margin:0;accent-color:var(--r-accent,#8b7cff);cursor:pointer}
+.rs-bright.auto input{opacity:.5}
 .rs-auto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit;cursor:pointer}
 .rs-auto:hover{border-color:var(--r-accent,#8b7cff)}
 @media (max-width:600px){.readerpage .autoscroll-toggle{display:none}}

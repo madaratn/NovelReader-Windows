@@ -66,6 +66,19 @@ async function connect() {
     await sleep(2500)
     party.alive = { on, screen, off: !service() }
   } catch (e) { party.alive = { error: String(e && e.message || e).slice(0, 300) } }
+  // - while reading, the brightness chosen for it is the window's own (and the phone's again after).
+  const reading = {}
+  try {
+    const sh = c => require('child_process').execSync(c, { timeout: 30000 }).toString()
+    const set = () => (/sbrt=([\d.]+)/.exec(sh('adb shell dumpsys window windows')) || [])[1] || ''
+    await evaluate(() => window.novelReader.screenBrightness(0.5))
+    await sleep(1500)
+    const on = set()
+    await evaluate(() => window.novelReader.screenBrightness(-1))
+    await sleep(1500)
+    reading.brightness = { on, off: set() }
+  } catch (e) { reading.brightness = { error: String(e && e.message || e).slice(0, 300) } }
+  console.log('reading screen:', JSON.stringify(reading))
   console.log('watch party:', JSON.stringify(party))
   const r = await evaluate(async (manifest) => {
     const all = await (await fetch(manifest)).json()
@@ -744,6 +757,7 @@ async function connect() {
   if (!party.link || !party.link.panel || party.link.code !== 'ABC234') { console.error('An invitation link did not open the watch party in the app'); process.exit(1) }
   // (No microphone on some emulators is not the app's doing; a refusal is: the permission is missing or not passed on.)
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }
+  if (!reading.brightness || reading.brightness.error || reading.brightness.on !== '0.5' || reading.brightness.off === '0.5') { console.error('The reading brightness cannot be set on Android: ' + JSON.stringify(reading.brightness)); process.exit(1) }
   if (!party.alive || !party.alive.on || !party.alive.off) { console.error('A watch party does not keep the app going out of sight on Android: ' + JSON.stringify(party.alive)); process.exit(1) }
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
   if (!played || played.step !== 'playing') { console.error('The player did not play'); process.exit(1) }

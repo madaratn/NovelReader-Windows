@@ -424,6 +424,42 @@ test('Android: reader text size changes the chapter text, not only the title', a
   expect(after[0]).toBeCloseTo((p + 4) * 1.5, 0)
 })
 
+test('Android: while reading, the screen stays on and keeps the brightness chosen for reading', async ({ page }) => {
+  await page.addInitScript(() => { if (window !== window.top) return; const w = window as any; w.__awake = []; w.__bright = []; w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}), Player: { keepAwake: async (o: any) => { w.__awake.push(o.on) }, brightness: async (o: any) => { w.__bright.push(o.value) } } } })
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.goto('/')
+  await page.locator('.m-bottom').getByRole('button', { name: 'Global Search' }).click()
+  await page.locator('main input').first().fill('shadow')
+  await page.locator('main').getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: '＋ Add', exact: true }).click()
+  await page.locator('.m-bottom').getByRole('button', { name: 'Library' }).click()
+  await page.locator('main').getByText('Shadow Slave').first().click()
+  await page.locator('main').getByText('Chapter 1', { exact: false }).first().click()
+  await expect(page.locator('main')).toContainText('Text of /c/1')
+  const awake = () => page.evaluate(() => (window as any).__awake.at(-1))
+  const bright = () => page.evaluate(() => (window as any).__bright.at(-1))
+  await expect.poll(awake).toBe(true)
+  // The phone's own brightness until one is chosen for reading.
+  expect(await page.evaluate(() => (window as any).__bright.length)).toBe(0)
+  await page.locator('.readertools').getByRole('button', { name: 'Aa' }).click()
+  const auto = page.locator('.readersettings').getByRole('button', { name: 'Auto', exact: true })
+  await expect(auto).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('slider', { name: 'Reading brightness' }).fill('80')
+  await expect.poll(bright).toBe(0.8)
+  await expect(auto).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('readerPrefs') || '{}').brightness)).toBe(80)
+  // Auto: the phone's own again; once more: back to 80 %.
+  await auto.click()
+  await expect.poll(bright).toBe(-1)
+  await auto.click()
+  await expect.poll(bright).toBe(0.8)
+  await page.screenshot({ path: 'test-results/android-reading-screen.png' })
+  // Out of the book: the phone's own brightness and screen timeout.
+  await page.locator('.readerbar .backbtn').click()
+  await expect.poll(bright).toBe(-1)
+  await expect.poll(awake).toBe(false)
+})
+
 test('Android: a word chosen by a long press: the bar comes under it (the phone menu is above) and translates it', async ({ page }) => {
   await page.route('https://translate.googleapis.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(['Texte']) }))
   await page.goto('/')
