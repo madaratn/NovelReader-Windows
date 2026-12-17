@@ -136,7 +136,11 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  const playingRef=useRef(false),idxRef=useRef(0),token=useRef(0),pendingNext=useRef(false),prefsRef=useRef(prefs)
  // Sleep timer: stop after N minutes, or at the end of the chapter.
  const[sleep,setSleep]=useState<string>('off'),[sleepLeft,setSleepLeft]=useState(0),sleepRef=useRef('off'),sleepAt=useRef(0);sleepRef.current=sleep
- const stopForSleep=()=>{playingRef.current=false;setPlaying(false);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);setWordHighlight(null);setSleep('off');setErr(t('Sleep timer: reading stopped.'))}
+ // A literature voice being made before it speaks (the first time, the engine loads the model): said
+ // after a moment, so a paragraph made ahead starts without it showing.
+ const[preparing,setPreparing]=useState(false),prepTimer=useRef<any>(null)
+ const unprepare=()=>{clearTimeout(prepTimer.current);setPreparing(false)}
+ const stopForSleep=()=>{unprepare();playingRef.current=false;setPlaying(false);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);setWordHighlight(null);setSleep('off');setErr(t('Sleep timer: reading stopped.'))}
  useEffect(()=>{if(!/^\d+$/.test(sleep)){setSleepLeft(0);return}sleepAt.current=Date.now()+Number(sleep)*60000;const tick=()=>{const left=sleepAt.current-Date.now();if(left<=0){stopForSleep();return}setSleepLeft(Math.ceil(left/60000))};tick();const iv=setInterval(tick,5000);return()=>clearInterval(iv)},[sleep])
  prefsRef.current=prefs
  const supported=typeof window!=='undefined'&&'speechSynthesis' in window
@@ -144,6 +148,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  const mark=(i:number)=>{const els=readableBlocks(rootRef.current);els.forEach((e,j)=>e.classList.toggle('tts-current',j===i));return els}
  const voiceFor=()=>{const vs=window.speechSynthesis.getVoices();return vs.find(v=>v.voiceURI===prefsRef.current.voice)||vs.find(v=>v.lang.toLowerCase().startsWith(getLang()))||null}
  const speak=(i:number)=>{
+  unprepare()
   const els=readableBlocks(rootRef.current)
   if(i>=els.length){mark(-1);if(prefsRef.current.autoNext&&hasNextRef.current){pendingNext.current=true;onNextRef.current()}else{playingRef.current=false;setPlaying(false);idxRef.current=0;setIdx(0);readingHold(false)}return}
   idxRef.current=i;setIdx(i);mark(i);markActivity()
@@ -154,10 +159,12 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
    window.speechSynthesis?.cancel()
    const tok=++token.current,n=getNarrator()
    readingHold(true)
+   clearTimeout(prepTimer.current);prepTimer.current=setTimeout(()=>{if(tok===token.current&&playingRef.current)setPreparing(true)},700)
    n.speak(paragraphText(els[i]),lit,prefsRef.current.rate,{
+    onstart:()=>{if(tok===token.current)unprepare()},
     onboundary:(start,len)=>{if(tok===token.current&&prefsRef.current.words)setWordHighlight(wordRange(els[i],start,len))},
     onend:()=>{setWordHighlight(null);if(tok===token.current&&playingRef.current){if(sleepRef.current==='chapter-end'&&i+1>=els.length){stopForSleep();return}speak(i+1)}},
-    onerror:m=>{if(tok!==token.current)return;setErr(m==='engine'||/not downloaded/.test(m)?t('The literature voices are not ready on this device.'):t('The voice stopped unexpectedly.')+' ('+m+')');playingRef.current=false;setPlaying(false);readingHold(false)}})
+    onerror:m=>{if(tok!==token.current)return;unprepare();setErr(m==='engine'||/not downloaded/.test(m)?t('The literature voices are not ready on this device.'):t('The voice stopped unexpectedly.')+' ('+m+')');playingRef.current=false;setPlaying(false);readingHold(false)}})
    if(els[i+1])n.prefetch(paragraphText(els[i+1]),lit,prefsRef.current.rate)
    return}
   const u=new SpeechSynthesisUtterance((els[i].textContent||'').replace(/\s+/g,' ').trim())
@@ -171,7 +178,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  }
  const hasNextRef=useRef(hasNext),onNextRef=useRef(onNext);hasNextRef.current=hasNext;onNextRef.current=onNext
  // Android: "Stop" pressed on the reading notification.
- useEffect(()=>{const stop=()=>{playingRef.current=false;setPlaying(false);token.current++;narrator?.cancel();holding=false;setWordHighlight(null)};window.addEventListener('nr-tts-stop',stop);return()=>window.removeEventListener('nr-tts-stop',stop)},[])
+ useEffect(()=>{const stop=()=>{unprepare();playingRef.current=false;setPlaying(false);token.current++;narrator?.cancel();holding=false;setWordHighlight(null)};window.addEventListener('nr-tts-stop',stop);return()=>window.removeEventListener('nr-tts-stop',stop)},[])
  const[hasEngine,setHasEngine]=useState(()=>engineKnown()??!!engine())
  useEffect(()=>{let live=true;engineWorks().then(ok=>{if(live)setHasEngine(ok)});return()=>{live=false}},[])
  const vstate=useVoicesState(),lit=hasEngine?voiceOf(prefs.voice):null,litReady=vstate.phase==='ready'
@@ -179,7 +186,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
   if(!supported)return;setErr('')
   if(lit&&!(await voicesUsable())){setErr(t('Download the literature voices first, or choose another voice.'));return}
   playingRef.current=true;setPlaying(true);speak(idxRef.current)}
- const pause=()=>{playingRef.current=false;setPlaying(false);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);setWordHighlight(null)}
+ const pause=()=>{unprepare();playingRef.current=false;setPlaying(false);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);setWordHighlight(null)}
  // Hearing a literature voice before choosing it.
  const preview=(v:Voice)=>{if(playingRef.current)return;getNarrator().speak('Hello, I am '+v.name+'. Shall I read this chapter for you?',v,prefsRef.current.rate,{onerror:m=>setErr(t('The voice stopped unexpectedly.')+' ('+m+')')})}
  const jump=(d:number)=>{const n=Math.max(0,Math.min(readableBlocks(rootRef.current).length-1,idxRef.current+d));if(playingRef.current)speak(n);else{idxRef.current=n;setIdx(n);mark(n)}}
@@ -187,7 +194,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  useEffect(()=>{idxRef.current=0;setIdx(0);mark(-1);if(pendingNext.current&&playingRef.current){pendingNext.current=false;const tm=setTimeout(()=>speak(0),400);return()=>clearTimeout(tm)}pendingNext.current=false},[chapterKey])
  // Click a paragraph to read from there.
  useEffect(()=>{const root=rootRef.current;if(!root)return;const onClick=(e:MouseEvent)=>{if((e.target as HTMLElement).closest('a'))return;if(!(window.getSelection()?.isCollapsed??true))return;const els=readableBlocks(root);const i=els.findIndex(el=>el.contains(e.target as Node));if(i<0)return;if(playingRef.current)speak(i);else{idxRef.current=i;setIdx(i);mark(i)}};root.addEventListener('click',onClick);root.classList.add('tts-on');return()=>{root.removeEventListener('click',onClick);root.classList.remove('tts-on')}},[chapterKey])
- useEffect(()=>()=>{token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);mark(-1);setWordHighlight(null)},[])
+ useEffect(()=>()=>{clearTimeout(prepTimer.current);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);mark(-1);setWordHighlight(null)},[])
  const total=readableBlocks(rootRef.current).length
  return <div className="tts-panel" role="region" aria-label={t('Read aloud')}>
   {!supported?<span>{t('Read aloud is not available on this system.')}</span>:<>
@@ -210,6 +217,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
    {lit?<LiteratureVoices state={vstate}/>
     :hasEngine?<small className="tts-hint">{t('Tip: the literature voices (English), at the top of the list, read like an audiobook.')}</small>
     :voices.length>0&&!voices.some(v=>voiceRank(v)===2)&&<small className="tts-hint">{t('Tip: more natural voices can be added in Windows Settings › Time & language › Speech › Add voices.')}</small>}
+   {preparing&&playing&&!err&&<small className="tts-hint tts-prep" role="status">{t('Preparing the voice…')}</small>}
    {err&&<small className="tts-err">{err}</small>}
   </>}
   <button className="tts-close" onClick={()=>{pause();onClose()}} aria-label={t('Close')}>×</button>

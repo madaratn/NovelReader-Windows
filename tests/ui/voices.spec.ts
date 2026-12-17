@@ -19,9 +19,9 @@ const MODEL = 92361271
 const files = Object.fromEntries(Object.entries(standIns).map(([k, b]) => [k, { name: k + '.zst', size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex') }]))
 files.model = { name: 'kokoro.onnx', size: MODEL, sha256: '0'.repeat(64) }
 
-async function withVoices(page: Page, opts: { failInstall?: boolean, noEngine?: boolean } = {}) {
+async function withVoices(page: Page, opts: { failInstall?: boolean, noEngine?: boolean, slowFirst?: number } = {}) {
   await page.route('https://voices.test/**', r => { const name = r.request().url().split('/').pop()!.replace(/\.zst$/, ''); const b = standIns[name]; return b ? r.fulfill({ status: 200, body: b }) : r.fulfill({ status: 404 }) })
-  await page.addInitScript(({ files, failInstall, noEngine }) => {
+  await page.addInitScript(({ files, failInstall, noEngine, slowFirst }) => {
     const w = window as any
     w.__nrVoiceFiles = files; w.__nrVoiceBase = 'https://voices.test/'
     w.__synth = []; let ready = false
@@ -29,15 +29,15 @@ async function withVoices(page: Page, opts: { failInstall?: boolean, noEngine?: 
       model: async () => (noEngine ? { ready: false, engine: false } : { ready }),
       install: async (file: any, onBytes: (n: number) => void) => { for (let i = 1; i <= 4; i++) { await new Promise(r => setTimeout(r, 120)); onBytes(file.size * i / 4) } if (failInstall) throw new Error('HTTP 404'); ready = true },
       // About 0.25 s of a quiet tone per piece: the reading moves on quickly.
-      synth: async (ids: number[], style: Float32Array, speed: number) => { w.__synth.push({ n: ids.length, speed, style: style.length }); await new Promise(r => setTimeout(r, 20)); const a = new Float32Array(Math.round(0.25 * 24000)); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i / 9) * 0.3; return a },
+      synth: async (ids: number[], style: Float32Array, speed: number) => { w.__synth.push({ n: ids.length, speed, style: style.length }); await new Promise(r => setTimeout(r, w.__synth.length === 1 && slowFirst || 20)); const a = new Float32Array(Math.round(0.25 * 24000)); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i / 9) * 0.3; return a },
       remove: async () => { ready = false },
       release: () => {},
     }
-  }, { files, failInstall: !!opts.failInstall, noEngine: !!opts.noEngine })
+  }, { files, failInstall: !!opts.failInstall, noEngine: !!opts.noEngine, slowFirst: opts.slowFirst || 0 })
 }
-const reader = async (page: Page) => {
+const reader = async (page: Page, storage: Record<string, string> = {}) => {
   await fakeSpeech(page)
-  await open(page, { library: [novel('n1', 'The Lantern Road', 3)] })
+  await open(page, { library: [novel('n1', 'The Lantern Road', 3)], storage })
   await page.locator('.libcard .primary').click()
   await page.locator('.tts-toggle').click()
 }
@@ -108,8 +108,7 @@ test('without the voice engine (a system without it), the literature voices are 
 
 test('a phone whose processor the engine does not run on (32-bit) is not offered the voices, even one chosen before', async ({ page }) => {
   await withVoices(page, { noEngine: true })
-  await page.addInitScript(() => localStorage.setItem('ttsPrefs', JSON.stringify({ voice: 'kokoro:bm_george' })))
-  await reader(page)
+  await reader(page, { ttsPrefs: JSON.stringify({ voice: 'kokoro:bm_george' }) })
   await expect(voice(page).locator('optgroup')).toHaveCount(1)
   await expect(page.locator('.tts-lit')).toHaveCount(0)
   await expect(page.locator('.tts-get')).toHaveCount(0)
@@ -117,4 +116,18 @@ test('a phone whose processor the engine does not run on (32-bit) is not offered
   await page.locator('.tts-play').click()
   await expect.poll(() => page.evaluate(() => (window as any).__spoken.length)).toBeGreaterThan(0)
   expect(await page.evaluate(() => (window as any).__synth.length)).toBe(0)
+})
+
+test('the first time a literature voice reads, it says it is being prepared, until it speaks', async ({ page }) => {
+  await withVoices(page, { slowFirst: 2500 })
+  await reader(page, { ttsPrefs: JSON.stringify({ voice: 'kokoro:bm_george' }) })
+  await page.locator('.tts-get').click()
+  await expect(page.locator('.tts-lit .linkbtn')).toBeVisible()
+  await page.locator('.tts-play').click()
+  await expect(page.locator('.tts-prep')).toHaveText('Preparing the voice…')
+  await expect(page.locator('.tts-prep')).toHaveCount(0, { timeout: 8000 })
+  // Then the next paragraphs, made ahead, start without it.
+  await expect.poll(() => page.evaluate(() => (window as any).__synth.length), { timeout: 8000 }).toBeGreaterThan(3)
+  await expect(page.locator('.tts-prep')).toHaveCount(0)
+  await page.locator('.tts-play').click()
 })

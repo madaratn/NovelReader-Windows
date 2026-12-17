@@ -1488,7 +1488,7 @@ const FR: Record<string, string> = {
   'Reading brightness': 'Luminosité de lecture',
   'The literature voices are not ready on this device.': 'Les voix de littérature ne sont pas prêtes sur cet appareil.',
   'Download the literature voices first, or choose another voice.': 'Télécharge d’abord les voix de littérature, ou choisis une autre voix.',
-  'Literature voices (English)': 'Voix de littérature (anglais)',
+  'Preparing the voice…':'Préparation de la voix…','Literature voices (English)': 'Voix de littérature (anglais)',
   'Voices of this device': 'Voix de l’appareil',
   'Listen': 'Écouter',
   'Tip: the literature voices (English), at the top of the list, read like an audiobook.': 'Astuce : les voix de littérature (anglais), en haut de la liste, lisent comme un livre audio.',
