@@ -1,3 +1,12 @@
+## NovelReader 0.84.0
+
+- **Voix de littérature (anglais).** La lecture à voix haute a 10 nouvelles voix de narrateur, américaines et britanniques, femmes et hommes : Heart, Bella, Emma, Isabella, Michael, Fenrir, Puck, George, Fable et Lewis. Elles lisent comme un livre audio. Elles sont créées sur ton appareil, sans Internet une fois téléchargées (environ 100 Mo, une seule fois). Choisis-en une en haut de la liste des voix ; « Écouter » te la fait entendre avant.
+- Pendant qu'un paragraphe est lu, le suivant est déjà prêt : la lecture s'enchaîne sans attendre. La vitesse, le mot surligné, la minuterie et le passage au chapitre suivant marchent comme avant, et la lecture continue écran éteint sur Android.
+- Ces voix lisent l'anglais : pour un livre en français, garde une voix de l'appareil.
+- Sur Android, l'appli est un peu plus lourde : elle contient maintenant le moteur qui fait parler ces voix.
+
+---
+
 ## NovelReader 0.83.0
 
 - **Lecture : l'écran reste allumé pendant que tu lis.** Avant, le téléphone baissait la luminosité puis éteignait l'écran au milieu d'une longue page. Maintenant, dans un livre ou un manga, l'écran reste allumé et bien lumineux pendant 15 minutes après ton dernier geste (une page tournée, un défilement, un toucher). Tu peux changer ça dans les réglages de lecture (Aa) › « Écran allumé » : Système, 5 min, 15 min ou Toujours (tant que le livre est ouvert). Ça marche aussi sur PC.

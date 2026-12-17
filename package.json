@@ -1,6 +1,6 @@
 {
   "name": "novel-reader-windows",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "private": true,
   "description": "NovelReader — read web novels and watch your videos, on Windows and Android",
   "main": "electron/main.cjs",
@@ -9,13 +9,14 @@
     "build": "vite build",
     "electron": "electron .",
     "start": "concurrently \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "dist": "npm run prepare:anime-engine && npm run build && electron-builder --win nsis --publish never",
-    "dist:portable": "npm run prepare:anime-engine && npm run build && electron-builder --win portable --publish never",
+    "dist": "npm run prepare:anime-engine && npm run prepare:voice-engine && npm run build && electron-builder --win nsis --publish never",
+    "dist:portable": "npm run prepare:anime-engine && npm run prepare:voice-engine && npm run build && electron-builder --win portable --publish never",
     "prepare:anime-engine": "node scripts/prepare-miwayomi.cjs",
+    "prepare:voice-engine": "node scripts/prepare-voice-engine.cjs",
     "anime:engine:info": "node -e \"console.log(require('./engine/miwayomi-version.json'))\"",
     "test:torrent": "node scripts/test-archive-torrent.mjs",
     "test:ui": "playwright test",
-    "release": "npm run prepare:anime-engine && npm run build && electron-builder --win nsis --publish always",
+    "release": "npm run prepare:anime-engine && npm run prepare:voice-engine && npm run build && electron-builder --win nsis --publish always",
     "test:unit": "node --test \"tests/unit/*.test.cjs\"",
     "check:i18n": "node scripts/check-i18n.cjs",
     "typecheck": "tsc -p tsconfig.json",
@@ -113,6 +114,13 @@
       {
         "from": "scripts/engine-sandbox.policy",
         "to": "engine/engine-sandbox.policy"
+      },
+      {
+        "from": "voice-engine",
+        "to": "voice-engine",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "publish": [

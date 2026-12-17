@@ -76,6 +76,12 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
         timeout-minutes: 5
         run: node scripts/engine-box-smoke.cjs release/win-unpacked/resources
+      # The literature voices' engine as packaged (onnxruntime-node, resources/voice-engine) loads the
+      # model and makes speech (scripts/voice-engine-smoke.cjs).
+      - name: Literature voices engine (packaged app)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
+        timeout-minutes: 8
+        run: node scripts/voice-engine-smoke.cjs release/win-unpacked/resources
       # Create the release (with its notes) before electron-builder uploads the
       # files: otherwise it creates it twice in parallel and one upload fails.
       - name: Create the GitHub Release with its notes

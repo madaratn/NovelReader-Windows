@@ -53,6 +53,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MediaPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(NetPlugin.class);
+        registerPlugin(VoicesPlugin.class);
         registerPlugin(LinkPlugin.class);
         registerPlugin(DiagnosticsPlugin.class);
         current = this;
