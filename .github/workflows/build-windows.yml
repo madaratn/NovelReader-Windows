@@ -82,6 +82,11 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
         timeout-minutes: 8
         run: node scripts/voice-engine-smoke.cjs release/win-unpacked/resources
+      # The same engine as the app runs it: in a thread of Electron's main process (electron/voices.cjs).
+      - name: Literature voices in the app (Electron)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
+        timeout-minutes: 5
+        run: npx electron tests/electron/voices-engine.test.cjs release/win-unpacked/resources
       # Create the release (with its notes) before electron-builder uploads the
       # files: otherwise it creates it twice in parallel and one upload fails.
       - name: Create the GitHub Release with its notes

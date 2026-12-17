@@ -3,7 +3,7 @@
 - **Voix de littérature (anglais).** La lecture à voix haute a 10 nouvelles voix de narrateur, américaines et britanniques, femmes et hommes : Heart, Bella, Emma, Isabella, Michael, Fenrir, Puck, George, Fable et Lewis. Elles lisent comme un livre audio. Elles sont créées sur ton appareil, sans Internet une fois téléchargées (environ 100 Mo, une seule fois). Choisis-en une en haut de la liste des voix ; « Écouter » te la fait entendre avant.
 - Pendant qu'un paragraphe est lu, le suivant est déjà prêt : la lecture s'enchaîne sans attendre. La vitesse, le mot surligné, la minuterie et le passage au chapitre suivant marchent comme avant, et la lecture continue écran éteint sur Android.
 - Ces voix lisent l'anglais : pour un livre en français, garde une voix de l'appareil.
-- Sur Android, l'appli est un peu plus lourde : elle contient maintenant le moteur qui fait parler ces voix.
+- Sur Android, l'appli pèse maintenant environ 22 Mo au lieu de 13 : elle contient le moteur qui fait parler ces voix. Il marche sur les téléphones 64 bits, c'est-à-dire presque tous ceux d'aujourd'hui ; sur un vieux téléphone 32 bits, ces voix ne sont pas proposées.
 
 ---
 
