@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-15T02:39:32.770Z",
+ "at": "2026-12-17T06:35:28.518Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -591,6 +591,7 @@
    "85ff05382f334b4489e6666b87a2f3f0cf45dda6c826975f4c8ba7ca3ea53ad1"
   ],
   "english/fenrirrealm.js": [
+   "0d01cb1af4a6cf2af8596722d3943f929dd84b6824cf32d335c78eef08e707c9",
    "57e1a1a583beb7a034d8ffb5880b52cf152a6a48b559d797b6b52deb4934be78"
   ],
   "english/fictionzone.js": [
@@ -1290,11 +1291,6 @@
   ]
  },
  "wait": {
-  "english/fenrirrealm.js": {
-   "h": "0d01cb1af4a6cf2af8596722d3943f929dd84b6824cf32d335c78eef08e707c9",
-   "since": "2026-12-14T03:58:51.364Z",
-   "until": "2026-12-17T03:58:51.364Z"
-  },
   "english/readhive.js": {
    "h": "448a1a15d1ab528e89b8ea4628c7a87e8cc5c4499c3c8549c43096a8f677c295",
    "since": "2026-12-11T06:09:15.519Z",
