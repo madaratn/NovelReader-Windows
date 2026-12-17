@@ -6,6 +6,13 @@ contextBridge.exposeInMainWorld('novelReader',{
  translate:(o)=>ipcRenderer.invoke('translate:batch',o),
  translatorFetch:(url)=>ipcRenderer.invoke('translator:fetch',url),
  onTranslatorProgress:(cb)=>{const h=(_e,p)=>cb(p);ipcRenderer.on('translator:progress',h);return()=>ipcRenderer.removeListener('translator:progress',h)},
+ // The literature voices (electron/voices.cjs): the model downloaded once, run natively.
+ voicesModel:()=>ipcRenderer.invoke('voices:model'),
+ voicesInstall:(file)=>ipcRenderer.invoke('voices:install',file),
+ onVoicesProgress:(cb)=>{const h=(_e,p)=>cb(p);ipcRenderer.on('voices:progress',h);return()=>ipcRenderer.removeListener('voices:progress',h)},
+ voicesSynth:(o)=>ipcRenderer.invoke('voices:synth',o),
+ voicesRelease:()=>ipcRenderer.invoke('voices:release'),
+ voicesRemove:()=>ipcRenderer.invoke('voices:remove'),
  popularPlugin:(plugin,page,latest,genre)=>ipcRenderer.invoke('plugin:popular',{plugin,page,latest,genre}),
  pluginGenres:(plugin)=>ipcRenderer.invoke('plugin:genres',{plugin}),
  parseNovel:(plugin,path)=>ipcRenderer.invoke('plugin:parseNovel',{plugin,path}),

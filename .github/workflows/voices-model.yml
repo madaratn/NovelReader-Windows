@@ -1,0 +1,57 @@
+name: Literature voices files
+# The files of the literature voices (src/lib/voices/files.ts) in the "voices-model" release, made
+# from their public sources by scripts/voices-model/build.py: Kokoro-82M v1.0 as exported to ONNX and
+# quantized by thewh1teagle/kokoro-onnx (its files checked by SHA-256), misaki 0.7.4 and g2p_en 2.1.0
+# from PyPI (their wheels checked by SHA-256). Uploaded only when every file is the one the app
+# expects (same SHA-256), and only the files the release does not have yet: a file once published
+# never changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/voices-model/**
+      - .github/workflows/voices-model.yml
+permissions:
+  contents: write
+concurrency:
+  group: voices-model
+  cancel-in-progress: false
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Sources
+        run: |
+          set -e
+          mkdir -p /tmp/src && cd /tmp/src
+          for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do curl -sSfL -o "$f" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"; done
+          echo "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb  kokoro-v1.0.int8.onnx" | sha256sum -c -
+          echo "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin" | sha256sum -c -
+          pip download -q --no-deps -d . misaki==0.7.4 g2p_en==2.1.0
+          echo "f9cf1afc0a2c0e77dadf02ae8203d3a7c312ee67b235d3b658c08367919b17c1  misaki-0.7.4-py3-none-any.whl" | sha256sum -c -
+          echo "2a7aabf1fc7f270fcc3349881407988c9245173c2413debbe5432f4a4f31319f  g2p_en-2.1.0-py3-none-any.whl" | sha256sum -c -
+          # (The versions the files were first made with: the same bytes.)
+          pip install -q numpy==2.5.5 zstandard==0.26.0
+      - name: Build
+        run: python3 scripts/voices-model/build.py /tmp/src/kokoro-v1.0.int8.onnx /tmp/src/voices-v1.0.bin /tmp/src/misaki-0.7.4-py3-none-any.whl /tmp/src/g2p_en-2.1.0-py3-none-any.whl /tmp/out | tee /tmp/made.json
+      - name: The files the app expects
+        run: node scripts/voices-model/check.mjs /tmp/made.json src/lib/voices/files.ts
+      - name: Upload the new ones
+        run: |
+          set -e
+          gh release view voices-model -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create voices-model -R "$GITHUB_REPOSITORY" --target main --title "Literature voices files" --notes-file scripts/voices-model/release-notes.md --latest=false --prerelease
+          have=$(gh release view voices-model -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for f in /tmp/out/* scripts/voices-model/LICENSE-*.txt; do n=$(basename "$f"); if echo "$have" | grep -qxF "$n"; then echo "already there: $n"; else gh release upload voices-model "$f" -R "$GITHUB_REPOSITORY"; fi; done
+          gh release view voices-model -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|"\(.name) \(.size)"'

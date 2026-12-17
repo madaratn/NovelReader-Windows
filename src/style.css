@@ -370,6 +370,15 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .tts-opts select{max-width:220px;min-height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg-sunken);color:var(--text);font:inherit;font-size:var(--fs-sm)}
 .tts-check input{accent-color:var(--text-accent-strong)}
 .tts-err{width:100%;color:var(--text-danger)}
+.tts-listen,.tts-get{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.tts-get{background:var(--bg-accent);border-color:transparent;color:var(--on-accent);font-weight:600}
+.tts-listen:disabled{opacity:.5;cursor:default}
+/* The literature voices' download: what they are, the progress, a button. */
+.tts-lit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;width:100%;color:var(--text-3);font-size:var(--fs-xs)}
+.tts-lit small{flex:1 1 260px}
+small.tts-lit .linkbtn{color:var(--text-accent);text-decoration:underline}
+.tts-progress{flex:1 1 100%;height:6px;border-radius:3px;background:var(--bg-sunken);overflow:hidden}
+.tts-progress span{display:block;height:100%;background:var(--bg-accent);transition:width .3s}
 .tts-close{position:absolute;top:8px;right:10px;border:0;background:transparent;color:var(--text-3);font-size:var(--fs-2xl);cursor:pointer}
 .readerpage .readernav{margin-bottom:110px}
 .crash-detail{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-sunken);color:var(--text-2);font-size:var(--fs-sm)}.crash-detail .notice-text>span{font-family:ui-monospace,Consolas,monospace;font-size:var(--fs-sm)}

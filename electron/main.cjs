@@ -86,7 +86,8 @@ ipcMain.handle('translate:batch',async(_e,o)=>translator.translate(o||{}))
 // The offline translator's files (src/lib/offline-translate.ts), from this repo's release: the
 // page may not read GitHub's downloads (no CORS), so they come through here, with progress.
 // (Also the audio language listener's files, src/lib/listen.ts: same release rules, same reason.)
-const RELEASE_FILES=['https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/','https://github.com/madaratn/NovelReader-Windows/releases/download/listen-model/']
+// (And the literature voices' small files, src/lib/voices/files.ts; their model, electron/voices.cjs.)
+const RELEASE_FILES=['https://github.com/madaratn/NovelReader-Windows/releases/download/offline-translator/','https://github.com/madaratn/NovelReader-Windows/releases/download/listen-model/','https://github.com/madaratn/NovelReader-Windows/releases/download/voices-model/']
 ipcMain.handle('translator:fetch',async(e,url)=>{
  const base=typeof url==='string'?RELEASE_FILES.find(b=>url.startsWith(b)):null
  if(!base||!/^[\w.-]+$/.test(url.slice(base.length)))throw new Error('not an offline translator file')
@@ -345,6 +346,9 @@ ipcMain.handle('share:remote',plainErr((_e,text)=>engineShare.remote(text)))
 ipcMain.handle('share:setRemote',plainErr((_e,on)=>engineShare.setRemote(!!on)))
 app.whenReady().then(()=>{if(!SMOKE_TEST)engineShare.restore().catch(()=>{})})
 app.on('will-quit',()=>engineShare.stop())
+// The literature voices (electron/voices.cjs): their engine beside the app (resources/voice-engine).
+const voices=require('./voices.cjs').createVoices({app,ipcMain,engineDir:()=>app.isPackaged?path.join(process.resourcesPath,'voice-engine'):path.join(app.getAppPath(),'voice-engine')})
+app.on('will-quit',()=>voices.stop())
 ipcMain.handle('lnreader:import',plainErr(e=>lnImporter.importBackup(BrowserWindow.fromWebContents(e.sender))))
 // ---- Hardening ---------------------------------------------------------------------
 // The window only ever shows the app itself. Links inside chapters open in the

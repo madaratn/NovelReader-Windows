@@ -177,6 +177,19 @@ export function installAndroidBridge(version:string,ios=false){
   // A file the person saves (a novel exported as EPUB): where to is asked by the system.
   saveFile:async(o:{name:string,type:string,data:Uint8Array})=>{let b='';for(let i=0;i<o.data.length;i+=0x8000)b+=String.fromCharCode.apply(null,Array.from(o.data.subarray(i,i+0x8000)));const r=await files()?.save?.({name:o.name,type:o.type||'application/octet-stream',data:btoa(b)});return r?.ok?{ok:true,path:String(r.path||o.name)}:{ok:false,canceled:!!r?.canceled}},
   keepAwake:async(on:boolean)=>{await (window as any).Capacitor?.Plugins?.Player?.keepAwake?.({on:!!on});return !!on},
+  // The literature voices (VoicesPlugin.java): the model downloaded once into the app's files, run
+  // natively; the sound comes back as 16-bit samples in base64. While one reads, the app is kept
+  // going with the screen off (the read-aloud service of TtsPlugin.java, with its Stop button).
+  voicesModel:async()=>{const r=await (window as any).Capacitor?.Plugins?.Voices?.model?.();return{ready:!!r?.ready,engine:!!r?.engine}},
+  voicesInstall:async(file:{url:string,sha256:string,size:number})=>{const V=(window as any).Capacitor?.Plugins?.Voices;if(!V?.install)return{ok:false,error:'engine'};return V.install(file)},
+  onVoicesProgress:(cb:(p:{done:number})=>void)=>{let h:any=null,off=false;const V=(window as any).Capacitor?.Plugins?.Voices;if(!V?.addListener)return()=>{};Promise.resolve(V.addListener('progress',(p:any)=>cb(p))).then((x:any)=>{h=x;if(off)h?.remove?.()}).catch(()=>{});return()=>{off=true;h?.remove?.()}},
+  voicesSynth:async(o:{ids:number[],style:number[],speed:number})=>{
+   const r=await (window as any).Capacitor.Plugins.Voices.synth(o),bin=atob(String(r?.pcm||'')),n=bin.length>>1,out=new Float32Array(n)
+   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v&0x8000)v-=0x10000;out[i]=v/32768}
+   return out},
+  voicesRelease:async()=>{await (window as any).Capacitor?.Plugins?.Voices?.release?.()},
+  voicesRemove:async()=>{await (window as any).Capacitor?.Plugins?.Voices?.remove?.()},
+  readingHold:async(on:boolean)=>{await (window as any).Capacitor?.Plugins?.Tts?.hold?.({on:!!on})},
   // The screen's brightness while reading, for this app only (0.05 to 1; below 0: the phone's own again).
   screenBrightness:async(value:number)=>{await (window as any).Capacitor?.Plugins?.Player?.brightness?.({value:Number(value)})},
   // In a watch party: the screen stays on in the app, and the app keeps going out of it (PartyService.java),
