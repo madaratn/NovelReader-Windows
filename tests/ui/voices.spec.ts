@@ -19,21 +19,21 @@ const MODEL = 92361271
 const files = Object.fromEntries(Object.entries(standIns).map(([k, b]) => [k, { name: k + '.zst', size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex') }]))
 files.model = { name: 'kokoro.onnx', size: MODEL, sha256: '0'.repeat(64) }
 
-async function withVoices(page: Page, opts: { failInstall?: boolean } = {}) {
+async function withVoices(page: Page, opts: { failInstall?: boolean, noEngine?: boolean } = {}) {
   await page.route('https://voices.test/**', r => { const name = r.request().url().split('/').pop()!.replace(/\.zst$/, ''); const b = standIns[name]; return b ? r.fulfill({ status: 200, body: b }) : r.fulfill({ status: 404 }) })
-  await page.addInitScript(({ files, failInstall }) => {
+  await page.addInitScript(({ files, failInstall, noEngine }) => {
     const w = window as any
     w.__nrVoiceFiles = files; w.__nrVoiceBase = 'https://voices.test/'
     w.__synth = []; let ready = false
     w.__nrVoiceEngine = {
-      model: async () => ({ ready }),
+      model: async () => (noEngine ? { ready: false, engine: false } : { ready }),
       install: async (file: any, onBytes: (n: number) => void) => { for (let i = 1; i <= 4; i++) { await new Promise(r => setTimeout(r, 120)); onBytes(file.size * i / 4) } if (failInstall) throw new Error('HTTP 404'); ready = true },
       // About 0.25 s of a quiet tone per piece: the reading moves on quickly.
       synth: async (ids: number[], style: Float32Array, speed: number) => { w.__synth.push({ n: ids.length, speed, style: style.length }); await new Promise(r => setTimeout(r, 20)); const a = new Float32Array(Math.round(0.25 * 24000)); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i / 9) * 0.3; return a },
       remove: async () => { ready = false },
       release: () => {},
     }
-  }, { files, failInstall: !!opts.failInstall })
+  }, { files, failInstall: !!opts.failInstall, noEngine: !!opts.noEngine })
 }
 const reader = async (page: Page) => {
   await fakeSpeech(page)
@@ -104,4 +104,17 @@ test('without the voice engine (a system without it), the literature voices are 
   await reader(page)
   await expect(voice(page).locator('optgroup')).toHaveCount(1)
   await expect(voice(page).locator('optgroup')).toHaveAttribute('label', 'Voices of this device')
+})
+
+test('a phone whose processor the engine does not run on (32-bit) is not offered the voices, even one chosen before', async ({ page }) => {
+  await withVoices(page, { noEngine: true })
+  await page.addInitScript(() => localStorage.setItem('ttsPrefs', JSON.stringify({ voice: 'kokoro:bm_george' })))
+  await reader(page)
+  await expect(voice(page).locator('optgroup')).toHaveCount(1)
+  await expect(page.locator('.tts-lit')).toHaveCount(0)
+  await expect(page.locator('.tts-get')).toHaveCount(0)
+  // The device's voice reads instead.
+  await page.locator('.tts-play').click()
+  await expect.poll(() => page.evaluate(() => (window as any).__spoken.length)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => (window as any).__synth.length)).toBe(0)
 })

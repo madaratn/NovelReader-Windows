@@ -79,10 +79,19 @@ public class VoicesPlugin extends Plugin {
         return engine;
     }
 
+    /** The engine's library came with the app for this phone's processor: seen without loading it
+     *  (the reading panel asks each time it opens). (Libraries are unpacked: app/build.gradle.) */
+    private boolean libPresent() {
+        String d = getContext().getApplicationInfo().nativeLibraryDir;
+        return d != null && new File(d, "libonnxruntime.so").exists();
+    }
+
     @PluginMethod
     public void model(PluginCall call) {
         JSObject r = new JSObject();
-        boolean ok = engineLoads();
+        Boolean known;
+        synchronized (this) { known = engine; }
+        boolean ok = known != null ? known : (libPresent() || engineLoads());
         r.put("ready", ok && modelFile() != null);
         r.put("engine", ok);
         call.resolve(r);

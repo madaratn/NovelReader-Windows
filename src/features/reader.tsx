@@ -9,7 +9,7 @@ import{stayAwake}from'../lib/awake'
 import{VOICES,VOICE_PREFIX,voiceOf,styleFor,type Voice}from'../lib/voices/kokoro'
 import{Narrator}from'../lib/voices/speak'
 import{voicesState,installVoices,removeVoices,voicesUsable,g2pFor,styleTable,voiceBytes,type VoicesState}from'../lib/voices/files'
-import{engine}from'../lib/voices/engine'
+import{engine,engineWorks,engineKnown}from'../lib/voices/engine'
 import{onMobileData}from'../lib/data-saver'
 
 // ---- Novel reader preferences ---------------------------------------------
@@ -149,7 +149,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
   idxRef.current=i;setIdx(i);mark(i);markActivity()
   if(!revealPaged(els[i]))els[i].scrollIntoView({block:'center',behavior:'smooth'})
   // A literature voice: the narrator reads the paragraph, and makes the next one meanwhile.
-  const lit=voiceOf(prefsRef.current.voice)
+  const lit=engineKnown()===false?null:voiceOf(prefsRef.current.voice)
   if(lit){
    window.speechSynthesis?.cancel()
    const tok=++token.current,n=getNarrator()
@@ -172,7 +172,9 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  const hasNextRef=useRef(hasNext),onNextRef=useRef(onNext);hasNextRef.current=hasNext;onNextRef.current=onNext
  // Android: "Stop" pressed on the reading notification.
  useEffect(()=>{const stop=()=>{playingRef.current=false;setPlaying(false);token.current++;narrator?.cancel();holding=false;setWordHighlight(null)};window.addEventListener('nr-tts-stop',stop);return()=>window.removeEventListener('nr-tts-stop',stop)},[])
- const vstate=useVoicesState(),lit=voiceOf(prefs.voice),litReady=vstate.phase==='ready',hasEngine=!!engine()
+ const[hasEngine,setHasEngine]=useState(()=>engineKnown()??!!engine())
+ useEffect(()=>{let live=true;engineWorks().then(ok=>{if(live)setHasEngine(ok)});return()=>{live=false}},[])
+ const vstate=useVoicesState(),lit=hasEngine?voiceOf(prefs.voice):null,litReady=vstate.phase==='ready'
  const play=async()=>{
   if(!supported)return;setErr('')
   if(lit&&!(await voicesUsable())){setErr(t('Download the literature voices first, or choose another voice.'));return}

@@ -4,7 +4,8 @@
 // style and a speed (lib/voices/kokoro.ts) and gets the sound back, 24 000 samples a second.
 // (UI tests give a stand-in: window.__nrVoiceEngine.)
 export type Engine={
- model():Promise<{ready:boolean}>
+ /** ready: the model is there and the engine runs; engine: false where it cannot run (32-bit phones). */
+ model():Promise<{ready:boolean,engine?:boolean}>
  install(file:{url:string,sha256:string,size:number},onBytes:(n:number)=>void):Promise<void>
  synth(ids:number[],style:Float32Array,speed:number):Promise<Float32Array>
  remove():Promise<void>
@@ -16,7 +17,7 @@ export function engine():Engine|null{
  const nr=(globalThis as any).novelReader
  if(typeof nr?.voicesSynth!=='function')return null
  return{
-  model:async()=>{const r=await nr.voicesModel();return{ready:!!r?.ready}},
+  model:async()=>{const r=await nr.voicesModel();return{ready:!!r?.ready,engine:r?.engine!==false}},
   install:async(file,onBytes)=>{
    const off=nr.onVoicesProgress?.((p:any)=>onBytes(Number(p?.done)||0))
    try{const r=await nr.voicesInstall(file);if(!r?.ok)throw new Error(r?.error||'the download failed')}
@@ -25,3 +26,13 @@ export function engine():Engine|null{
   remove:async()=>{await nr.voicesRemove?.()},
   release:()=>{try{nr.voicesRelease?.()}catch{}},
  }}
+
+// Whether the engine runs here, asked once: the phone app has it for 64-bit ARM phones only, and a
+// phone without it is not offered the voices (rather than a download that could not be used).
+let works:Promise<boolean>|null=null,known:boolean|undefined
+export function engineWorks():Promise<boolean>{
+ return works??=(async()=>{
+  const e=engine();if(!e)return known=false
+  try{return known=(await e.model()).engine!==false}
+  catch{works=null;return true}})()} // (asked again next time; the download would say what is wrong)
+export const engineKnown=()=>known
