@@ -91,6 +91,11 @@ jobs:
           v=$(node -p "require('../package.json').version")
           mkdir -p ../release
           cp app/build/outputs/apk/release/app-release.apk "../release/NovelReader-$v.apk"
+          # The same app with the voices' engine for x86_64 too, for the emulator of the checks
+          # (the phones' APK has it for 64-bit ARM only: see app/build.gradle).
+          ./gradlew --no-daemon --init-script ci/mirror.init.gradle assembleRelease -PvoicesEngineX86
+          mkdir -p ../check
+          cp app/build/outputs/apk/release/app-release.apk "../check/NovelReader-$v.apk"
       - name: Check the APK (signature, interface inside)
         env:
           PRIVATE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
@@ -101,6 +106,11 @@ jobs:
         run: |
           apk=$(ls release/*.apk)
           unzip -l "$apk" | grep -E "assets/public/index.html|assets/capacitor.config.json"
+          # The literature voices' engine: for 64-bit ARM phones, and only them.
+          unzip -l "$apk" | grep -E "lib/arm64-v8a/libonnxruntime(4j_jni)?\.so" | wc -l | grep -qx 2 || { echo "::error::The voices' engine is missing for 64-bit phones"; exit 1; }
+          if unzip -l "$apk" | grep -qE "lib/(x86|x86_64|armeabi-v7a)/libonnxruntime"; then echo "::error::The voices' engine is in the APK for other processors too"; exit 1; fi
+          unzip -l check/*.apk | grep -qE "lib/x86_64/libonnxruntime\.so" || { echo "::error::The emulator's APK has no voices' engine for x86_64"; exit 1; }
+          ls -la "$apk" check/*.apk
           certs=$("$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$apk")
           echo "$certs" | head -3
           if [ "$PRIVATE_KEY" = "true" ] && ! echo "$certs" | grep -q "certificate SHA-256 digest: $RELEASE_CERT"; then
@@ -110,6 +120,11 @@ jobs:
         with:
           name: NovelReader-Android
           path: release/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovelReader-Android-check
+          path: check/*.apk
           if-no-files-found: error
 
   # Installs the APK on an emulator, opens it and checks that the interface shows
@@ -130,9 +145,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # (The APK built with the voices' engine for x86_64 as well, the emulator's processor: the same
+      # app as the phones' one, which has it for 64-bit ARM only.)
       - uses: actions/download-artifact@v4
         with:
-          name: NovelReader-Android
+          name: NovelReader-Android-check
       - name: Fake Cloudflare-protected site (for the emulator)
         run: nohup python3 scripts/fake-cloudflare.py >/dev/null 2>&1 &
       - name: Allow the emulator to use KVM
@@ -180,7 +197,8 @@ jobs:
           done
           echo "::warning::The screenshot could not be published to $BR"
 
-  # Only publish the APK once the exact artifact has passed the emulator smoke test.
+  # Only publish the APK once the emulator smoke test has passed. (The emulator runs its twin from the
+  # same build, which adds only the voices' engine for x86_64: the phones' APK has it for 64-bit ARM.)
   # A failed startup blocks distribution instead of uploading a broken release.
   publish:
     needs: [apk, smoke]

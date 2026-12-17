@@ -968,6 +968,40 @@ test('Android: read aloud uses the phone voices (paragraph after paragraph, word
   expect(r.cancels).toBe(1); expect(r.stopped).toBe(1)
 })
 
+test('Android: the literature voices go through the phone\'s engine (model, download with progress, speech back as samples, kept going)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any, listeners: any[] = []
+    w.__voices = { installs: [] as any[], synth: [] as any[], hold: [] as boolean[] }
+    // 0, half, minus half, full scale: 16-bit little-endian, in base64.
+    const pcm = btoa(String.fromCharCode(0, 0, 0x00, 0x40, 0x00, 0xc0, 0xff, 0x7f))
+    w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}),
+      Voices: { addListener: (_n: string, f: any) => { listeners.push(f); return { remove() {} } },
+        model: async () => ({ ready: w.__voices.installs.length > 0, engine: true }),
+        install: async (o: any) => { w.__voices.installs.push(o); listeners.forEach(f => f({ done: 1000 })); return { ok: true } },
+        synth: async (o: any) => { w.__voices.synth.push(o); return { pcm, rate: 24000 } } },
+      Tts: { addListener: () => ({ remove() {} }), voices: async () => ({ ready: true, voices: [] }), hold: async (o: any) => { w.__voices.hold.push(o.on) } } }
+  })
+  await page.goto('/')
+  const r = await page.evaluate(async () => {
+    const nr = (window as any).novelReader, w = window as any, progress: number[] = []
+    const before = await nr.voicesModel()
+    const off = nr.onVoicesProgress((p: any) => progress.push(p.done))
+    const done = await nr.voicesInstall({ url: 'https://github.com/madaratn/NovelReader-Windows/releases/download/voices-model/kokoro-v1.0.int8.onnx', sha256: 'a'.repeat(64), size: 5 })
+    off()
+    const after = await nr.voicesModel()
+    const audio = await nr.voicesSynth({ ids: [50, 83], style: Array(256).fill(0.1), speed: 1.25 })
+    await nr.readingHold(true)
+    return { before, done, after, progress, audio: Array.from(audio as Float32Array), isFloat: audio instanceof Float32Array, synth: w.__voices.synth[0], hold: w.__voices.hold }
+  })
+  expect(r.before).toEqual({ ready: false, engine: true })
+  expect(r.done).toEqual({ ok: true }); expect(r.progress).toEqual([1000])
+  expect(r.after).toEqual({ ready: true, engine: true })
+  expect(r.isFloat).toBe(true)
+  expect(r.audio).toEqual([0, 0.5, -0.5, 32767 / 32768])
+  expect(r.synth).toMatchObject({ ids: [50, 83], speed: 1.25 }); expect(r.synth.style).toHaveLength(256)
+  expect(r.hold).toEqual([true])
+})
+
 test('Android: videos stored on the phone (a folder chosen once, files listed and played)', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any

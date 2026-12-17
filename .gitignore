@@ -9,3 +9,5 @@ playwright-report/
 dist-android/
 android/engine/vendor/
 android/engine/build/
+# The literature voices' engine (npm run prepare:voice-engine)
+/voice-engine/

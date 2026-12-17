@@ -33,6 +33,15 @@ android {
     }
     // Libraries of the video engine ship the same notice files.
     packagingOptions {
+        // The literature voices' engine (onnxruntime-android, VoicesPlugin.java): kept compressed in
+        // the APK, for 64-bit ARM phones only (a 32-bit one could not make speech fast enough, and
+        // each processor kind adds 8 MB to every update). The emulator of the checks (x86_64) gets
+        // its own with -PvoicesEngineX86 (.github/workflows/build-android.yml).
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += ['lib/armeabi-v7a/libonnxruntime*.so', 'lib/x86/libonnxruntime*.so']
+            if (!project.hasProperty('voicesEngineX86')) excludes += ['lib/x86_64/libonnxruntime*.so']
+        }
         resources {
             excludes += ['META-INF/INDEX.LIST', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*',
                          'META-INF/*.version', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/io.netty.versions.properties']
@@ -62,6 +71,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation project(':engine')
     implementation 'androidx.work:work-runtime:2.9.1'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
     testImplementation 'org.json:json:20240303'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
