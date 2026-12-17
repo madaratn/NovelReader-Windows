@@ -6,7 +6,7 @@
 import{decompress}from'fzstd'
 import{G2P,type Lexicon}from'./g2p'
 import{weightsOf,makeFallback}from'./fallback'
-import{styleTableOk}from'./kokoro'
+import{styleTableOk,styleFor,pieces,VOICES,SAMPLE_RATE}from'./kokoro'
 import{engine}from'./engine'
 
 export const VOICE_FILES='https://github.com/madaratn/NovelReader-Windows/releases/download/voices-model/'
@@ -116,3 +116,14 @@ export const styleTable=():Promise<Uint16Array>=>once('styles',async()=>{
  const b0=await kept(files().styles),b=b0.byteOffset%2?b0.slice():b0,t=new Uint16Array(b.buffer,b.byteOffset,b.byteLength/2)
  if(!styleTableOk(t))throw new Error('the voices file is not the expected one')
  return t})
+
+// For the check on a real phone (scripts/android-smoke.cjs): the files downloaded as the reader does,
+// then a sentence made into speech by the whole chain (pronunciation, styles, engine), not played.
+;(globalThis as any).__nrVoicesInstall=async()=>{await installVoices();const s=voicesState();if(s.phase!=='ready')throw new Error(s.error||s.phase)}
+;(globalThis as any).__nrVoicesSay=async(text:string,id:string)=>{
+ const i=VOICES.findIndex(v=>v.id===id),e=engine()
+ if(i<0||!e)throw new Error(e?'no such voice':'engine')
+ const ph=(await g2pFor(VOICES[i].british)).phonemize(text),table=await styleTable(),list=pieces(ph)
+ let samples=0,peak=0,finite=true
+ for(const p of list){const a=await e.synth(p.ids,styleFor(table,i,p.ids.length),1);samples+=a.length;for(const x of a){if(!Number.isFinite(x))finite=false;else if(Math.abs(x)>peak)peak=Math.abs(x)}}
+ return{phonemes:ph.phonemes,pieces:list.length,seconds:+(samples/SAMPLE_RATE).toFixed(2),peak:+peak.toFixed(3),finite}}

@@ -95,6 +95,16 @@ async function connect() {
       const t2 = Date.now()
       voices.speech = await evaluate(async () => { const a = await window.novelReader.voicesSynth({ ids: [50, 83, 54, 156, 31, 3, 16, 157, 25, 16, 72, 55, 16, 50, 156, 69, 123, 62, 4], style: Array(256).fill(0.05), speed: 1 }); let peak = 0; for (const v of a) peak = Math.max(peak, Math.abs(v)); return { seconds: +(a.length / 24000).toFixed(2), peak: +peak.toFixed(3) } })
       voices.speechMs = Date.now() - t2
+      // The reader's own way: its files downloaded by the page (the app's HTTP, kept in the page's
+      // storage), then a sentence through the whole chain with a real voice.
+      voices.page = await Promise.race([sleep(240000).then(() => ({ ok: false, error: 'no answer in 240 s' })), evaluate(async () => {
+        const t0 = Date.now()
+        try {
+          await window.__nrVoicesInstall()
+          const t1 = Date.now(), r = await window.__nrVoicesSay('"Who goes there?" asked the old knight, raising his lantern toward the gate.', 'bm_george')
+          return { ok: true, ...r, download: Math.round((t1 - t0) / 100) / 10, ms: Date.now() - t1 }
+        } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 100) / 10 } }
+      })])
     }
   } catch (e) { voices.error = String(e && e.message || e).slice(0, 300) }
   console.log('literature voices:', JSON.stringify(voices))
@@ -777,6 +787,9 @@ async function connect() {
   // (No microphone on some emulators is not the app's doing; a refusal is: the permission is missing or not passed on.)
   if (!party.mic || !party.mic.declared || /NotAllowed|Permission/i.test(String(party.mic.error || ''))) { console.error('The voice channel cannot get the microphone on Android'); process.exit(1) }
   if (!voices.model || !voices.model.engine || voices.error || voices.published && !(voices.ready && voices.speech && voices.speech.seconds > 0.5 && voices.speech.peak > 0.01)) { console.error('The literature voices do not work on Android: ' + JSON.stringify(voices)); process.exit(1) }
+  const said = voices.page
+  if (said && !said.ok && /HTTP|fetch|network/i.test(said.error || '')) console.log('::warning::The literature voices\' files could not be downloaded by the page on the emulator: ' + said.error)
+  else if (said && !(said.ok && said.finite && said.seconds > 2 && said.peak > 0.01 && /nˈIt/.test(said.phonemes))) { console.error('The literature voices do not read on Android: ' + JSON.stringify(said)); process.exit(1) }
   if (!reading.brightness || reading.brightness.error || reading.brightness.on !== '0.5' || reading.brightness.off === '0.5') { console.error('The reading brightness cannot be set on Android: ' + JSON.stringify(reading.brightness)); process.exit(1) }
   if (!party.alive || !party.alive.on || !party.alive.off) { console.error('A watch party does not keep the app going out of sight on Android: ' + JSON.stringify(party.alive)); process.exit(1) }
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
