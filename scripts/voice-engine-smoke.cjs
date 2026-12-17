@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('cry
 const SRC='https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx'
 const SHA='6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb'
 ;(async()=>{
- const dir=path.join(process.argv[2],'voice-engine')
+ const dir=path.resolve(process.argv[2],'voice-engine')
  console.log('voice engine files:',fs.readdirSync(dir).join(', '))
  let model=process.argv[3]
  if(!model){
