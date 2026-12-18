@@ -1,0 +1,121 @@
+{
+ "ok": 4,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":0,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeXin",
+   "version": "14.33",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 5
+  },
+  {
+   "name": "LMAnime",
+   "version": "14.31",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Magic Chef Of Ice And Fire\")",
+    "156 episodes",
+    "6 links",
+    "HLS playlist 200 255653 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "7296222662412524790",
+    "sourceName": "LMAnime",
+    "url": "/the-magic-chef-of-ice-and-fire/",
+    "title": "The Magic Chef Of Ice And Fire",
+    "episodes": 156
+   },
+   "seconds": 5
+  },
+  {
+   "name": "AnimeKhor",
+   "version": "14.31",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"Renegade Immortal\")",
+    "169 episodes",
+    "11 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "2156984402743841841",
+    "sourceName": "AnimeKhor",
+    "url": "/anime/renegade-immortal/",
+    "title": "Renegade Immortal",
+    "episodes": 169
+   },
+   "seconds": 107
+  },
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi request timed out after 117 s (/api/v1/anime/8542735178285060053/popular)"
+   ],
+   "seconds": 117
+  },
+  {
+   "name": "4KHDHub",
+   "version": "16.1",
+   "steps": [
+    "installed (1 source)",
+    "popular 18 (\"Dark\")",
+    "10 episodes",
+    "9 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "3182148692117841976",
+    "sourceName": "4KHDHub",
+    "url": "/dark-series-8713/",
+    "title": "Dark",
+    "episodes": 10
+   },
+   "seconds": 28
+  },
+  {
+   "name": "NetMovie",
+   "version": "16.2",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Doctor On Duty Part2\")",
+    "1 episodes",
+    "3 links",
+    "video bytes 200 122762 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "8915758360368909138",
+    "sourceName": "NetMovie",
+    "url": "2595",
+    "title": "The Doctor On Duty Part2",
+    "episodes": 1
+   },
+   "seconds": 3
+  },
+  {
+   "name": "StreamingCommunity",
+   "version": "16.26",
+   "steps": [
+    "installed (4 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Pending Cloudflare challenge at https://streamingunity.day/en/browse/top10?type=movie\"}"
+   ],
+   "seconds": 111
+  }
+ ]
+}
