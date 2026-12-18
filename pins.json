@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-17T06:35:28.518Z",
+ "at": "2026-12-18T13:20:22.029Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -780,6 +780,9 @@
   "english/readfrom.js": [
    "3c2195e39dcadec398967626b81f36204cace460c7c7c388e3053096abb5fbf3"
   ],
+  "english/readhive.js": [
+   "448a1a15d1ab528e89b8ea4628c7a87e8cc5c4499c3c8549c43096a8f677c295"
+  ],
   "english/readingpia.js": [
    "29fd29fa5ce0664984679e823898d4f5bd5ab96687fc681fb55ce638a6d54337"
   ],
@@ -869,6 +872,9 @@
   ],
   "english/wtrlab.js": [
    "1ca149cee213de291e7043b8c1d10cb865da8518a24d90ec6c0173abbb983c0d"
+  ],
+  "english/wuxiaclick.js": [
+   "6c0ce44d665d593d8a0d07feb6616a97a8c89872ad2b2403dd4505fcdd9fc734"
   ],
   "english/wuxiaworld.js": [
    "89da31dc720b84543e95304465967dfe5f336eb83e963298fdf1e48500824244"
@@ -1150,6 +1156,9 @@
    "11734890fce4ba8e9c0e11473523fa61bf6c6a51962a959eef679eb938968f2f",
    "a74ebd84430f502955e8cda07ffc4c364916e6c56e0c88e53c8db99b0518f896"
   ],
+  "spanish/devilnovels.js": [
+   "4afa186947967609acdd8ea711b629b41f8a837c4fd96d20264dc586dae2a28f"
+  ],
   "spanish/hasutl.js": [
    "5dc757580271026bbbb1a84ddec85e0a5fcc2df74e0f147b71a818381ee615b9"
   ],
@@ -1290,30 +1299,5 @@
    "fd8b6ada2eb24995065606a77da2a795a8585b74061d674e618c082c0f1b4455"
   ]
  },
- "wait": {
-  "english/readhive.js": {
-   "h": "448a1a15d1ab528e89b8ea4628c7a87e8cc5c4499c3c8549c43096a8f677c295",
-   "since": "2026-12-11T06:09:15.519Z",
-   "until": "2026-12-18T06:09:15.519Z",
-   "why": [
-    "uses XMLHttpRequest"
-   ]
-  },
-  "english/wuxiaclick.js": {
-   "h": "6c0ce44d665d593d8a0d07feb6616a97a8c89872ad2b2403dd4505fcdd9fc734",
-   "since": "2026-12-11T06:09:15.519Z",
-   "until": "2026-12-18T06:09:15.519Z",
-   "why": [
-    "address cdn.wuxiaworld.eu"
-   ]
-  },
-  "spanish/devilnovels.js": {
-   "h": "4afa186947967609acdd8ea711b629b41f8a837c4fd96d20264dc586dae2a28f",
-   "since": "2026-12-11T06:09:15.519Z",
-   "until": "2026-12-18T06:09:15.519Z",
-   "why": [
-    "uses XMLHttpRequest"
-   ]
-  }
- }
+ "wait": {}
 }
