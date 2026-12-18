@@ -360,11 +360,34 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .readerpage .tts-toggle.on{border-color:var(--r-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--r-accent) 35%,transparent)}
 .readercontent.tts-on h1,.readercontent.tts-on p,.readercontent.tts-on li,.readercontent.tts-on blockquote{cursor:pointer}
 .readercontent .tts-current{background:color-mix(in srgb,var(--r-accent) 18%,transparent);border-radius:6px;box-shadow:0 0 0 6px color-mix(in srgb,var(--r-accent) 18%,transparent);transition:background .2s}
-.tts-panel{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;width:min(760px,calc(100vw - 32px));display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 44px 12px 16px;background:var(--bg-surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 16px 48px rgba(0,0,0,.45);font-family:var(--font-ui);font-size:var(--fs-md)}
-.tts-main{display:flex;align-items:center;gap:8px}
-.tts-btn{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:50%;background:var(--bg-raised);color:var(--text);font-size:var(--fs-md);cursor:pointer}
+.tts-panel{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;width:min(760px,calc(100vw - 32px));display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 12px 12px 16px;background:var(--bg-surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 16px 48px rgba(0,0,0,.45);font-family:var(--font-ui);font-size:var(--fs-md)}
+.tts-main{display:flex;align-items:center;gap:8px;flex:1 1 100%;min-width:0}
+.tts-btn{position:relative;width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:50%;background:var(--bg-raised);color:var(--text);font-size:var(--fs-md);cursor:pointer}
 .tts-btn.tts-play{width:48px;height:48px;background:var(--bg-accent);border-color:var(--line-accent-solid);color:var(--on-accent);font-size:var(--fs-lg)}
-.tts-pos{color:var(--text-3);margin-left:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tts-pos{color:var(--text-3);margin-left:6px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* A literature voice being prepared: a ring turns around the play button. */
+.tts-play.busy::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--text-accent-strong);animation:tts-spin .9s linear infinite}
+@keyframes tts-spin{to{transform:rotate(360deg)}}
+.tts-pos-short{display:none;color:var(--text-3);margin-left:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Fold and close, at the end of the first row. */
+.tts-win{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none}
+.tts-fold,.tts-close{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text-3);cursor:pointer}
+.tts-fold:hover,.tts-close:hover{background:var(--bg-raised);color:var(--text)}
+/* Folded: one row that keeps reading, with the chapter's progress along its foot. */
+.tts-panel.tts-mini{width:auto;min-width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);padding:6px 8px 9px;row-gap:2px;overflow:hidden}
+.tts-mini-err{flex:1 1 100%;margin:0 6px 2px;font-size:var(--fs-xs)}
+.tts-mini .tts-main{gap:6px}
+.tts-mini .tts-btn{width:36px;height:36px}
+.tts-mini .tts-btn.tts-play{width:40px;height:40px}
+.tts-mini .tts-pos{flex:1 1 auto}
+.tts-mini .tts-sleep{display:inline-flex;align-items:center;gap:4px;margin:0 2px;font-size:var(--fs-xs);white-space:nowrap}
+.tts-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--bg-sunken)}
+.tts-line span{display:block;height:100%;background:var(--bg-accent);transition:width .3s}
+.tts-panel:not(.tts-mini) .tts-opts{animation:tts-unfold .16s ease-out}
+@keyframes tts-unfold{from{opacity:0;transform:translateY(4px)}}
+/* While it is open, the end of the chapter scrolls above it, and what is read is centred above it. */
+html.tts-open{scroll-padding-bottom:var(--tts-space,0px)}
+html.tts-open .readerpage:not(.flow-pages){padding-bottom:max(60px,var(--tts-space,0px))}
 .tts-opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .tts-opts label{display:flex;align-items:center;gap:6px;color:var(--text-3);font-size:var(--fs-sm)}
 .tts-opts select{max-width:220px;min-height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg-sunken);color:var(--text);font:inherit;font-size:var(--fs-sm)}
@@ -379,7 +402,6 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 small.tts-lit .linkbtn{color:var(--text-accent);text-decoration:underline}
 .tts-progress{flex:1 1 100%;height:6px;border-radius:3px;background:var(--bg-sunken);overflow:hidden}
 .tts-progress span{display:block;height:100%;background:var(--bg-accent);transition:width .3s}
-.tts-close{position:absolute;top:8px;right:10px;border:0;background:transparent;color:var(--text-3);font-size:var(--fs-2xl);cursor:pointer}
 .readerpage .readernav{margin-bottom:110px}
 .crash-detail{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-sunken);color:var(--text-2);font-size:var(--fs-sm)}.crash-detail .notice-text>span{font-family:ui-monospace,Consolas,monospace;font-size:var(--fs-sm)}
 
@@ -1917,7 +1939,7 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.5;cursor:defau
 /* Narrow by nature (an icon, one or two letters): as wide as a finger. Buttons with a
    label keep the width of that label: a min-width on every button would let a crowded
    row squeeze them under their text. */
-.app.phone .more-btn,.app.phone .player-trackbar .player-more .more-btn,.app.phone button:has(>svg:only-child),.app.phone button:has(>.glyph:only-child),.app.phone .anime-toast button,.app.phone .tts-btn,.app.phone .tts-close,.app.phone .findbar button,.app.phone .iconbtn{min-width:44px}
+.app.phone .more-btn,.app.phone .player-trackbar .player-more .more-btn,.app.phone button:has(>svg:only-child),.app.phone button:has(>.glyph:only-child),.app.phone .anime-toast button,.app.phone .tts-btn,.app.phone .tts-close,.app.phone .tts-fold,.app.phone .findbar button,.app.phone .iconbtn{min-width:44px}
 .app.phone .more-pop>button{min-height:44px}
 /* (When the page moves to show a menu, it stops above the bottom bar.) */
 .app.phone .more-pop{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -2673,3 +2695,20 @@ main header.settings-section-head{display:block;margin-bottom:14px}
 .app.phone .episodecell .episodecard.rich.no-thumb,html.android .episodecell .episodecard.rich.no-thumb{grid-template-columns:42px minmax(0,1fr);grid-template-areas:"badge title" "ov ov"}
 .app.phone .episodecard.rich .ep-thumb,html.android .episodecard.rich .ep-thumb{width:112px}
 .app.phone .episodecard.rich .episodetitle,html.android .episodecard.rich .episodetitle{text-align:start;-webkit-line-clamp:1}
+/* Read aloud on a phone: the paragraph as "3 / 41", fold and close as big as the other buttons, the
+   options in two columns (speed and sleep timer side by side). */
+.app.phone .tts-pos-long{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.app.phone .tts-pos-short{display:inline}
+.app.phone .tts-fold,.app.phone .tts-close{width:44px;height:44px}
+.app.phone .tts-mini .tts-btn{width:44px;height:44px}
+.app.phone .tts-mini .tts-btn.tts-play{width:46px;height:46px}
+.app.phone .tts-opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;width:100%}
+.app.phone .tts-opts>label{min-width:0}
+.app.phone .tts-opts>.tts-speed,.app.phone .tts-opts>.tts-sleepset{flex-direction:column;align-items:stretch;gap:2px}
+.app.phone .tts-opts select{max-width:none;width:100%;min-width:0}
+.app.phone .tts-speed{order:1}
+.app.phone .tts-sleepset{order:2}
+.app.phone .tts-voice{order:3;grid-column:1/-1}
+.app.phone .tts-voice select{flex:1}
+.app.phone .tts-opts>.tts-listen{order:4;grid-column:1/-1;justify-self:start}
+.app.phone .tts-opts>.tts-check{order:5;align-items:center;line-height:1.25}

@@ -1,3 +1,13 @@
+## NovelReader 0.84.1
+
+- **La barre de lecture à voix haute se replie.** Le bouton ⌄ la réduit à une seule ligne, sans couper la lecture : lecture/pause, paragraphe précédent et suivant, où tu en es, et un fin trait qui avance avec le chapitre. Le bouton ⌃ ramène les réglages. La barre se rouvre comme tu l'as laissée.
+- Repliée, elle dit en entier ce qui ne va pas, sur sa propre ligne, et affiche la minuterie si tu en as mis une. Quand une voix de littérature se prépare, un cercle tourne autour du bouton lecture.
+- Sur téléphone, la barre ouverte prend moins de place : la vitesse et la minuterie sont côte à côte, les deux cases aussi.
+- La fin du chapitre ne se cache plus derrière la barre, et le paragraphe lu reste visible au-dessus d'elle.
+- Sur Android, l'astuce sur les voix de Windows n'apparaît plus.
+
+---
+
 ## NovelReader 0.84.0
 
 - **Voix de littérature (anglais).** La lecture à voix haute a 10 nouvelles voix de narrateur, américaines et britanniques, femmes et hommes : Heart, Bella, Emma, Isabella, Michael, Fenrir, Puck, George, Fable et Lewis. Elles lisent comme un livre audio. Elles sont créées sur ton appareil, sans Internet une fois téléchargées (environ 100 Mo, une seule fois). Choisis-en une en haut de la liste des voix ; « Écouter » te la fait entendre avant.
