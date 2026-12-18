@@ -1430,3 +1430,49 @@ test('Android: Google refuses: the phone offers its offline translator, picks th
   await expect(page.locator('.readercontent p').first()).toHaveText('PHONE TEXT OF /C/1')
   expect(fetched.sort()).toEqual(['phone-model.zst', 'phone-vocab.zst', 'w.zst'])
 })
+
+test('Android: the read-aloud panel fits the phone, folds into one row that keeps reading, and says what is wrong in full', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any
+    w.__tts = { spoken: [] as any[] }
+    w.Capacitor.Plugins = { ...(w.Capacitor.Plugins || {}), Tts: {
+      addListener: () => ({ remove() {} }),
+      voices: async () => ({ ready: true, voices: [{ voiceURI: 'en-us-x-sfg-local', name: 'English (United States)', lang: 'en-US', localService: true }] }),
+      speak: async (o: any) => { w.__tts.spoken.push(o) }, cancel: async () => {}, hold: async () => {} },
+      Voices: { model: async () => ({ ready: false, engine: true }), addListener: () => ({ remove() {} }) } }
+  })
+  await addShadowSlave(page)
+  await openChapter(page)
+  await page.locator('.tts-toggle').tap()
+  const panel = page.locator('.tts-panel')
+  // The phone's panel: the paragraph as "1 / 2" (said in full to a screen reader), no Windows tip,
+  // the literature voices' tip instead, everything inside the screen.
+  await expect(page.locator('.tts-pos-short')).toHaveText('1 / 2')
+  await expect(page.locator('.tts-pos')).toHaveText('Paragraph 1 of 2')
+  await expect(panel).not.toContainText('Windows')
+  await expect(panel).toContainText('literature voices')
+  const full = (await panel.boundingBox())!
+  expect(full.x).toBeGreaterThanOrEqual(0)
+  expect(full.x + full.width).toBeLessThanOrEqual(412)
+  expect(full.height).toBeLessThan(340)
+  // Folded: one row, big enough buttons, still reading.
+  await page.locator('.tts-play').tap()
+  await expect.poll(() => page.evaluate(() => (window as any).__tts.spoken.length)).toBeGreaterThan(0)
+  await page.locator('.tts-fold').tap()
+  const mini = (await panel.boundingBox())!
+  expect(mini.height).toBeLessThan(70)
+  expect(mini.x + mini.width).toBeLessThanOrEqual(412)
+  for (const b of await panel.locator('button').all()) { const r = (await b.boundingBox())!; expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44) }
+  await expect(page.locator('.tts-play')).toHaveAttribute('aria-label', 'Pause')
+  // A literature voice not downloaded yet: the bar says so on a line of its own, not cut.
+  await page.locator('.tts-play').tap()
+  await page.evaluate(() => localStorage.setItem('ttsPrefs', JSON.stringify({ voice: 'kokoro:bm_george' })))
+  await page.locator('.tts-close').tap()
+  await page.locator('.tts-toggle').tap()
+  await expect(panel).toHaveClass(/tts-mini/)
+  await page.locator('.tts-play').tap()
+  const err = page.locator('.tts-mini-err')
+  await expect(err).toContainText('literature voices')
+  expect(await err.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
+  expect((await panel.boundingBox())!.y + (await panel.boundingBox())!.height).toBeLessThanOrEqual(915)
+})
