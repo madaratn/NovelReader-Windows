@@ -50,6 +50,7 @@ export const ICONS:Record<string,string>={autoscroll:'M4 6h10M4 10h10M4 14h7M18 
  disc:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
  pen:'M4 20l1.2-4.8L15.8 4.6l3.6 3.6L8.8 18.8z',
  chevdown:'M6 9l6 6 6-6',
+ chevup:'M6 15l6-6 6 6',
  x:'M6 6l12 12M18 6 6 18',
  calendar:'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 12h2M14 12h2M8 16h2',
  swap:'M4 8h13M14 4l4 4-4 4M20 16H7M10 12l-4 4 4 4',

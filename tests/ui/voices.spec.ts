@@ -125,7 +125,9 @@ test('the first time a literature voice reads, it says it is being prepared, unt
   await expect(page.locator('.tts-lit .linkbtn')).toBeVisible()
   await page.locator('.tts-play').click()
   await expect(page.locator('.tts-prep')).toHaveText('Preparing the voice…')
+  await expect(page.locator('.tts-play')).toHaveClass(/busy/) // (a ring turns around it: also on the folded bar)
   await expect(page.locator('.tts-prep')).toHaveCount(0, { timeout: 8000 })
+  await expect(page.locator('.tts-play')).not.toHaveClass(/busy/)
   // Then the next paragraphs, made ahead, start without it.
   await expect.poll(() => page.evaluate(() => (window as any).__synth.length), { timeout: 8000 }).toBeGreaterThan(3)
   await expect(page.locator('.tts-prep')).toHaveCount(0)

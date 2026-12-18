@@ -143,7 +143,7 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  const stopForSleep=()=>{unprepare();playingRef.current=false;setPlaying(false);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);setWordHighlight(null);setSleep('off');setErr(t('Sleep timer: reading stopped.'))}
  useEffect(()=>{if(!/^\d+$/.test(sleep)){setSleepLeft(0);return}sleepAt.current=Date.now()+Number(sleep)*60000;const tick=()=>{const left=sleepAt.current-Date.now();if(left<=0){stopForSleep();return}setSleepLeft(Math.ceil(left/60000))};tick();const iv=setInterval(tick,5000);return()=>clearInterval(iv)},[sleep])
  prefsRef.current=prefs
- const supported=typeof window!=='undefined'&&'speechSynthesis' in window
+ const supported=typeof window!=='undefined'&&'speechSynthesis' in window,onWindows=/Windows/.test(navigator.userAgent)
  const savePrefs=(patch:Partial<TtsPrefs>)=>setPrefs(p=>{const n={...p,...patch};lsSet('ttsPrefs',JSON.stringify(n));return n})
  const mark=(i:number)=>{const els=readableBlocks(rootRef.current);els.forEach((e,j)=>e.classList.toggle('tts-current',j===i));return els}
  const voiceFor=()=>{const vs=window.speechSynthesis.getVoices();return vs.find(v=>v.voiceURI===prefsRef.current.voice)||vs.find(v=>v.lang.toLowerCase().startsWith(getLang()))||null}
@@ -195,32 +195,52 @@ export function ReaderTTS({rootRef,chapterKey,hasNext,onNext,onClose}:{rootRef:R
  // Click a paragraph to read from there.
  useEffect(()=>{const root=rootRef.current;if(!root)return;const onClick=(e:MouseEvent)=>{if((e.target as HTMLElement).closest('a'))return;if(!(window.getSelection()?.isCollapsed??true))return;const els=readableBlocks(root);const i=els.findIndex(el=>el.contains(e.target as Node));if(i<0)return;if(playingRef.current)speak(i);else{idxRef.current=i;setIdx(i);mark(i)}};root.addEventListener('click',onClick);root.classList.add('tts-on');return()=>{root.removeEventListener('click',onClick);root.classList.remove('tts-on')}},[chapterKey])
  useEffect(()=>()=>{clearTimeout(prepTimer.current);token.current++;window.speechSynthesis?.cancel();narrator?.cancel();readingHold(false);mark(-1);setWordHighlight(null)},[])
- const total=readableBlocks(rootRef.current).length
- return <div className="tts-panel" role="region" aria-label={t('Read aloud')}>
-  {!supported?<span>{t('Read aloud is not available on this system.')}</span>:<>
-   <div className="tts-main">
-    <button className="tts-btn" onClick={()=>jump(-1)} aria-label={t('Previous paragraph')} title={t('Previous paragraph')}>⏮</button>
-    <button className="tts-btn tts-play" onClick={playing?pause:play} aria-label={playing?t('Pause'):t('Read aloud')}><Icon name={playing?'pause':'playsolid'}/></button>
-    <button className="tts-btn" onClick={()=>jump(1)} aria-label={t('Next paragraph')} title={t('Next paragraph')}>⏭</button>
-    <small className="tts-pos">{t('Paragraph {n} of {total}',{n:Math.min(idx+1,Math.max(total,1)),total:Math.max(total,1)})}</small>
+ const total=readableBlocks(rootRef.current).length,n=Math.min(idx+1,Math.max(total,1)),of=Math.max(total,1)
+ // The panel folds into a small bar that keeps reading (its options one tap away): as it was left.
+ const[mini,setMini]=useState(()=>lsGet('ttsMini')==='1'),panelRef=useRef<HTMLDivElement>(null)
+ const fold=(m:boolean)=>{setMini(m);lsSet('ttsMini',m?'1':'0')}
+ // The end of the chapter can be scrolled above the panel, and the paragraph being read is centred
+ // in what the panel leaves visible (scrollIntoView keeps to the scroll padding).
+ useLayoutEffect(()=>{const el=panelRef.current;if(!el)return
+  const de=document.documentElement,set=()=>de.style.setProperty('--tts-space',el.offsetHeight+30+'px')
+  const ro=new ResizeObserver(set);ro.observe(el);set();de.classList.add('tts-open')
+  return()=>{ro.disconnect();de.classList.remove('tts-open');de.style.removeProperty('--tts-space')}},[])
+ const win=<span key="win" className="tts-win">
+  {supported&&<button className="tts-fold" onClick={()=>fold(!mini)} aria-expanded={!mini} aria-label={mini?t('Show the reading options'):t('Reduce the reading bar')} title={mini?t('Show the reading options'):t('Reduce the reading bar')}><Icon name={mini?'chevup':'chevdown'}/></button>}
+  <button className="tts-close" onClick={()=>{pause();onClose()}} aria-label={t('Close')} title={t('Stop reading and close')}><Icon name="x"/></button>
+ </span>
+ const busy=preparing&&playing&&!err
+ return <div ref={panelRef} className={'tts-panel'+(mini&&supported?' tts-mini':'')} role="region" aria-label={t('Read aloud')}>
+  {!supported?<div key="main" className="tts-main"><span className="tts-pos">{t('Read aloud is not available on this system.')}</span>{win}</div>:<>
+   <div key="main" className="tts-main">
+    <button key="prev" className="tts-btn" onClick={()=>jump(-1)} aria-label={t('Previous paragraph')} title={t('Previous paragraph')}><Icon name="skipprev"/></button>
+    <button key="play" className={'tts-btn tts-play'+(busy?' busy':'')} aria-busy={busy||undefined} onClick={playing?pause:play} aria-label={playing?t('Pause'):t('Read aloud')}><Icon name={playing?'pause':'playsolid'}/></button>
+    <button key="next" className="tts-btn" onClick={()=>jump(1)} aria-label={t('Next paragraph')} title={t('Next paragraph')}><Icon name="skipnext"/></button>
+    <small key="pos" className="tts-pos tts-pos-long">{t('Paragraph {n} of {total}',{n,total:of})}</small>
+    <small key="short" className="tts-pos-short" aria-hidden="true">{n} / {of}</small>
+    {mini&&sleepLeft>0&&<small key="sleep" className="tts-sleep" title={t('Sleep timer')}><Icon name="moon" inline/>{t('{n} min',{n:sleepLeft})}</small>}
+    {win}
    </div>
-   <div className="tts-opts">
-    <label>{t('Speed')}<select value={String(prefs.rate)} onChange={e=>{savePrefs({rate:Number(e.target.value)});if(playingRef.current)setTimeout(()=>speak(idxRef.current),0)}}>{[0.75,1,1.25,1.5,1.75,2].map(r=><option key={r} value={String(r)}>{r}×</option>)}</select></label>
-    <label>{t('Voice')}<select value={prefs.voice} onChange={e=>{narrator?.cancel();savePrefs({voice:e.target.value});if(playingRef.current)setTimeout(()=>speak(idxRef.current),0)}}><option value="">{t('Automatic')}</option>
+   {mini&&busy&&<span key="prep" className="sr-only" role="status">{t('Preparing the voice…')}</span>}
+   {mini&&err&&<small key="err" className="tts-err tts-mini-err" role="alert">{err}</small>}
+   {mini?<span key="line" className="tts-line" aria-hidden="true"><span style={{width:(n/of*100).toFixed(1)+'%'}}/></span>:<>
+   <div key="opts" className="tts-opts">
+    <label className="tts-speed">{t('Speed')}<select value={String(prefs.rate)} onChange={e=>{savePrefs({rate:Number(e.target.value)});if(playingRef.current)setTimeout(()=>speak(idxRef.current),0)}}>{[0.75,1,1.25,1.5,1.75,2].map(r=><option key={r} value={String(r)}>{r}×</option>)}</select></label>
+    <label className="tts-voice">{t('Voice')}<select value={prefs.voice} onChange={e=>{narrator?.cancel();savePrefs({voice:e.target.value});if(playingRef.current)setTimeout(()=>speak(idxRef.current),0)}}><option value="">{t('Automatic')}</option>
      {hasEngine&&<optgroup label={t('Literature voices (English)')}>{VOICES.map(v=><option key={v.id} value={VOICE_PREFIX+v.id}>{voiceLabel(v)}</option>)}</optgroup>}
      <optgroup label={t('Voices of this device')}>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}</optgroup></select></label>
     {lit&&litReady&&<button className="tts-listen" onClick={()=>preview(lit)} disabled={playing}>{t('Listen')}</button>}
     <label className="tts-check"><input type="checkbox" checked={prefs.autoNext} onChange={e=>savePrefs({autoNext:e.target.checked})}/> {t('Continue to the next chapter')}</label>
-    <label>{t('Sleep timer')}<select value={sleep} onChange={e=>setSleep(e.target.value)}><option value="off">{t('No timer')}</option>{['15','30','45','60','90'].map(m=><option key={m} value={m}>{t('{n} min',{n:m})}</option>)}<option value="chapter-end">{t('End of chapter')}</option></select>{sleepLeft>0&&<small className="tts-sleep">{t('{n} min left',{n:sleepLeft})}</small>}</label>
+    <label className="tts-sleepset">{t('Sleep timer')}<select value={sleep} onChange={e=>setSleep(e.target.value)}><option value="off">{t('No timer')}</option>{['15','30','45','60','90'].map(m=><option key={m} value={m}>{t('{n} min',{n:m})}</option>)}<option value="chapter-end">{t('End of chapter')}</option></select>{sleepLeft>0&&<small className="tts-sleep">{t('{n} min left',{n:sleepLeft})}</small>}</label>
     <label className="tts-check"><input type="checkbox" checked={prefs.words} onChange={e=>{savePrefs({words:e.target.checked});if(!e.target.checked)setWordHighlight(null)}}/> {t('Highlight the word being read')}</label>
    </div>
    {lit?<LiteratureVoices state={vstate}/>
     :hasEngine?<small className="tts-hint">{t('Tip: the literature voices (English), at the top of the list, read like an audiobook.')}</small>
-    :voices.length>0&&!voices.some(v=>voiceRank(v)===2)&&<small className="tts-hint">{t('Tip: more natural voices can be added in Windows Settings › Time & language › Speech › Add voices.')}</small>}
-   {preparing&&playing&&!err&&<small className="tts-hint tts-prep" role="status">{t('Preparing the voice…')}</small>}
+    :onWindows&&voices.length>0&&!voices.some(v=>voiceRank(v)===2)&&<small className="tts-hint">{t('Tip: more natural voices can be added in Windows Settings › Time & language › Speech › Add voices.')}</small>}
+   {busy&&<small className="tts-hint tts-prep" role="status">{t('Preparing the voice…')}</small>}
    {err&&<small className="tts-err">{err}</small>}
+   </>}
   </>}
-  <button className="tts-close" onClick={()=>{pause();onClose()}} aria-label={t('Close')}>×</button>
  </div>
 }
 
