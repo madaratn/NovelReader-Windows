@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-18T13:20:22.029Z",
+ "at": "2026-12-19T21:40:48.612Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1299,5 +1299,21 @@
    "fd8b6ada2eb24995065606a77da2a795a8585b74061d674e618c082c0f1b4455"
   ]
  },
- "wait": {}
+ "wait": {
+  "english/kdtnovels.js": {
+   "h": "82433d44905494dc151492fa5c6c620fe83434e23a7cbe30f5a92d2090c5781b",
+   "since": "2026-12-19T21:40:48.612Z",
+   "until": "2026-12-22T21:40:48.612Z"
+  },
+  "english/novellunar.js": {
+   "h": "3586061efa89d5d8375bd8b4d28ede38704cc6effcc35bd042ce26080e10e072",
+   "since": "2026-12-19T21:40:48.612Z",
+   "until": "2026-12-22T21:40:48.612Z"
+  },
+  "english/wtrlab.js": {
+   "h": "6b4dc1209fa450e3ddf13edefe5bc0306197f9de081b1efad295b8f179710cdc",
+   "since": "2026-12-19T21:40:48.612Z",
+   "until": "2026-12-22T21:40:48.612Z"
+  }
+ }
 }
