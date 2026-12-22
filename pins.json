@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-19T21:40:48.612Z",
+ "at": "2026-12-22T14:36:12.393Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1300,15 +1300,20 @@
   ]
  },
  "wait": {
+  "english/brightnovels.js": {
+   "h": "32273e0dcf6febfdd87f3b1d47bb3cf0433f34809a250385ce48bc1d22466d44",
+   "since": "2026-12-22T14:36:12.393Z",
+   "until": "2026-12-25T14:36:12.393Z"
+  },
   "english/kdtnovels.js": {
    "h": "82433d44905494dc151492fa5c6c620fe83434e23a7cbe30f5a92d2090c5781b",
    "since": "2026-12-19T21:40:48.612Z",
    "until": "2026-12-22T21:40:48.612Z"
   },
   "english/novellunar.js": {
-   "h": "3586061efa89d5d8375bd8b4d28ede38704cc6effcc35bd042ce26080e10e072",
-   "since": "2026-12-19T21:40:48.612Z",
-   "until": "2026-12-22T21:40:48.612Z"
+   "h": "23bd6defd1d3b62ff1934f5abdf9dffb9f0d2880c39005007ea3e58de8b1981e",
+   "since": "2026-12-22T14:36:12.393Z",
+   "until": "2026-12-25T14:36:12.393Z"
   },
   "english/wtrlab.js": {
    "h": "6b4dc1209fa450e3ddf13edefe5bc0306197f9de081b1efad295b8f179710cdc",
