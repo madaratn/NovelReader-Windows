@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-22T14:36:12.393Z",
+ "at": "2026-12-22T23:32:06.496Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -640,6 +640,7 @@
    "8386033d85535bfe31d3de6318704e304aacc6fd054de3e8ea750c1bfa9c966d"
   ],
   "english/kdtnovels.js": [
+   "82433d44905494dc151492fa5c6c620fe83434e23a7cbe30f5a92d2090c5781b",
    "aa04a242de28302db4f427224ba5b0f359e871c94f74aafd8b23b55249d2eb2e"
   ],
   "english/konkon.js": [
@@ -871,6 +872,7 @@
    "f6ec6e33b116da5af91d9574125fe8963867cc6d577ea0f875a0df95905326a1"
   ],
   "english/wtrlab.js": [
+   "6b4dc1209fa450e3ddf13edefe5bc0306197f9de081b1efad295b8f179710cdc",
    "1ca149cee213de291e7043b8c1d10cb865da8518a24d90ec6c0173abbb983c0d"
   ],
   "english/wuxiaclick.js": [
@@ -1305,20 +1307,10 @@
    "since": "2026-12-22T14:36:12.393Z",
    "until": "2026-12-25T14:36:12.393Z"
   },
-  "english/kdtnovels.js": {
-   "h": "82433d44905494dc151492fa5c6c620fe83434e23a7cbe30f5a92d2090c5781b",
-   "since": "2026-12-19T21:40:48.612Z",
-   "until": "2026-12-22T21:40:48.612Z"
-  },
   "english/novellunar.js": {
    "h": "23bd6defd1d3b62ff1934f5abdf9dffb9f0d2880c39005007ea3e58de8b1981e",
    "since": "2026-12-22T14:36:12.393Z",
    "until": "2026-12-25T14:36:12.393Z"
-  },
-  "english/wtrlab.js": {
-   "h": "6b4dc1209fa450e3ddf13edefe5bc0306197f9de081b1efad295b8f179710cdc",
-   "since": "2026-12-19T21:40:48.612Z",
-   "until": "2026-12-22T21:40:48.612Z"
   }
  }
 }
