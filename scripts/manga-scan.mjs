@@ -63,20 +63,28 @@ async function api(path, { method = 'GET', body, timeout = 30000 } = {}) {
   finally { clearTimeout(tm) }
 }
 
-// One picture as the reader asks it (through the engine, with the source's own headers).
-async function picture(sid, url) {
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000)
+// One picture as the reader asks it: through the source's own request (the engine's picture
+// route), else through the engine's general relay with the source's usual headers.
+async function picture(sid, page, index) {
+  const url = page.imageUrl || page.url
+  const own = await pictureFrom(BASE + '/api/v1/manga/' + sid + '/image?url=' + encodeURIComponent(url) + '&page=' + encodeURIComponent(page.imageUrl ? page.url || '' : '') + '&index=' + index)
+  if (own.ok) return { ...own, via: 'image' }
+  const relay = await pictureFrom(BASE + '/api/v1/proxy?sourceId=' + sid + '&url=' + encodeURIComponent(url))
+  return relay.ok ? { ...relay, via: 'proxy' } : own
+}
+async function pictureFrom(address) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000)
   try {
-    const r = await fetch(BASE + '/api/v1/proxy?sourceId=' + sid + '&url=' + encodeURIComponent(url), { signal: ctl.signal })
+    const r = await fetch(address, { signal: ctl.signal })
     const body = Buffer.from(await r.arrayBuffer()), type = r.headers.get('content-type') || ''
     if (r.ok && body.length > 1500 && (/^image\//.test(type) || /^(\xff\xd8|\x89PNG|GIF8|RIFF)/.test(body.subarray(0, 4).toString('latin1')))) return { ok: true, bytes: body.length }
-    return { ok: false, why: 'picture ' + r.status + ' ' + type + ' ' + body.length + ' B' }
+    return { ok: false, why: 'picture ' + r.status + ' ' + type + ' ' + body.length + ' B' + (/json|text/.test(type) ? ' ' + body.toString('utf8').replace(/\s+/g, ' ').slice(0, 120) : '') }
   } catch (e) { return { ok: false, why: 'picture ' + (e.name === 'AbortError' ? 'timeout' : String(e.message || e)).slice(0, 100) } }
   finally { clearTimeout(tm) }
 }
 
 async function checkSource(src) {
-  const sid = encodeURIComponent(src.id), out = { list: 0, chapters: 0, pages: 0, picture: false, error: '', sample: '', ms: 0 }
+  const sid = encodeURIComponent(src.id), out = { list: 0, chapters: 0, pages: 0, picture: false, via: '', error: '', sample: '', ms: 0 }
   const t0 = Date.now()
   try {
     let items = []
@@ -93,20 +101,24 @@ async function checkSource(src) {
       out.sample = m.title
       let chapters = []
       try {
-        await api(`/api/v1/manga/${sid}/details?url=${encodeURIComponent(m.url)}`, { timeout: 40000 })
-        chapters = (await api(`/api/v1/manga/${sid}/chapters?url=${encodeURIComponent(m.url)}`, { timeout: 60000 })).chapters || []
+        const title = '&title=' + encodeURIComponent(m.title || '')
+        await api(`/api/v1/manga/${sid}/details?url=${encodeURIComponent(m.url)}${title}`, { timeout: 40000 })
+        chapters = (await api(`/api/v1/manga/${sid}/chapters?url=${encodeURIComponent(m.url)}${title}`, { timeout: 60000 })).chapters || []
       } catch (e) { out.error = 'title: ' + e.message; continue }
       out.chapters = chapters.length
       if (!chapters.length) { out.error = 'no chapters'; continue }
-      // The first chapter (the oldest): the one a reader starts with.
-      const c = chapters[chapters.length - 1]
+      // The first chapter (the oldest) that is free to read: the one a reader starts with.
+      const open = chapters.filter(c => !c.locked)
+      out.locked = chapters.length - open.length
+      if (!open.length) { out.error = 'every chapter is locked'; continue }
+      const c = open[open.length - 1]
       let pages = []
-      try { pages = (await api(`/api/v1/manga/${sid}/pages?url=${encodeURIComponent(c.url)}`, { timeout: 60000 })).pages || [] }
+      try { pages = (await api(`/api/v1/manga/${sid}/pages?url=${encodeURIComponent(c.url)}&name=${encodeURIComponent(c.name || '')}`, { timeout: 60000 })).pages || [] }
       catch (e) { out.error = 'pages: ' + e.message; continue }
       out.pages = pages.length
       if (!pages.length) { out.error = 'no pictures'; continue }
-      const p = await picture(sid, pages[0].imageUrl || pages[0].url)
-      out.picture = p.ok; out.error = p.ok ? '' : p.why
+      const p = await picture(sid, pages[0], 0)
+      out.picture = p.ok; out.via = p.via || ''; out.error = p.ok ? '' : p.why
       if (p.ok) break
     }
     return out
@@ -135,9 +147,9 @@ async function main() {
     }
     for (const s of sources) {
       const r = await checkSource(s), state = stateOf(r)
-      const row = { name: s.name, pkg: e.pkg, id: String(s.id), lang: s.lang, version: e.version, rating: e.rating, state, list: r.list, chapters: r.chapters, pages: r.pages, ms: r.ms, sample: r.sample, detail: r.error }
+      const row = { name: s.name, pkg: e.pkg, id: String(s.id), lang: s.lang, version: e.version, rating: e.rating, state, list: r.list, chapters: r.chapters, pages: r.pages, via: r.via, locked: r.locked || 0, ms: r.ms, sample: r.sample, detail: r.error }
       results.push(row)
-      console.log(`${state === 'ok' ? '✓' : state === 'blocked' ? '⛔' : state === 'partial' ? '~' : '✗'} ${s.name} [${s.lang}] list ${r.list} chapters ${r.chapters} pictures ${r.pages} ${Math.round(r.ms / 1000)} s ${r.sample ? '«' + r.sample.slice(0, 40) + '»' : ''} ${r.error}`)
+      console.log(`${state === 'ok' ? '✓' : state === 'blocked' ? '⛔' : state === 'partial' ? '~' : '✗'} ${s.name} [${s.lang}] list ${r.list} chapters ${r.chapters} pictures ${r.pages} ${Math.round(r.ms / 1000)} s ${r.via ? 'via ' + r.via + ' ' : ''}${r.sample ? '«' + r.sample.slice(0, 40) + '»' : ''} ${r.error}`)
     }
     // (Hundreds of extensions in one engine: each leaves when it has been checked.)
     await api('/api/v1/extensions/uninstall', { method: 'POST', body: { pkg: e.pkg }, timeout: 30000 }).catch(() => {})
