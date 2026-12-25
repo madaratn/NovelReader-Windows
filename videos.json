@@ -1,0 +1,108 @@
+{
+ "ok": 2,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":0,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi request timed out after 117 s (/api/v1/anime/8542735178285060053/popular)"
+   ],
+   "seconds": 117
+  },
+  {
+   "name": "AnimeXin",
+   "version": "16.37",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 5
+  },
+  {
+   "name": "4KHDHub",
+   "version": "16.3",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Unable to resolve host \\\"4khdhub.one\\\": No address associated with hostname\"}"
+   ],
+   "seconds": 0
+  },
+  {
+   "name": "LMAnime",
+   "version": "16.36",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"timeout\"}"
+   ],
+   "seconds": 37
+  },
+  {
+   "name": "NetMovie",
+   "version": "16.2",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"Mr. Bhaarath\")",
+    "1 episodes",
+    "3 links",
+    "HLS playlist 200 196566 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "8915758360368909138",
+    "sourceName": "NetMovie",
+    "url": "2611",
+    "title": "Mr. Bhaarath",
+    "episodes": 1
+   },
+   "seconds": 3
+  },
+  {
+   "name": "StreamingCommunity",
+   "version": "16.26",
+   "steps": [
+    "installed (4 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Pending Cloudflare challenge at https://streamingunity.day/en/browse/top10?type=movie\"}"
+   ],
+   "seconds": 111
+  },
+  {
+   "name": "Subsplease",
+   "version": "16.9",
+   "steps": [
+    "installed (1 source)",
+    "popular 25 (\"PSYREN\")",
+    "9 episodes",
+    "no video link (3)"
+   ],
+   "seconds": 2
+  },
+  {
+   "name": "AnimeGG",
+   "version": "16.3",
+   "steps": [
+    "installed (1 source)",
+    "popular 125 (\"One Piece\")",
+    "1168 episodes",
+    "5 links",
+    "video bytes 206 65536 ✓"
+   ],
+   "kind": "file",
+   "ok": true,
+   "play": {
+    "sourceId": "2247987965040486818",
+    "sourceName": "AnimeGG",
+    "url": "/series/one-piece",
+    "title": "One Piece",
+    "episodes": 1168
+   },
+   "seconds": 22
+  }
+ ]
+}
