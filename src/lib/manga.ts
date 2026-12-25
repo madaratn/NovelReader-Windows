@@ -4,8 +4,10 @@
 // pictures of a chapter (MangaDex@Home): a chapter comes back as a page of pictures, which the
 // picture reader shows (features/comic.tsx). Only what MangaDex rates safe or suggestive; safe only
 // on a child's profile.
-// The API is asked through the app (PC: electron/manga-fetch.cjs; phone: its own HTTP), never from
-// the page itself.
+// MangaDex refuses whatever calls itself a browser ("Bot challenge not passed"), its API and its
+// pictures alike: everything is asked in the app's own name, by the app and not by the page (PC:
+// electron/manga-fetch.cjs for the API, electron/page-headers.cjs for the pictures; phone:
+// android/.../MangaDexRequests.java for both).
 import{comicHtml}from'./comic'
 import{lsGet}from'./util'
 import{onMobileData}from'./data-saver'
@@ -51,8 +53,11 @@ async function get(url:string):Promise<any>{
  if(!r.status)throw Error(t('MangaDex could not be reached. Check your internet connection (some providers block this site).')+' ('+String(r.error||'network').slice(0,80)+')')
  if(r.status===429)throw Error(t('MangaDex is busy: try again in a few seconds.'))
  if(r.status===404)throw Error(t('Not found on MangaDex: it may have been removed.'))
- if(r.status<200||r.status>=300)throw Error('MangaDex HTTP '+r.status)
- let j:any;try{j=JSON.parse(r.text)}catch{throw Error(t('MangaDex gave an answer that could not be read.'))}
+ // (What the site said instead is kept, short, for the report: "Bot challenge not passed" was
+ // its answer to anything calling itself a browser.)
+ const said=()=>{const x=String(r.text||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,70);return x?': '+x:''}
+ if(r.status<200||r.status>=300)throw Error('MangaDex HTTP '+r.status+(/^\s*[{\[]/.test(r.text||'')?'':said()))
+ let j:any;try{j=JSON.parse(r.text)}catch{throw Error(t('MangaDex gave an answer that could not be read.')+' (HTTP '+r.status+said()+')')}
  if(j?.result==='error')throw Error('MangaDex: '+String(j?.errors?.[0]?.detail||j?.errors?.[0]?.title||'error'))
  return j}
 const qs=(params:[string,string|number][])=>params.map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(String(v))).join('&')
@@ -71,10 +76,52 @@ const textOf=(d:any,code:string)=>String(d?.[code]||d?.[code.split('-')[0]]||d?.
 export const plainText=(s:string)=>s.split(/\n\s*-{3,}\s*\n/)[0].replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/\*\*|__|~~/g,'').replace(/\n{3,}/g,'\n\n').trim()
 const coverOf=(m:any,size='.256.jpg')=>{const f=(m?.relationships||[]).find((r:any)=>r?.type==='cover_art')?.attributes?.fileName;return f?'https://uploads.mangadex.org/covers/'+m.id+'/'+f+size:''}
 const itemOf=(m:any,code:string)=>({name:titleOf(m?.attributes,code),path:'/title/'+m.id,cover:coverOf(m)})
-async function list(code:string,page:number,order:[string,string],title?:string){
+
+// ---- Only what can be read ----------------------------------------------------------------------
+// MangaDex also lists the titles it only links to the publisher's site for (their chapters open
+// there, not here), and the best known ones come first: they are left out of the lists. One
+// request says which titles' latest chapter is such a link (or is gone); those are then asked,
+// one by one, whether they have a chapter to read in this language. What is learnt is kept (three
+// days for what cannot be read: a title can get chapters).
+const UNREADABLE='mangaUnreadable',KEPT=3*86400000
+const readable=new Map<string,boolean>()
+const everyRating=['safe','suggestive','erotica','pornographic'].map(r=>['contentRating[]',r] as [string,string])
+function savedUnreadable():Record<string,number>{try{const v=JSON.parse(localStorage.getItem(UNREADABLE)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
+function noteReadable(id:string,code:string,yes:boolean){
+ const k=id+'|'+code,was=readable.get(k);readable.set(k,yes)
+ try{const all=savedUnreadable(),now=Date.now();if(yes&&!(k in all)&&was!==false)return
+  for(const x of Object.keys(all))if(now-all[x]>KEPT)delete all[x]
+  if(yes)delete all[k];else all[k]=now
+  const keys=Object.keys(all);if(keys.length>600)for(const x of keys.sort((a,b)=>all[a]-all[b]).slice(0,keys.length-600))delete all[x]
+  localStorage.setItem(UNREADABLE,JSON.stringify(all))}catch{}}
+function isReadable(id:string,code:string):boolean|undefined{
+ const k=id+'|'+code;if(readable.has(k))return readable.get(k)
+ const at=savedUnreadable()[k];if(at&&Date.now()-at<KEPT){readable.set(k,false);return false}
+ return undefined}
+async function readableOnly(rows:any[],code:string):Promise<any[]>{
+ try{
+  const unknown=rows.filter(m=>m?.id&&isReadable(m.id,code)===undefined)
+  if(unknown.length){
+   const last=(m:any)=>String(m?.attributes?.latestUploadedChapter||''),ids=unknown.map(last).filter(Boolean),got=new Map<string,any>()
+   if(ids.length){const j=await get(API+'/chapter?'+qs([['limit',100],...ids.map(i=>['ids[]',i] as [string,string]),...everyRating,['includeExternalUrl',1],['includeEmptyPages',1]]));for(const c of Array.isArray(j?.data)?j.data:[])got.set(String(c?.id),c)}
+   const doubt=unknown.filter(m=>{const c=got.get(last(m));return!c||!!c.attributes?.externalUrl||!(Number(c.attributes?.pages)>0)})
+   for(const m of unknown)if(!doubt.includes(m))readable.set(m.id+'|'+code,true)
+   await Promise.all(doubt.map(async m=>{
+    const f=await get(API+'/manga/'+m.id+'/feed?'+qs([['limit',1],['translatedLanguage[]',code],['includeExternalUrl',0],['includeEmptyPages',0],...everyRating]))
+    noteReadable(m.id,code,Number(f?.total)>0)}))}
+ }catch{/* not learnt this time (the site is busy, no network): all are shown, and a title says so itself when opened */}
+ return rows.filter(m=>isReadable(m.id,code)!==false)}
+
+/** A list of titles: `more` (on the list) says whether the site has another page. */
+async function list(code:string,page:number,order:[string,string],title?:string,all=false){
  const j=await get(API+'/manga?'+qs([['limit',PAGE],['offset',(Math.max(1,page)-1)*PAGE],...(title?[['title',title]] as [string,string][]:[]),['includes[]','cover_art'],['availableTranslatedLanguage[]',code],['hasAvailableChapters','true'],...rated(),order]))
- return(Array.isArray(j?.data)?j.data:[]).map((m:any)=>itemOf(m,code)).filter((x:any)=>x.name)}
-export const mangaSearch=(p:any,query:string,page=1)=>list(codeOf(p),page,['order[relevance]','desc'],query)
+ const raw:any[]=Array.isArray(j?.data)?j.data:[],kept=all?raw:await readableOnly(raw,code)
+ const out:any[]=kept.map((m:any)=>itemOf(m,code)).filter((x:any)=>x.name)
+ ;(out as any).more=raw.length>=PAGE
+ return out}
+/** A search. Every title the site lists by default (a search across all the sources asks it in many
+ *  languages at once); `readable`: only the ones with chapters to read here (Books › Manga & manhwa). */
+export const mangaSearch=(p:any,query:string,page=1,o:{readable?:boolean}={})=>list(codeOf(p),page,['order[relevance]','desc'],query,!o.readable)
 export const mangaPopular=(p:any,page=1,latest=false)=>list(codeOf(p),page,latest?['order[latestUploadedChapter]','desc']:['order[followedCount]','desc'])
 
 // Manga (Japan), manhwa (Korea), manhua (China): said among the genres, which also show it.
@@ -96,8 +143,17 @@ export async function mangaDetails(p:any,path:string){
   const f=await get(API+'/manga/'+id+'/feed?'+qs([['limit',500],['offset',offset],['translatedLanguage[]',code],['order[volume]','asc'],['order[chapter]','asc'],['includes[]','scanlation_group'],...['safe','suggestive','erotica','pornographic'].map(r=>['contentRating[]',r] as [string,string])]))
   const rows:any[]=Array.isArray(f?.data)?f.data:[];all.push(...rows)
   if(rows.length<500||offset+500>=Number(f?.total||0))break}
+ const chapters=chaptersOf(all)
+ noteReadable(id,code,chapters.length>0)
+ // Nothing to read here: why, and where the site lists it (those who open it are told, main.tsx).
+ let notice=''
+ if(!chapters.length){
+  const elsewhere=(Array.isArray(a.availableTranslatedLanguages)?a.availableTranslatedLanguages:[]).filter((c:any)=>c&&c!==code&&MANGA_LANGS.includes(c)).map((c:string)=>langName(c).replace('\u200e',''))
+  const names=elsewhere.filter((x:string,i:number)=>elsewhere.indexOf(x)===i).slice(0,6)
+  notice=(all.some(c=>c?.attributes?.externalUrl)?t('MangaDex only links to the publisher’s site for this title in {lang}: its chapters cannot be read here.',{lang:langName(code).replace('\u200e','')})
+   :t('MangaDex has no chapter of this title to read in {lang}.',{lang:langName(code).replace('\u200e','')}))+(names.length?' '+t('It is also listed in: {langs}.',{langs:names.join(', ')}):'')}
  return{name:titleOf(a,code),path:'/title/'+id,cover:coverOf(d,'.512.jpg'),summary:plainText(textOf(a.description,code)),author:people.join(', '),
-  status:STATUS[String(a.status)]||'Unknown',genres:[...(kind?[kind]:[]),...tags].join(', '),chapters:chaptersOf(all)}}
+  status:STATUS[String(a.status)]||'Unknown',genres:[...(kind?[kind]:[]),...tags].join(', '),chapters,...(notice?{notice}:{})}}
 export function chaptersOf(rows:any[]){
  const groupOf=(c:any)=>String((c?.relationships||[]).find((r:any)=>r?.type==='scanlation_group')?.attributes?.name||'')
  const ok=rows.filter(c=>c&&c.id&&!c.attributes?.externalUrl&&Number(c.attributes?.pages)>0)

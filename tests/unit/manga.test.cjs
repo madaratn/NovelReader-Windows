@@ -63,3 +63,108 @@ test('a title rated for adults is not opened', async () => {
   await assert.rejects(mangaDetails(mangaPlugin('en'), '/title/11111111-1111-4111-8111-111111111111'), /not available here/)
   delete window.novelReader
 })
+
+test('an answer that is not MangaDex\'s data says what came instead (a refusal, a page of something else)', async () => {
+  const chapter = () => mangaChapter(mangaPlugin('en'), '/chapter/c0000001-0000-4000-8000-000000000001')
+  // What MangaDex answers to whatever calls itself a browser.
+  window.novelReader = { mangaFetch: async () => ({ status: 403, text: 'Bot challenge not passed, refresh this page.' }) }
+  await assert.rejects(chapter(), /^Error: MangaDex HTTP 403: Bot challenge not passed, refresh this page\.$/)
+  window.novelReader.mangaFetch = async () => ({ status: 200, text: '<html><body><h1>Just a   moment...</h1>' + 'x'.repeat(300) + '</body></html>' })
+  await assert.rejects(chapter(), e => /could not be read\. \(HTTP 200: Just a moment\.\.\. x+\)$/.test(e.message) && e.message.length < 140)
+  window.novelReader.mangaFetch = async () => ({ status: 200, text: '' })
+  await assert.rejects(chapter(), /could not be read\. \(HTTP 200\)$/)
+  // MangaDex's own errors stay as they were.
+  window.novelReader.mangaFetch = async () => ({ status: 400, text: JSON.stringify({ result: 'error', errors: [{ detail: 'bad id' }] }) })
+  await assert.rejects(chapter(), /^Error: MangaDex HTTP 400$/)
+  window.novelReader.mangaFetch = async () => ({ status: 0, text: '', error: 'ENOTFOUND' })
+  await assert.rejects(chapter(), /could not be reached.*\(ENOTFOUND\)$/)
+  delete window.novelReader
+})
+
+// A small MangaDex: "official" is only links to its publisher's site, "gone" lost its latest
+// chapter (the site no longer gives it) but has others to read, "plain" is read as it is.
+const fresh = () => { const x = { exports: {} }; new Function('module', 'exports', 'require', code)(x, x.exports, require); return x.exports }
+const mini = (o = {}) => {
+  const asked = []
+  const title = (id, last) => ({ id, attributes: { title: { en: id }, latestUploadedChapter: last, availableTranslatedLanguages: ['en', 'fr', 'ja', 'es-la'], contentRating: 'safe', description: {}, tags: [] }, relationships: [{ type: 'cover_art', attributes: { fileName: 'c.png' } }] })
+  const rows = [title('official', 'ext-9'), title('plain', 'ok-1'), title('gone', 'removed-1'), title('empty', null)]
+  window.novelReader = { mangaFetch: async url => {
+    const u = new URL(url); asked.push(u)
+    const ok = body => ({ status: 200, text: JSON.stringify({ result: 'ok', ...body }) })
+    if (u.pathname === '/manga') return ok({ data: o.rows || rows, total: 4 })
+    if (u.pathname === '/chapter') return o.busy ? { status: 429, text: '' } : ok({ data: [{ id: 'ext-9', attributes: { externalUrl: 'https://publisher.test/9', pages: 0 } }, { id: 'ok-1', attributes: { pages: 12 } }].filter(c => u.searchParams.getAll('ids[]').includes(c.id)) })
+    const m = /^\/manga\/([\w-]+)\/feed$/.exec(u.pathname)
+    if (m && u.searchParams.get('limit') === '1') return ok({ data: [], total: m[1] === 'gone' ? 3 : 0 })
+    if (m) return ok({ data: o.feed || [], total: (o.feed || []).length })
+    if (/^\/manga\/[\w-]+$/.test(u.pathname)) return ok({ data: title('11111111-1111-4111-8111-111111111111', null) })
+    return { status: 404, text: '' }
+  } }
+  return asked
+}
+const names = list => list.map(x => x.name)
+
+test('the lists leave out what cannot be read here: one question for the latest chapters, one per title in doubt, and it is remembered', async () => {
+  store.clear()
+  let lib = fresh(), asked = mini()
+  const list = await lib.mangaPopular(lib.mangaPlugin('en'), 1)
+  assert.deepEqual(names(list), ['plain', 'gone'])
+  assert.equal(list.more, false, 'fewer than a full page from the site: no other page')
+  assert.deepEqual(asked.map(u => u.pathname), ['/manga', '/chapter', '/manga/official/feed', '/manga/gone/feed', '/manga/empty/feed'])
+  assert.deepEqual(asked[1].searchParams.getAll('ids[]'), ['ext-9', 'ok-1', 'removed-1'])
+  assert.deepEqual([asked[2].searchParams.get('includeExternalUrl'), asked[2].searchParams.get('includeEmptyPages'), asked[2].searchParams.getAll('translatedLanguage[]').join()], ['0', '0', 'en'])
+  assert.deepEqual(Object.keys(JSON.parse(store.get('mangaUnreadable'))).sort(), ['empty|en', 'official|en'])
+  // Again: nothing more is asked than the list itself.
+  asked.length = 0
+  assert.deepEqual(names(await lib.mangaPopular(lib.mangaPlugin('en'), 1, true)), ['plain', 'gone'])
+  assert.deepEqual(asked.map(u => u.pathname), ['/manga'])
+  // In another language everything is asked again (a title can be read in one and not the other).
+  asked.length = 0
+  await lib.mangaPopular(lib.mangaPlugin('fr'), 1)
+  assert.equal(asked.filter(u => u.pathname === '/chapter').length, 1)
+  assert.equal(asked.find(u => /feed$/.test(u.pathname)).searchParams.getAll('translatedLanguage[]').join(), 'fr')
+  // After a restart, what could not be read is still known (three days), the rest is asked again.
+  lib = fresh(); asked = mini()
+  assert.deepEqual(names(await lib.mangaPopular(lib.mangaPlugin('en'), 1)), ['plain', 'gone'])
+  assert.deepEqual(asked.map(u => u.pathname), ['/manga', '/chapter', '/manga/gone/feed'])
+  const saved = JSON.parse(store.get('mangaUnreadable')); for (const k of Object.keys(saved)) saved[k] -= 4 * 86400000
+  store.set('mangaUnreadable', JSON.stringify(saved))
+  lib = fresh(); asked = mini()
+  await lib.mangaPopular(lib.mangaPlugin('en'), 1)
+  assert.deepEqual(asked.map(u => u.pathname), ['/manga', '/chapter', '/manga/official/feed', '/manga/gone/feed', '/manga/empty/feed'])
+  delete window.novelReader
+})
+
+test('a search across the sources lists what the site lists; the manga page\'s own search, only what can be read; nothing learnt, everything shown', async () => {
+  store.clear()
+  let lib = fresh(), asked = mini()
+  assert.deepEqual(names(await lib.mangaSearch(lib.mangaPlugin('en'), 'x')), ['official', 'plain', 'gone', 'empty'])
+  assert.deepEqual(asked.map(u => u.pathname), ['/manga'])
+  assert.deepEqual(names(await lib.mangaSearch(lib.mangaPlugin('en'), 'x', 1, { readable: true })), ['plain', 'gone'])
+  // The site too busy to say: the list comes whole (a title says so itself when opened), and it is asked again next time.
+  store.clear(); lib = fresh(); asked = mini({ busy: true })
+  assert.deepEqual(names(await lib.mangaPopular(lib.mangaPlugin('en'), 1)), ['official', 'plain', 'gone', 'empty'])
+  assert.equal(store.get('mangaUnreadable'), undefined)
+  // A full page from the site: there may be another, however few are kept.
+  const full = Array.from({ length: 24 }, (_, i) => ({ id: 't' + i, attributes: { title: { en: 't' + i }, latestUploadedChapter: 'ext-9' }, relationships: [] }))
+  store.clear(); lib = fresh(); mini({ rows: full })
+  const page = await lib.mangaPopular(lib.mangaPlugin('en'), 1)
+  assert.deepEqual([page.length, page.more], [0, true])
+  delete window.novelReader
+})
+
+test('a title with nothing to read says why, and where else the site lists it; then it leaves the lists', async () => {
+  store.clear()
+  let lib = fresh(), asked = mini({ feed: [{ id: 'e1', attributes: { chapter: '1', externalUrl: 'https://publisher.test/1', pages: 0 } }] })
+  const d = await lib.mangaDetails(lib.mangaPlugin('en'), '/title/11111111-1111-4111-8111-111111111111')
+  assert.deepEqual(d.chapters, [])
+  assert.equal(d.notice, 'MangaDex only links to the publisher’s site for this title in English: its chapters cannot be read here. It is also listed in: Français, Español.')
+  assert.deepEqual(Object.keys(JSON.parse(store.get('mangaUnreadable'))), ['11111111-1111-4111-8111-111111111111|en'])
+  lib = fresh(); mini({ feed: [] })
+  assert.equal((await lib.mangaDetails(lib.mangaPlugin('fr'), '/title/11111111-1111-4111-8111-111111111111')).notice, 'MangaDex has no chapter of this title to read in Français. It is also listed in: English, Español.')
+  // With chapters: no notice, and it is known as readable again.
+  lib = fresh(); mini({ feed: [{ id: 'c1', attributes: { chapter: '1', pages: 8, readableAt: '2026-01-01T00:00:00Z' }, relationships: [] }] })
+  const ok = await lib.mangaDetails(lib.mangaPlugin('en'), '/title/11111111-1111-4111-8111-111111111111')
+  assert.equal(ok.chapters.length, 1); assert.equal(ok.notice, undefined)
+  assert.deepEqual(Object.keys(JSON.parse(store.get('mangaUnreadable'))), ['11111111-1111-4111-8111-111111111111|fr'])
+  delete window.novelReader
+})

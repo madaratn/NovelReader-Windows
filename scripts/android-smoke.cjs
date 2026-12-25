@@ -805,11 +805,14 @@ async function connect() {
   if (v.ok < 2) { console.error('Fewer than 2 video sources stream on Android'); process.exit(1) }
   if (!played || played.step !== 'playing') { console.error('The player did not play'); process.exit(1) }
   if (!stream || !stream.ok) { console.error('The phone cannot send its video to a watch party'); process.exit(1) }
-  // MangaDex: unreachable from here is a warning (their site, this network); reachable but a cover
-  // or a page that does not show is the app's fault.
+  // MangaDex: out of reach from here (or busy) is a warning: their site, this network. Reached but
+  // refused or unreadable, or a cover or a page that does not show, is the app's fault (the site
+  // refuses whatever calls itself a browser: android/.../MangaDexRequests.java).
   for (const [code, m] of Object.entries(manga)) {
-    if (m.error || !m.popular) { console.log('::warning::MangaDex (' + code + ') could not be read on the emulator: ' + (m.error || 'empty list')); continue }
+    if (m.error && /could not be reached|HTTP 5\d\d|busy|no answer in/i.test(m.error) || !m.error && !m.popular) { console.log('::warning::MangaDex (' + code + ') could not be reached from the emulator: ' + (m.error || 'empty list')); continue }
+    if (m.error) { console.error('MangaDex (' + code + ') is not read by the app on Android: ' + m.error); process.exit(1) }
     if (!(m.cover && m.cover.ok) || m.pages && !(m.page && m.page.ok)) { console.error('MangaDex (' + code + '): its pictures do not show on Android: ' + JSON.stringify(m)); process.exit(1) }
+    if (m.tried > 2) { console.error('MangaDex (' + code + '): the popular list starts with titles that cannot be read: ' + JSON.stringify(m)); process.exit(1) }
   }
   console.log('Android smoke test OK')
   process.exit(0)

@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import { open } from './helpers'
-import { fakeMangaDex, TITLES } from './mangadex-fake'
+import { fakeMangaDex, TITLES, OFFICIAL } from './mangadex-fake'
 
 // Books › Manga & manhwa (src/features/manga.tsx, src/lib/manga.ts): MangaDex, in the language
 // chosen; titles open on their page, their chapters in the picture reader, and go to the library.
@@ -14,7 +14,14 @@ test('manga and manhwa in Books: popular on MangaDex, a title and its chapters, 
   await open(page, { library: [] })
   const { asked } = await fakeMangaDex(page)
   await go(page)
+  // (The site lists "Crown Harbor" first, but only links to its publisher's site: not shown, nothing of it can be read here.)
   await expect(page.locator('.resultcard h3')).toHaveText(['Solo Lantern', 'Ink Blade', 'Paper Moon'])
+  // One question for the latest chapter of every title listed, then one for the title in doubt.
+  const latest = asked.filter(u => u.pathname === '/chapter')
+  expect(latest).toHaveLength(1); expect(latest[0].searchParams.getAll('ids[]')).toHaveLength(4)
+  const doubt = asked.filter(u => /\/feed$/.test(u.pathname) && u.searchParams.get('limit') === '1')
+  expect(doubt.map(u => u.pathname)).toEqual(['/manga/' + OFFICIAL.id + '/feed'])
+  expect([doubt[0].searchParams.get('includeExternalUrl'), doubt[0].searchParams.getAll('translatedLanguage[]').join()]).toEqual(['0', 'en'])
   const list = asked.find(u => u.pathname === '/manga')!
   expect(list.searchParams.get('order[followedCount]')).toBe('desc')
   expect(list.searchParams.getAll('availableTranslatedLanguage[]')).toEqual(['en'])
@@ -79,6 +86,35 @@ test('a search for a manga, then back to the lists', async ({ page }) => {
   await expect(page.getByText('No manga or manhwa by that name in this language.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Back to the lists' }).click()
   await expect(page.locator('.resultcard h3')).toHaveCount(3)
+})
+
+test('a title MangaDex only links to the publisher\'s site for: not in the lists nor in its search, and said so when opened from the book search', async ({ page }) => {
+  await open(page, { library: [] })
+  const { asked } = await fakeMangaDex(page)
+  await go(page)
+  await expect(page.locator('.resultcard h3')).toHaveText(['Solo Lantern', 'Ink Blade', 'Paper Moon'])
+  await page.getByRole('tab', { name: 'Latest' }).click()
+  await expect(page.locator('.resultcard h3')).toHaveText(['Paper Moon', 'Ink Blade', 'Solo Lantern'])
+  // (What was learnt is kept: the title in doubt is not asked about again, on this list or after a restart.)
+  expect(asked.filter(u => /\/feed$/.test(u.pathname) && u.searchParams.get('limit') === '1')).toHaveLength(1)
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mangaUnreadable') || '{}')))).toEqual(['44444444-4444-4444-8444-444444444444|en'])
+  await page.getByRole('searchbox', { name: 'Search a manga or a manhwa' }).fill('crown')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText('Nothing found')).toBeVisible()
+  await expect(page.locator('.resultcard')).toHaveCount(0)
+  // The search across all the sources lists what each site lists: opened from there, the title says why it cannot be read.
+  await page.locator('.qs-open').click().then(() => page.locator('.qs-all').click())
+  await page.fill('.search-main input', 'Crown')
+  await page.locator('.search-main button').click()
+  const found = page.locator('.resultcard').filter({ hasText: 'Crown Harbor' })
+  await expect(found).toHaveCount(1)
+  await found.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(page.locator('.search-toast')).toContainText('Could not open this title: MangaDex only links to the publisher’s site for this title in English: its chapters cannot be read here. It is also listed in: Français, Español.')
+  await expect(page.locator('.novelhead')).toHaveCount(0)
+  // Nor is it added to the library with nothing to read.
+  await found.getByRole('button', { name: /Add/ }).click()
+  await expect(page.locator('.search-toast')).toContainText('its chapters cannot be read here')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('library') || '[]').length)).toBe(0)
 })
 
 test('MangaDex busy: said so, with a way to try again', async ({ page }) => {
