@@ -7,6 +7,7 @@ import crypto from 'node:crypto'
 import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
 import { openSettings, openSettingsSection } from '../layout-audit'
+import { fakeMangaDex } from '../ui/mangadex-fake'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
 
@@ -1475,4 +1476,24 @@ test('Android: the read-aloud panel fits the phone, folds into one row that keep
   await expect(err).toContainText('literature voices')
   expect(await err.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
   expect((await panel.boundingBox())!.y + (await panel.boundingBox())!.height).toBeLessThanOrEqual(915)
+})
+
+test('Android: manga and manhwa in Books, from the bottom bar: MangaDex lists, a title, its chapter in the picture reader, all within the screen', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.goto('/')
+  await fakeMangaDex(page)
+  // (The fourth page of Books on the bottom bar; the notes went under More.)
+  await expect(page.locator('.m-bottom .m-tab')).toHaveText(['Library', 'Discover', 'Manga', 'Search', 'More'])
+  await page.locator('.m-bottom').getByRole('button', { name: 'Manga & manhwa' }).click()
+  await expect(page.getByRole('heading', { name: 'Manga & manhwa', level: 1 })).toBeVisible()
+  await expect(page.locator('.resultcard h3')).toHaveText(['Solo Lantern', 'Ink Blade', 'Paper Moon'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const search = (await page.locator('.manga-search').boundingBox())!
+  expect(search.x + search.width).toBeLessThanOrEqual(412)
+  await page.locator('.resultcard').filter({ hasText: 'Solo Lantern' }).getByRole('button', { name: 'Read' }).click()
+  await expect(page.locator('.novel-genres li').first()).toHaveText('Manhwa')
+  await page.locator('.chapterlist button').filter({ hasText: 'Chapter 1' }).click()
+  await expect(page.locator('.comic-pic img')).toHaveCount(4)
+  await expect(page.locator('.comic-pic.ok').first()).toBeVisible()
+  expect(errors).toEqual([])
 })

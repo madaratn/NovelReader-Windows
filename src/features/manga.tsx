@@ -48,6 +48,7 @@ export function MangaPage({library,onAdd,onPreview,onOpen}:{library:any[],onAdd:
    <ViewToggle/>
   </div>
   {err&&<div className="anime-toast error" role="alert"><NoticeText text={err}/>{!loading&&<button onClick={()=>load(rows.length?page+1:1)}>{t('Try again')}</button>}</div>}
+  {rows.length>0&&<h2 className="sr-only">{searched?t('Results for “{q}”',{q:searched}):tab==='latest'?t('Latest'):t('Popular')}</h2>}
   {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map(n=>{const item=owned(n),k=n.path,h={plugin,novel:n}
    return <article className="resultcard" key={k}><Cover src={n.cover} name={n.name}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin.name}</small><div className="resultactions">
     {item?<button className="inlib" onClick={()=>onOpen(item)}>{'✓ '+t('Open')}</button>:<>

@@ -360,7 +360,7 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
  const activePlugins=useMemo(()=>plugins.filter(p=>!bookSetAside(p.id)&&bookCodeUsable(p.url)),[plugins,bookScanTick,page])
  const comic=useMemo(()=>reader?comicPages(String(reader.content||''),String(reader.novel?.source?.site||'')):null,[reader?.content])
  isComicRef.current=!!comic
- useEffect(()=>{if(reader?.novel?.id)setComicPrefs(loadComicPrefs(String(reader.novel.id)))},[reader?.novel?.id])
+ useEffect(()=>{if(reader?.novel?.id)setComicPrefs(loadComicPrefs(String(reader.novel.id),reader.novel.genres))},[reader?.novel?.id])
  // Where the picture reader left off (its own place: the ratio of a long strip means nothing before its pictures load).
  const saveComicPlace=(img:number,y:number,ratio:number)=>{setReadProgress(ratio);const r=readerRef.current;if(!r)return;try{const key='reading:'+r.novel.id;const cur=JSON.parse(localStorage.getItem(key)||'{}')||{};if(cur.index===r.index)localStorage.setItem(key,JSON.stringify({...cur,img,imgY:y,scroll:Math.round(ratio*1000)/1000}))}catch{}}
  const nextComicPages=async()=>{const r=readerRef.current,c=r?.novel?.chapters?.[r.index+1];if(!c)return null;const p=peekAhead(String(r.novel.id),String(c.path||c.url));if(!p)return null;const d=await p;return comicPages(typeof d==='string'?d:String(d?.text||d?.content||d?.html||d?.body||''),String(r.novel?.source?.site||''))}
@@ -376,7 +376,7 @@ const previewNovel=async(m:{plugin:Plugin,novel:any})=>{const id=m.plugin.id+':'
 const openShared=async(n:SharedNovel)=>{
  setError('');setSharedOpening(n.name)
  try{if(modeRef.current!=='books')switchMode('books')
-  const plugin=(await ensurePlugins()).find(p=>p.id===n.source)
+  const plugin=[...await ensurePlugins(),...MANGA_SOURCES].find(p=>p.id===n.source)
   if(!plugin)throw Error(t('NovelReader does not know the source of this novel ({source}).',{source:n.source}))
   await previewNovel({plugin,novel:{path:n.path,name:n.name,cover:n.cover||''}})}
  catch(e:any){setError(t('The shared novel could not be opened:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}

@@ -99,3 +99,38 @@ test('the book search finds manga too, in the languages chosen for it', async ({
   await expect(found).toHaveCount(1)
   await expect(found.locator('small')).toHaveText('Manga & manhwa MangaDex · English')
 })
+
+test('a Japanese manga opens page by page, right to left; a manhwa in one long strip; then as the person chose', async ({ page }) => {
+  await open(page, { library: [] })
+  await fakeMangaDex(page)
+  await go(page)
+  const read = async (name: string) => {
+    await go(page)
+    await card(page, name).getByRole('button', { name: 'Read' }).click()
+    await page.locator('.chapterlist button').first().click()
+    await expect(page.locator('.comic-pic').first()).toBeVisible()
+  }
+  await read('Ink Blade')
+  await expect(page.locator('.comic.pages.rtl')).toBeVisible()
+  await read('Solo Lantern')
+  await expect(page.locator('.comic.pages')).toHaveCount(0)
+  // Once a way is chosen (here: kept as the last one used), it is the one.
+  await page.evaluate(() => localStorage.setItem('comicPrefs', JSON.stringify({ mode: 'strip', rtl: false, width: 820 })))
+  await read('Ink Blade')
+  await expect(page.locator('.comic.pages')).toHaveCount(0)
+})
+
+for (const [theme, phone] of [['dark', false], ['light', true]] as const) test(`the manga page and a manga's page meet WCAG AAA (${theme} theme${phone ? ', phone size' : ''})`, async ({ page }) => {
+  const { default: AxeBuilder } = await import('@axe-core/playwright')
+  await open(page, { library: [], storage: { appTheme: theme } })
+  await fakeMangaDex(page)
+  if (phone) { await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { localStorage.setItem('mode', 'books'); localStorage.setItem('lastPage:books', 'manga') }); await page.reload() }
+  else await go(page)
+  await expect(page.locator('.resultcard')).toHaveCount(3)
+  const tags = ['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag21aaa', 'wcag22aa', 'best-practice']
+  const check = async () => { await page.waitForTimeout(300); return (await new AxeBuilder({ page }).include('main').withTags(tags).analyze()).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')) }
+  expect(await check()).toEqual([])
+  await card(page, 'Solo Lantern').getByRole('button', { name: 'Read' }).click()
+  await expect(page.locator('.novel-genres li').first()).toBeVisible()
+  expect(await check()).toEqual([])
+})
