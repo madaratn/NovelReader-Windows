@@ -103,6 +103,13 @@ edit(routes, "            val res = source.getMangaDetails(manga)\n",
      "            val res = source.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()\n", "title route")
 edit(routes, "            val chapters = source.getChapterList(manga)\n",
      "            val chapters = source.getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()\n", "chapters route")
+# A chapter or a title made from its address alone has no name: Mihon's models refuse to be read
+# without one ("lateinit property name has not been initialized", from the extensions' own
+# copies). They get the one the app knows (or none), as the engine already does for videos.
+edit(routes, "            val chapter = SChapter.create().also { it.url = url }\n",
+     "            val chapter = SChapter.create().also { it.url = url; it.name = call.request.queryParameters[\"name\"].orEmpty() }\n", "chapter name")
+edit(routes, "            val manga = SManga.create().also { it.url = url }\n",
+     "            val manga = SManga.create().also { it.url = url; it.title = call.request.queryParameters[\"title\"].orEmpty() }\n", "title name", count=2)
 edit(routes, "            call.respond(PagesDto(pages.map { it.toDto() }))",
      "            call.respond(PagesDto(pages.mapIndexed { i, p -> p.toDto(i) }))", "pages route")
 edit(server / "api/Mappers.kt",
@@ -117,6 +124,82 @@ fun Page.toDto(at: Int): PageDto = PageDto(
     number = at + 1,
 ''', "page mapper")
 
+# What Mihon's models say that the app uses: who a title is for and how it is read (a manhwa as
+# one long strip, a manga from right to left), and the chapters that are not free to read.
+edit(server / "api/Dtos.kt", """    val thumbnail_url: String?,
+    val initialized: Boolean,
+)
+
+@Serializable
+data class ChapterDto(
+    val url: String,
+    val name: String,
+    val date_upload: Long,
+    val chapter_number: Float,
+    val scanlator: String?,
+)""", """    val thumbnail_url: String?,
+    val initialized: Boolean,
+    // (NovelReader) "Everyone", "Teen", "Mature", "Adults"; "RightToLeft", "LeftToRight", "LongStrip"; when the source says.
+    val contentRating: String? = null,
+    val readingMode: String? = null,
+    val originalLanguage: String? = null,
+)
+
+@Serializable
+data class ChapterDto(
+    val url: String,
+    val name: String,
+    val date_upload: Long,
+    val chapter_number: Float,
+    val scanlator: String?,
+    // (NovelReader) A chapter the site sells or has not opened yet: listed, not readable.
+    val locked: Boolean = false,
+)""", "title and chapter fields")
+edit(server / "api/Mappers.kt", """    thumbnail_url = thumbnail_url,
+    initialized = initialized,
+)
+
+fun SChapter.toDto(): ChapterDto = ChapterDto(
+    url = url,
+    name = name,
+    date_upload = date_upload,
+    chapter_number = chapter_number,
+    scanlator = scanlator,
+)""", """    thumbnail_url = thumbnail_url,
+    initialized = initialized,
+    contentRating = contentRating?.name,
+    readingMode = readingMode?.name,
+    originalLanguage = originalLanguage,
+)
+
+fun SChapter.toDto(): ChapterDto = ChapterDto(
+    url = url,
+    name = name,
+    date_upload = date_upload,
+    chapter_number = chapter_number,
+    scanlator = scanlator,
+    locked = contentAccess is SChapter.ContentAccess.Locked || contentAccess is SChapter.ContentAccess.Scheduled,
+)""", "title and chapter mappers")
+
+# A repository's list (Keiyoushi's index), with what the app needs to offer its sources: who an
+# extension is for (3: adults only, never offered), its published JAR, its icon, and each
+# source's own number and site.
+proto = server / "api/KeiIndexProto.kt"
+edit(proto, """    @ProtoNumber(6) val versionName: String? = null,
+""", """    @ProtoNumber(6) val versionName: String? = null,
+    @ProtoNumber(7) val contentRating: Int = 0,
+""", "index: content rating")
+edit(proto, """        val sources = e.sources.map { RepoSourceDto(it.name.orEmpty(), it.lang.orEmpty()) }
+""", """        val sources = e.sources.map { RepoSourceDto(it.name.orEmpty(), it.lang.orEmpty(), it.id.toString(), it.baseUrl.orEmpty()) }
+""", "index: sources")
+edit(proto, """            nsfw = false,
+            apk = apkUrl,
+""", """            nsfw = e.contentRating >= 3,
+            rating = e.contentRating,
+            jar = e.apk?.jarUrl.orEmpty(),
+            icon = e.apk?.icon.orEmpty(),
+            apk = apkUrl,
+""", "index: rating, jar, icon")
 # ---- 4. The engine's own little sources (PC) ----------------------------------------------------
 demo = server / "builtin/DemoSource.kt"
 edit(demo, '''    override suspend fun getMangaDetails(manga: SManga): SManga = manga.apply { initialized = true }
@@ -138,6 +221,17 @@ edit(root / "gradle/libs.versions.toml", 'coroutines = "1.10.1"', 'coroutines = 
 
 # ---- 6. PC: the JAR a repository publishes next to its APK, used as it is -----------------------
 ext_routes = server / "api/ExtensionRoutes.kt"
+edit(ext_routes, "data class RepoSourceDto(val name: String, val lang: String)",
+     "data class RepoSourceDto(val name: String, val lang: String, val id: String = \"\", val baseUrl: String = \"\")", "repository source")
+edit(ext_routes, """    val installed: Boolean,
+    val sources: List<RepoSourceDto> = emptyList(),
+)""", """    val installed: Boolean,
+    val sources: List<RepoSourceDto> = emptyList(),
+    // (NovelReader) From Keiyoushi's index: 1 everyone, 2 not for children, 3 adults only.
+    val rating: Int = 0,
+    val jar: String = "",
+    val icon: String = "",
+)""", "repository entry")
 edit(ext_routes, '''data class InstallRequestDto(
     val repoUrl: String = "",
     val apk: String,
