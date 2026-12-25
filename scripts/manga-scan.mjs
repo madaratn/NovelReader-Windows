@@ -99,9 +99,9 @@ async function checkSource(src) {
     if (!items.length) { out.error = out.error || 'empty list'; return out }
     for (const m of items.slice(0, 3)) {
       out.sample = m.title
-      let chapters = []
+      let chapters = [], title = ''
       try {
-        const title = '&title=' + encodeURIComponent(m.title || '')
+        title = '&title=' + encodeURIComponent(m.title || '')
         await api(`/api/v1/manga/${sid}/details?url=${encodeURIComponent(m.url)}${title}`, { timeout: 40000 })
         chapters = (await api(`/api/v1/manga/${sid}/chapters?url=${encodeURIComponent(m.url)}${title}`, { timeout: 60000 })).chapters || []
       } catch (e) { out.error = 'title: ' + e.message; continue }
@@ -113,7 +113,7 @@ async function checkSource(src) {
       if (!open.length) { out.error = 'every chapter is locked'; continue }
       const c = open[open.length - 1]
       let pages = []
-      try { pages = (await api(`/api/v1/manga/${sid}/pages?url=${encodeURIComponent(c.url)}&name=${encodeURIComponent(c.name || '')}`, { timeout: 60000 })).pages || [] }
+      try { pages = (await api(`/api/v1/manga/${sid}/pages?url=${encodeURIComponent(c.url)}&name=${encodeURIComponent(c.name || '')}&manga=${encodeURIComponent(m.url)}${title}`, { timeout: 60000 })).pages || [] }
       catch (e) { out.error = 'pages: ' + e.message; continue }
       out.pages = pages.length
       if (!pages.length) { out.error = 'no pictures'; continue }
