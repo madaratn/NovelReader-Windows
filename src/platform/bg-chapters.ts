@@ -4,6 +4,7 @@
 // the library and tells Android which ones have more chapters than last time.
 // No Capacitor there: requests go through the small bridge window.NRBackground.
 import * as plugins from './plugin-runtime'
+import{isManga,mangaDetails}from'../lib/manga'
 
 type Native={http:(id:number,json:string)=>void,done:(json:string)=>void}
 export function nativeFetch(N:Native){
@@ -41,5 +42,5 @@ export async function checkChapters(parse:(source:any,path:string)=>Promise<any>
 export async function runBackgroundChapters(){
  const N:Native=(window as any).NRBackground;if(!N)return
  let out:any={names:[],checked:0}
- try{(window as any).fetch=nativeFetch(N);out=await checkChapters((s,p)=>plugins.parseNovel(s,p))}catch(e:any){out={names:[],checked:0,error:String(e?.message||e)}}
+ try{(window as any).fetch=nativeFetch(N);out=await checkChapters((s,p)=>isManga(s)?mangaDetails(s,p):plugins.parseNovel(s,p))}catch(e:any){out={names:[],checked:0,error:String(e?.message||e)}}
  N.done(JSON.stringify(out))}

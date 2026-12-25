@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('novelReader',{
  mediaUrl:(url)=>'nrstream://audio/?u='+encodeURIComponent(String(url||'')),
  translate:(o)=>ipcRenderer.invoke('translate:batch',o),
  translatorFetch:(url)=>ipcRenderer.invoke('translator:fetch',url),
+ mangaFetch:(url)=>ipcRenderer.invoke('manga:fetch',String(url||'')),
  onTranslatorProgress:(cb)=>{const h=(_e,p)=>cb(p);ipcRenderer.on('translator:progress',h);return()=>ipcRenderer.removeListener('translator:progress',h)},
  // The literature voices (electron/voices.cjs): the model downloaded once, run natively.
  voicesModel:()=>ipcRenderer.invoke('voices:model'),

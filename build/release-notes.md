@@ -1,3 +1,15 @@
+## NovelReader 0.85.0
+
+- **Mangas et manhwas dans Livres.** Une nouvelle page, Livres › Mangas & manhwas : ce qui est populaire ou nouveau sur MangaDex, ou une recherche, dans la langue que tu choisis (français, anglais, arabe, espagnol… 13 langues). Mangas japonais, manhwas coréens, manhuas chinois et webtoons.
+- Un titre s'ouvre sur sa page (genres, résumé, chapitres) et ses chapitres dans le lecteur d'images : une longue bande qui défile pour un manhwa, page par page de droite à gauche pour un manga japonais. Tu peux changer, et ton choix est gardé.
+- Ajoute-le à ta bibliothèque comme un roman : ta place est gardée, les nouveaux chapitres sont signalés (aussi appli fermée sur Android), tu peux télécharger des chapitres pour les lire hors ligne, et tout suit entre le PC et le téléphone.
+- La recherche de livres trouve aussi les mangas, dans les langues choisies, à part du roman du même nom.
+- Sur données mobiles, les images sont plus légères.
+- Rien de réservé aux adultes ; sur un profil enfant, seulement ce qui est tout public.
+- Les pages des romans montrent aussi leurs genres et leur résumé.
+
+---
+
 ## NovelReader 0.84.1
 
 - **La barre de lecture à voix haute se replie.** Le bouton ⌄ la réduit à une seule ligne, sans couper la lecture : lecture/pause, paragraphe précédent et suivant, où tu en es, et un fin trait qui avance avec le chapitre. Le bouton ⌃ ramène les réglages. La barre se rouvre comme tu l'as laissée.

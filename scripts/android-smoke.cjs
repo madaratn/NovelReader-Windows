@@ -303,10 +303,12 @@ async function connect() {
     // Sources that worked on the PC in the last source scan, older (14) and newer (16) extensions.
     const status = await (await fetch('https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/source-status.json')).json()
     const ok = status.results.filter(x => x.state === 'ok' && /^(en|all)$/.test(x.lang) && !/torrent/i.test(x.name))
-    const pick = [...ok.filter(x => x.version.startsWith('14.')).slice(0, 3), ...ok.filter(x => x.version.startsWith('16.')).slice(0, 4)]
+    // (Sites go down for a day: after the first four, more are tried until two stream, within 7 minutes.)
+    const pick = [...ok.filter(x => x.version.startsWith('14.')).slice(0, 3), ...ok.filter(x => x.version.startsWith('16.')).slice(0, 12)]
     const repos = {}
     const results = []
     for (const s of pick) {
+      if (results.length >= 4 && (results.filter(x => x.ok).length >= 2 || Date.now() - t0 > 7 * 60e3)) break
       const row = { name: s.name, version: s.version, steps: [] }
       results.push(row)
       const t = Date.now()
@@ -331,7 +333,8 @@ async function connect() {
         if (!vid) { row.steps.push('no video link (' + vids.length + ')'); continue }
         row.steps.push(vids.length + ' links')
         // Through the engine's proxy, as the player does.
-        const raw = vid.videoUrl, hls = /\.m3u8|\/playlist/i.test(raw)
+        // (As the app sees a playlist: src/features/media-player.tsx, isHlsLink.)
+        const raw = vid.videoUrl, hls = /\.m3u8|(^|[\/=?&_-])m3u8([\/?&#._-]|$)/i.test(raw) || /\/playlist(?:\/|\?|$)/i.test(raw)
         row.kind = hls ? 'hls' : /\.mpd/i.test(raw) ? 'dash' : 'file'
         const qs = 'sourceId=' + src.id + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(vid.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
         const r = await fetch('http://127.0.0.1:4567/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { headers: hls ? {} : { Range: 'bytes=0-65535' } })
