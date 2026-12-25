@@ -333,7 +333,8 @@ async function connect() {
         if (!vid) { row.steps.push('no video link (' + vids.length + ')'); continue }
         row.steps.push(vids.length + ' links')
         // Through the engine's proxy, as the player does.
-        const raw = vid.videoUrl, hls = /\.m3u8|\/playlist/i.test(raw)
+        // (As the app sees a playlist: src/features/media-player.tsx, isHlsLink.)
+        const raw = vid.videoUrl, hls = /\.m3u8|(^|[\/=?&_-])m3u8([\/?&#._-]|$)/i.test(raw) || /\/playlist(?:\/|\?|$)/i.test(raw)
         row.kind = hls ? 'hls' : /\.mpd/i.test(raw) ? 'dash' : 'file'
         const qs = 'sourceId=' + src.id + '&url=' + encodeURIComponent(raw) + '&headers=' + encodeURIComponent(Object.entries(vid.headers || {}).map(([k, x]) => k + ': ' + x).join('\n'))
         const r = await fetch('http://127.0.0.1:4567/api/v1/' + (hls ? 'hls' : 'proxy') + '?' + qs, { headers: hls ? {} : { Range: 'bytes=0-65535' } })
