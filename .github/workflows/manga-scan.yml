@@ -1,0 +1,120 @@
+name: Manga source scan
+# Starts the patched engine and checks manga / manhwa sources of Keiyoushi's repository end to
+# end, as the app reads them (list -> title -> chapters -> pictures -> one picture). Results in
+# the run summary and as an artifact; published for the app (release "manga-status") when asked
+# and every week. Runs from GitHub's network: a site that blocks data centers can still work at
+# home ("blocked", never counted as broken).
+on:
+  workflow_dispatch:
+    inputs:
+      langs:
+        description: Languages to test
+        default: all,en,fr,ar
+      only:
+        description: Only these extensions (comma separated names; empty = the recommended candidates; "*" = every one)
+        default: ''
+      engine_run:
+        description: Use the engine built by this "Build patched Miwayomi engine" run id (empty = released engine)
+        default: ''
+      publish:
+        description: Publish the results for the app (release "manga-status")
+        type: boolean
+        default: false
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/manga-scan.mjs', '.github/workflows/manga-scan.yml']
+  schedule:
+    - cron: '41 4 * * 2'
+# The scan runs the extensions' own code: it gets a token that can only read. Publishing is a
+# separate job that only reads the scan's JSON (data) and runs no extension.
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The candidates for the app's recommended sources (src/lib/manga.ts), by language.
+  CANDIDATES: >-
+    MangaDex,MANGA Plus by SHUEISHA,Webtoons.com,Comick (Unoriginal),MangaFire,Taddy INK (Webtoons),HNI-Scantrad,
+    Asura Scans,Flame Comics,Vortex Scans,Weeb Central,Mangakakalot,Manganato,Mangabat,Mangago,Toonily,Tapas,
+    Aqua Manga,Mangatown,Mangahere,MangaReader.site,Kun Manga Online,ManhuaUS (Unoriginal),Comic Asura,WebtoonXYZ,Mangasushi,
+    AnimeSama,Japscan,Sushi-Scan,Lelscan-VF,Lelmanga,Scan-Manga,Poseidon Scans,Rimu Scans,FMTEAM,BigSolo,Astral-Manga,
+    MangaMoins,Manga-Scantrad,Scantrad Union,CrunchyScan (unoriginal),Japscan (unoriginal),Sushiscan (unoriginal),
+    Mangas Origines (unoriginal),Soft Epsilon Scan,
+    Team X,Azora,Mangalek,3asq,Manga Starz,Hijala,Dilar
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the patched engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ inputs.engine_run }}" ]; then
+            gh run download "${{ inputs.engine_run }}" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .
+          else
+            curl -fsSL -o miwayomi-all.jar https://github.com/madaratn/NovelReader-Windows/releases/download/miwayomi-v0.2.9-novelreader/miwayomi-all.jar
+          fi
+          ls -la miwayomi-all.jar
+      # Same Cloudflare solver as the Windows app (the engine uses http://127.0.0.1:8191).
+      - name: Start FlareSolverr
+        run: |
+          docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8191/ >/dev/null && break; sleep 2; done
+      - name: Start the engine
+        run: |
+          mkdir -p data
+          nohup java -Dcom.sun.security.enableAIAcaIssuers=true -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
+      - name: Scan
+        env:
+          LANGS: ${{ inputs.langs || 'all,en,fr,ar' }}
+          ONLY_INPUT: ${{ inputs.only || '' }}
+        run: |
+          if [ "$ONLY_INPUT" = "*" ]; then export ONLY=""; elif [ -n "$ONLY_INPUT" ]; then export ONLY="$ONLY_INPUT"; else export ONLY="$CANDIDATES"; fi
+          node scripts/manga-scan.mjs
+      - name: Engine errors
+        if: always()
+        run: grep -iE -A3 "exception|error|caused by|failed to load|could not" engine.log | grep -v "^--$" | cut -c1-400 | head -300 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manga-scan
+          path: |
+            manga-scan.json
+            manga-scan.md
+            engine.log
+
+  # Publishing: the scan's result only (no checkout, no extension), with the right to write.
+  publish:
+    needs: scan
+    if: ${{ github.event_name == 'schedule' || inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: manga-scan
+      - name: Publish the results for the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e "const r=JSON.parse(require('fs').readFileSync('manga-scan.json','utf8'));const s=v=>String(v??'').slice(0,300);if(!Array.isArray(r.results)||r.results.length<20)throw Error('incomplete scan');require('fs').writeFileSync('manga-status.json',JSON.stringify({at:s(r.at),results:r.results.map(x=>({name:s(x.name),pkg:s(x.pkg),id:s(x.id),lang:s(x.lang),version:s(x.version),state:['ok','partial','blocked','dead'].includes(x.state)?x.state:'dead',ms:Number(x.ms)||0,detail:s(x.detail)}))}))"
+          gh release view manga-status -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create manga-status -R "$GITHUB_REPOSITORY" --title "Manga source status" --notes "Weekly end-to-end check of the manga and manhwa sources (Keiyoushi), read by the app." --prerelease
+          gh release upload manga-status manga-status.json -R "$GITHUB_REPOSITORY" --clobber
