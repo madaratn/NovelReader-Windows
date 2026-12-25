@@ -21,10 +21,11 @@ const plugins = [src(2), src(4), src(6)]
 test('a source still being checked is left out of search; Sources says which and until when', async ({ page }) => {
   await open(page, { library: [], plugins, bookPins: list() })
   await page.locator('.qs-open').click().then(() => page.locator('.qs-all').click())
-  await expect(page.locator('.langcount')).toHaveText('2 sources selected')
+  // (The two novel sources that may run, and MangaDex in English.)
+  await expect(page.locator('.langcount')).toHaveText('3 sources selected')
   await page.fill('.search-main input', 'shadow slave')
   await page.locator('.search-main button').click()
-  await expect(page.locator('.searchstatus:not(.running)')).toContainText('2 sources checked', { timeout: 15_000 })
+  await expect(page.locator('.searchstatus:not(.running)')).toContainText('3 sources checked', { timeout: 15_000 })
   const searched = await page.evaluate(() => (window as any).__calls.search as string[])
   expect(searched.sort()).toEqual(['src2', 'src4'])
   await nav(page, 'Sources')
