@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-22T23:32:06.496Z",
+ "at": "2026-12-25T18:59:06.987Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -528,6 +528,7 @@
    "dbd9b5cc173285b423f0f079ee57186ebb208e00037649a6c6e612e06ecc5355"
   ],
   "english/brightnovels.js": [
+   "32273e0dcf6febfdd87f3b1d47bb3cf0433f34809a250385ce48bc1d22466d44",
    "3fe857caffe17232d428cb03d6e6c3745962636c26659886db4a5ba2cdef7b74"
   ],
   "english/bronstl.js": [
@@ -740,6 +741,7 @@
    "904d50bbb78b096c535f66395177209796275d4ebe485a84f53ce68a2ad5e407"
   ],
   "english/novellunar.js": [
+   "23bd6defd1d3b62ff1934f5abdf9dffb9f0d2880c39005007ea3e58de8b1981e",
    "387b6151157b586523fd8f1587aa79183d4f53c6de449ea842aac75269284ecf"
   ],
   "english/novelonomicon.js": [
@@ -1301,16 +1303,5 @@
    "fd8b6ada2eb24995065606a77da2a795a8585b74061d674e618c082c0f1b4455"
   ]
  },
- "wait": {
-  "english/brightnovels.js": {
-   "h": "32273e0dcf6febfdd87f3b1d47bb3cf0433f34809a250385ce48bc1d22466d44",
-   "since": "2026-12-22T14:36:12.393Z",
-   "until": "2026-12-25T14:36:12.393Z"
-  },
-  "english/novellunar.js": {
-   "h": "23bd6defd1d3b62ff1934f5abdf9dffb9f0d2880c39005007ea3e58de8b1981e",
-   "since": "2026-12-22T14:36:12.393Z",
-   "until": "2026-12-25T14:36:12.393Z"
-  }
- }
+ "wait": {}
 }
