@@ -1,0 +1,23 @@
+name: Manga probe
+# Throwaway: what MangaDex answers to differently dressed requests (not merged).
+on:
+  push:
+    branches: ['claude/manga-probe']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/manga-probe.mjs
