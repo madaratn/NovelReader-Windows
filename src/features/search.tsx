@@ -7,6 +7,8 @@ import{useCardView}from'../lib/card-view'
 import{BOOK_DEAD_DAYS,bookAsideReason,bookSetAside,keepBookSource,loadBookStatus,noteBookResult}from'../lib/book-status'
 import{bookCodeState}from'../lib/book-pins'
 import{BookCodePanel,newSourceBadge}from'./book-code'
+import{searchBooks,popularBooks,bookGenres,canBrowse}from'../lib/book-api'
+import{isManga}from'../lib/manga'
 
 // ---- Global search (novels, manhwa, manhua, manga) ------------------------------
 export type SearchHit={plugin:Plugin,novel:any}
@@ -48,7 +50,7 @@ export function NovelSearch({query,setQuery,plugins,ensurePlugins,library,onAdd,
   setStatus({running:true,checked,total:targets.length,errors,query:q})
   const worker=async()=>{while(queue.length&&token===runToken.current){const plugin=queue.shift()!
    const t0=Date.now()
-   try{const results=await window.novelReader.searchPlugin(plugin,q);recordHealth(plugin.id,true,Date.now()-t0);if(token!==runToken.current)return
+   try{const results=await searchBooks(plugin,q);recordHealth(plugin.id,true,Date.now()-t0);if(token!==runToken.current)return
     const ok=(results||[]).filter((n:any)=>{const nt=normTitle(n?.name);return nt&&words.every(w=>nt.includes(w))})
     if(ok.length){ok.forEach((novel:any)=>found.push({plugin,novel}));setHits([...found])}
    }catch{errors++;recordHealth(plugin.id,false)}
@@ -60,9 +62,9 @@ export function NovelSearch({query,setQuery,plugins,ensurePlugins,library,onAdd,
  // Started from Search everywhere: run right away.
  useEffect(()=>{if(sessionStorage.getItem('autoSearch')==='books'&&query.trim()){sessionStorage.removeItem('autoSearch');run()}},[])
  const stop=()=>{runToken.current++;setStatus(st=>st&&{...st,running:false,stopped:true})}
- // Group the same title found on several sources.
+ // Group the same title found on several sources (a manga apart from the novel of the same name).
  const groups:SearchGroup[]=[];const byKey=new Map<string,SearchGroup>();const qn=normTitle(status?.query||query)
- for(const h of hits){const key=normTitle(h.novel.name);let g=byKey.get(key);if(!g){g={key,title:h.novel.name,cover:h.novel.cover||'',hits:[],score:key===qn?2:key.startsWith(qn)?1:0};byKey.set(key,g);groups.push(g)}if(!g.cover&&h.novel.cover)g.cover=h.novel.cover;g.hits.push(h)}
+ for(const h of hits){const name=normTitle(h.novel.name),key=(isManga(h.plugin)?'manga:':'')+name;let g=byKey.get(key);if(!g){g={key,title:h.novel.name,cover:h.novel.cover||'',hits:[],score:name===qn?2:name.startsWith(qn)?1:0};byKey.set(key,g);groups.push(g)}if(!g.cover&&h.novel.cover)g.cover=h.novel.cover;g.hits.push(h)}
  groups.sort((a,b)=>b.score-a.score||b.hits.length-a.hits.length)
  const inLibrary=(h:SearchHit)=>library.find(x=>x.id===h.plugin.id+':'+h.novel.path)
  // Read without adding: the title opens as it is (it can be added from its page).
@@ -95,7 +97,7 @@ export function NovelSearch({query,setQuery,plugins,ensurePlugins,library,onAdd,
    return <article className="resultcard" key={g.key}>
     <Cover src={g.cover} name={g.title}/>
     <div className="resultmeta"><h3 title={g.title}>{g.title}</h3>
-     <small>{plural(g.hits.length,'Found on {n} source','Found on {n} sources')}</small>
+     <small>{isManga(first.plugin)?<><span className="kind-badge">{t('Manga & manhwa')}</span>{' '+(g.hits.length>1?plural(g.hits.length,'Found on {n} source','Found on {n} sources'):first.plugin.name)}</>:plural(g.hits.length,'Found on {n} source','Found on {n} sources')}</small>
      <div className="resultactions">{owned?<><span className="inlib">{t('In your library ✓')}</span><button onClick={()=>onOpen(owned)}>{t('Open')}</button></>:<>{onPreview&&<button className="primary" disabled={!!adding} onClick={()=>preview(first)}>{adding==='read:'+firstId?t('Opening…'):t('Read')}</button>}<button className={onPreview?'':'primary'} disabled={!!adding} onClick={()=>add(first)}>{adding===firstId?t('Adding…'):onPreview?'＋ '+t('Add'):t('Add from {source}',{source:first.plugin.name})}</button></>}</div>
      {g.hits.length>1&&!owned&&<details className="othersources"><summary>{t('Other sources')}</summary><div>{g.hits.slice(1).map(h=>{const id=h.plugin.id+':'+h.novel.path;return <button key={id} className="chip" disabled={!!adding} onClick={()=>add(h)}>{adding===id?t('Adding…'):h.plugin.name} <small>{h.plugin.lang}</small></button>})}</div></details>}
     </div></article>})}</section>}
@@ -107,7 +109,7 @@ export type Health={ok:boolean,at:number,ms?:number}
 export function readHealth():Record<string,Health>{try{return JSON.parse(lsGet('sourceHealth')||'{}')||{}}catch{return{}}}
 export let healthCache:Record<string,Health>|null=null,healthTimer:any=null
 export function recordHealth(id:string,ok:boolean,ms?:number){noteBookResult(id,ok);healthCache=healthCache||readHealth();healthCache[id]={ok,at:Date.now(),ms};clearTimeout(healthTimer);healthTimer=setTimeout(()=>{lsSet('sourceHealth',JSON.stringify(healthCache));healthCache=null},300)}
-export async function probeSource(plugin:Plugin):Promise<Health>{const t0=Date.now();try{await Promise.race([window.novelReader.searchPlugin(plugin,'the'),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),15000))]);const h={ok:true,at:Date.now(),ms:Date.now()-t0};recordHealth(plugin.id,true,h.ms);return h}catch{recordHealth(plugin.id,false);return{ok:false,at:Date.now()}}}
+export async function probeSource(plugin:Plugin):Promise<Health>{const t0=Date.now();try{await Promise.race([searchBooks(plugin,'the'),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),15000))]);const h={ok:true,at:Date.now(),ms:Date.now()-t0};recordHealth(plugin.id,true,h.ms);return h}catch{recordHealth(plugin.id,false);return{ok:false,at:Date.now()}}}
 // (embedded: in Settings › Sources, which has the title and the words above it.)
 export function SourcesPage({plugins,ensurePlugins,onRefresh,refreshing,error,embedded}:{plugins:Plugin[],ensurePlugins:()=>Promise<Plugin[]>,onRefresh:()=>void,refreshing:boolean,error:string,embedded?:boolean}){
  const[filter,setFilter]=useState(''),[state,setState]=useState<'all'|'ok'|'bad'|'untested'>('all'),[health,setHealth]=useState<Record<string,Health>>(readHealth),[testing,setTesting]=useState<Record<string,boolean>>({}),[bulk,setBulk]=useState<{done:number,total:number}|null>(null)
@@ -175,10 +177,10 @@ const gnorm=(x:string)=>normTitle(x).replace(/\bscience fiction\b/,'sci fi').rep
 type BookRow={because:string,genre:string,hits:SearchHit[]}
 const bookForYouCache=new Map<string,BookRow[]>()
 async function bookForYou(plugins:Plugin[],library:any[]):Promise<BookRow[]>{
- const seeds=bookSeeds(library);if(!seeds.length||!window.novelReader.pluginGenres||!window.novelReader.popularPlugin)return[]
+ const seeds=bookSeeds(library);if(!seeds.length)return[]
  const key=plugins.map(p=>p.id).join(',')+'|'+seeds.map(n=>n.id).join(',');const hit=bookForYouCache.get(key);if(hit)return hit
  const genreLists=new Map<string,{label:string,value:any}[]>()
- const genresOf=async(p:Plugin)=>{if(!genreLists.has(p.id)){try{genreLists.set(p.id,(await window.novelReader.pluginGenres!(p))||[])}catch{genreLists.set(p.id,[])}}return genreLists.get(p.id)!}
+ const genresOf=async(p:Plugin)=>{if(!genreLists.has(p.id)){try{genreLists.set(p.id,await bookGenres(p))}catch{genreLists.set(p.id,[])}}return genreLists.get(p.id)!}
  const have=new Set(library.map(n=>normTitle(n.name||'')).filter(Boolean)),seen=new Set<string>(),rows:BookRow[]=[]
  for(const seed of seeds){
   const wanted=(seed.genres as string[]).map(gnorm)
@@ -189,7 +191,7 @@ async function bookForYou(plugins:Plugin[],library:any[]):Promise<BookRow[]>{
   for(const p of order){if(used>=2||hits.length>=10)break
    const gl=await genresOf(p),g=wanted.map(w=>gl.find(x=>gnorm(String(x.label))===w)).find(Boolean);if(!g)continue
    used++;label=label||String(g.label)
-   try{const res=await window.novelReader.popularPlugin(p,1,false,g.value);for(const n of res||[]){if(!n?.path||!n.name)continue;const k=normTitle(n.name);if(have.has(k)||seen.has(k))continue;seen.add(k);hits.push({plugin:p,novel:n});if(hits.length>=10)break}}catch{}}
+   try{const res=await popularBooks(p,1,false,g.value);for(const n of res||[]){if(!n?.path||!n.name)continue;const k=normTitle(n.name);if(have.has(k)||seen.has(k))continue;seen.add(k);hits.push({plugin:p,novel:n});if(hits.length>=10)break}}catch{}}
   if(hits.length)rows.push({because:String(seed.name),genre:label,hits})}
  bookForYouCache.set(key,rows);return rows
 }
@@ -219,9 +221,9 @@ export function NovelDiscover({plugins,ensurePlugins,library,onAdd,onOpen,onPrev
  const choices=list.filter(p=>preferredLang(String(p.lang||''))).sort((a,b)=>String(a.name).localeCompare(String(b.name)))
  useEffect(()=>{if(choices.length&&!choices.some(p=>p.id===source))setSource(choices[0].id)},[list])
  const plugin=list.find(p=>p.id===source)
- useEffect(()=>{setGenres([]);const saved=lsGet('novelDiscoverGenre:'+source)||'';setGenre(saved);if(!plugin||!window.novelReader.pluginGenres)return;let live=true;window.novelReader.pluginGenres(plugin).then(g=>{if(!live)return;setGenres(g||[]);if(saved&&!(g||[]).some(x=>String(x.value)===saved))setGenre('')}).catch(()=>{});return()=>{live=false}},[source,list.length])
- const load=async(pg:number)=>{if(!plugin||!window.novelReader.popularPlugin)return;const my=++token.current,key=plugin.id+':'+(genre?'genre:'+genre:tab);if(pg===1){const c=novelDiscoverCache.get(key);if(c){rowsRef.current=c.rows;setRows(c.rows);setPage(c.page);setMore(c.more);setErr('');return}rowsRef.current=[];setRows([])}setLoading(true);setErr('')
-  try{const gv=genre?(genres.find(x=>String(x.value)===genre)?.value??genre):'';const res=await window.novelReader.popularPlugin(plugin,pg,tab==='latest',gv);if(my!==token.current)return;const base=pg===1?[]:rowsRef.current,seen=new Set(base.map((x:any)=>x.path)),all=[...base,...(res||[]).filter((x:any)=>x&&x.path&&!seen.has(x.path))];rowsRef.current=all;setRows(all);const m=(res||[]).length>0;setPage(pg);setMore(m);novelDiscoverCache.set(key,{rows:all,page:pg,more:m})}
+ useEffect(()=>{setGenres([]);const saved=lsGet('novelDiscoverGenre:'+source)||'';setGenre(saved);if(!plugin)return;let live=true;bookGenres(plugin).then(g=>{if(!live)return;setGenres(g||[]);if(saved&&!(g||[]).some(x=>String(x.value)===saved))setGenre('')}).catch(()=>{});return()=>{live=false}},[source,list.length])
+ const load=async(pg:number)=>{if(!plugin||!canBrowse(plugin))return;const my=++token.current,key=plugin.id+':'+(genre?'genre:'+genre:tab);if(pg===1){const c=novelDiscoverCache.get(key);if(c){rowsRef.current=c.rows;setRows(c.rows);setPage(c.page);setMore(c.more);setErr('');return}rowsRef.current=[];setRows([])}setLoading(true);setErr('')
+  try{const gv=genre?(genres.find(x=>String(x.value)===genre)?.value??genre):'';const res=await popularBooks(plugin,pg,tab==='latest',gv);if(my!==token.current)return;const base=pg===1?[]:rowsRef.current,seen=new Set(base.map((x:any)=>x.path)),all=[...base,...(res||[]).filter((x:any)=>x&&x.path&&!seen.has(x.path))];rowsRef.current=all;setRows(all);const m=(res||[]).length>0;setPage(pg);setMore(m);novelDiscoverCache.set(key,{rows:all,page:pg,more:m})}
   catch(e:any){if(my===token.current)setErr(/popularNovels unavailable/.test(String(e?.message))?t('This source has no list to browse. Try another one.'):String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}finally{if(my===token.current)setLoading(false)}}
  useEffect(()=>{lsSet('novelDiscoverTab',tab);if(plugin&&tab!=='foryou'){lsSet('novelDiscoverSource',plugin.id);lsSet('novelDiscoverGenre:'+plugin.id,genre);load(1)}},[source,tab,list.length,genre])
  const saved=(n:any)=>plugin&&library.find(x=>x.id===plugin.id+':'+n.path)

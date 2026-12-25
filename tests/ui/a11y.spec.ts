@@ -6,12 +6,13 @@ import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setup, novel } from './helpers'
+import { fakeMangaDex } from './mangadex-fake'
 import { openSettings, openHistory, openYear, openLists, openList, historySeed, tourOverlays, tourSettings } from '../layout-audit'
 
 const LONG = 'The Extraordinarily Long Title Of A Story'
 const vid = (kind: string, i: number, name: string) => ({ id: kind + i, name, sourceId: '42', sourceName: 'Mapple', url: '/' + kind + '/' + i, episodes: 8, genres: ['Drama'], addedAt: Date.now() - i * 1000 })
 const PAGES: [string, string][] = [
-  ['books', 'library'], ['books', 'discover'], ['books', 'search'], ['books', 'notes'],
+  ['books', 'library'], ['books', 'discover'], ['books', 'manga'], ['books', 'search'], ['books', 'notes'],
   ['anime', 'anime'], ['anime', 'animeDiscover'], ['anime', 'animeSearch'], ['anime', 'calendar'], ['anime', 'downloads'],
   ['series', 'series'], ['movies', 'movies'], ['movies', 'localVideos'],
   ['music', 'music'], ['music', 'musicDiscover'], ['music', 'musicLibrary'], ['music', 'musicLists'],
@@ -24,6 +25,7 @@ async function prepare(page: Page, theme: string) {
     reading: { n1: { index: 3 } },
     storage: { ...historySeed(), appTheme: theme, cardView: 'posters', 'mediapos:series:series1:/ep/3': JSON.stringify({ t: 0, d: 0, done: true, at: 1 }), dlArgs: JSON.stringify([{ kind: 'series', media: { id: 'series1', name: 'Lanterns', sourceId: '42' }, ep: { url: '/ep/3', name: 'S1 E3 - Episode 3' }, index: 2, id: 'd3', live: true, tries: 3, err: 'HTTP 403' }]), animeLibrary: JSON.stringify([vid('anime', 1, 'Frieren')]), seriesLibrary: JSON.stringify([vid('series', 1, 'Lanterns')]), movieLibrary: JSON.stringify([vid('movie', 1, 'Dune')]) },
   })
+  await fakeMangaDex(page)
   // A series that really plays, for the player's own bar, menu and full screen.
   const clip = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'))
   await page.route('http://127.0.0.1:4567/api/v1/proxy**', r => r.fulfill({ status: 200, body: clip, headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' } }))

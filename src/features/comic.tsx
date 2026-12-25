@@ -12,13 +12,17 @@ import{READER_THEMES,ScreenRows,useFitPanel,type ReaderTheme,type ReaderPrefs}fr
 export type ComicPrefs={mode:'strip'|'pages',rtl:boolean,width:number}
 const WIDTHS=[480,600,720,820,960,1120,1280,0] // 0: the whole width
 const DEF:ComicPrefs={mode:'strip',rtl:false,width:820}
-export function loadComicPrefs(novelId:string):ComicPrefs{
+// A Japanese manga (its genres say "Manga", not a long strip) is read page by page, right to left,
+// until the person has chosen how they read: then their way.
+const japanese=(genres:any)=>{const g=(Array.isArray(genres)?genres:[]).map((x:any)=>String(x).toLowerCase());return g.includes('manga')&&!g.some((x:string)=>/long strip|webtoon|manhwa|manhua/.test(x))}
+export function loadComicPrefs(novelId:string,genres?:any):ComicPrefs{
  let g:any={},own:any={}
  try{g=JSON.parse(lsGet('comicPrefs')||'{}')||{}}catch{}
  try{own=JSON.parse(lsGet('comicMode:'+novelId)||'{}')||{}}catch{}
- const mode=own.mode==='pages'||own.mode==='strip'?own.mode:g.mode==='pages'?'pages':'strip'
+ const chosen=g.mode==='pages'||g.mode==='strip',manga=!chosen&&japanese(genres)
+ const mode=own.mode==='pages'||own.mode==='strip'?own.mode:manga?'pages':g.mode==='pages'?'pages':'strip'
  const width=WIDTHS.includes(Number(g.width))?Number(g.width):DEF.width
- return{mode,rtl:typeof own.rtl==='boolean'?own.rtl:!!g.rtl,width}}
+ return{mode,rtl:typeof own.rtl==='boolean'?own.rtl:manga||!!g.rtl,width}}
 export function saveComicPrefs(novelId:string,p:ComicPrefs){
  lsSet('comicPrefs',JSON.stringify(p))
  lsSet('comicMode:'+novelId,JSON.stringify({mode:p.mode,rtl:p.rtl}))}

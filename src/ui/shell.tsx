@@ -10,7 +10,7 @@ export type Mode='books'|'anime'|'series'|'movies'|'music'
 export type NavItem={page:string,label:string,icon:string}
 // The sources of every section are in one place: Settings › Sources (features/settings.tsx).
 export const NAV:Record<Mode,{label:string,icon:string,items:NavItem[]}>={
- books:{label:'Books',icon:'book',items:[{page:'library',label:'Library',icon:'grid'},{page:'discover',label:'Discover',icon:'compass'},{page:'search',label:'Global Search',icon:'search'},{page:'notes',label:'Bookmarks & notes',icon:'bookmark'}]},
+ books:{label:'Books',icon:'book',items:[{page:'library',label:'Library',icon:'grid'},{page:'discover',label:'Discover',icon:'compass'},{page:'manga',label:'Manga & manhwa',icon:'comics'},{page:'search',label:'Global Search',icon:'search'},{page:'notes',label:'Bookmarks & notes',icon:'bookmark'}]},
  anime:{label:'Anime',icon:'play',items:[{page:'anime',label:'Anime Library',icon:'grid'},{page:'animeDiscover',label:'Discover',icon:'compass'},{page:'animeSearch',label:'Global Search',icon:'search'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'},{page:'localVideos',label:'Local Videos',icon:'folder'},{page:'archive',label:'Internet Archive',icon:'archive'}]},
  series:{label:'Series',icon:'tv',items:[{page:'series',label:'Series Library',icon:'grid'},{page:'seriesDiscover',label:'Discover',icon:'compass'},{page:'seriesSearch',label:'Global Search',icon:'search'},{page:'calendar',label:'Calendar',icon:'calendar'},{page:'downloads',label:'Downloads',icon:'download'}]},
  movies:{label:'Movies',icon:'film',items:[{page:'movies',label:'Movie Library',icon:'grid'},{page:'movieDiscover',label:'Discover',icon:'compass'},{page:'movieSearch',label:'Global Search',icon:'search'},{page:'downloads',label:'Downloads',icon:'download'}]},
@@ -79,7 +79,7 @@ const PC_ONLY=new Set(['archive'])
 const onIosDevice=()=>typeof document!=='undefined'&&document.documentElement.classList.contains('ios')
 export const navItems=(mode:Mode)=>NAV[mode].items.filter(i=>!(onAndroid()&&PC_ONLY.has(i.page))&&!(onIosDevice()&&i.page==='localVideos'))
 // Short names for the bottom bar.
-const SHORT:Record<string,string>={'Anime Library':'Library','Series Library':'Library','Movie Library':'Library','Global Search':'Search','Bookmarks & notes':'Notes'}
+const SHORT:Record<string,string>={'Anime Library':'Library','Series Library':'Library','Movie Library':'Library','Global Search':'Search','Bookmarks & notes':'Notes','Manga & manhwa':'Manga'}
 /** Phone: the modes on top, the 4 main pages at the bottom (thumb reach), the rest
  * under "More". Hidden while reading, which is full screen. */
 export function MobileNav({mode,page,onMode,onPage,onSearch,onHome,onLists,extra}:{mode:Mode,page:string,onMode:(m:Mode)=>void,onPage:(p:string)=>void,onSearch?:()=>void,onHome?:()=>void,onLists?:()=>void,extra?:React.ReactNode}){

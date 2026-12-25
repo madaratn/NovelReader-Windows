@@ -4,13 +4,13 @@ import { open, nav } from './helpers'
 test('global search: live progress, default languages, grouped results, add in place', async ({ page }) => {
   await open(page, { library: [], slowSources: true })
   await page.locator('.qs-open').click().then(()=>page.locator('.qs-all').click())
-  // Default languages = UI language (en) + English + Multi: 12 + 2 sources.
-  await expect(page.locator('.langcount')).toHaveText('14 sources selected')
+  // Default languages = UI language (en) + English + Multi: 12 + 2 sources, and MangaDex in English.
+  await expect(page.locator('.langcount')).toHaveText('15 sources selected')
   await page.fill('.search-main input', 'shadow slave')
   await page.locator('.search-main button').click()
   await expect(page.locator('.search-main button')).toHaveText('Stop')
   await expect(page.locator('.searchstatus.running')).toContainText('Searching')
-  await expect(page.locator('.searchstatus:not(.running)')).toContainText('Search finished: 14 sources checked.', { timeout: 15_000 })
+  await expect(page.locator('.searchstatus:not(.running)')).toContainText('Search finished: 15 sources checked.', { timeout: 15_000 })
   await expect(page.locator('.searchstatus')).toContainText('1 source did not answer.')
   expect(await page.evaluate(() => new Set((window as any).__calls.search).size)).toBe(14)
   await expect(page.locator('.resultcard h3')).toHaveText(['Shadow Slave', 'Shadow Slave Side Stories'])
@@ -30,10 +30,10 @@ test('global search: stop, all languages, recent searches', async ({ page }) => 
   await page.locator('.search-main button', { hasText: 'Stop' }).click()
   await expect(page.locator('.searchstatus')).toContainText('Search stopped')
   await page.locator('.langbar .chip.ghost').click()
-  await expect(page.locator('.langcount')).toHaveText('22 sources selected')
+  await expect(page.locator('.langcount')).toHaveText('35 sources selected')
   await page.reload()
   await expect(page.locator('.recent .chip')).toHaveText(['lord of mysteries'])
-  await expect(page.locator('.langcount')).toHaveText('22 sources selected')
+  await expect(page.locator('.langcount')).toHaveText('35 sources selected')
 })
 
 test('sources page: health from searches and manual test', async ({ page }) => {
@@ -61,10 +61,10 @@ test('automatic check: book sources that stay down are set aside from search, li
     bookDead: JSON.stringify({ src1: Date.now() - 12 * day, src3: Date.now() - day }),
     bookFails: JSON.stringify({ src2: { n: 3, at: Date.now() - day } }) } })
   await page.locator('.qs-open').click().then(()=>page.locator('.qs-all').click())
-  await expect(page.locator('.langcount')).toHaveText('12 sources selected')
+  await expect(page.locator('.langcount')).toHaveText('13 sources selected')
   await page.fill('.search-main input', 'shadow slave')
   await page.locator('.search-main button').click()
-  await expect(page.locator('.searchstatus:not(.running)')).toContainText('12 sources checked', { timeout: 15_000 })
+  await expect(page.locator('.searchstatus:not(.running)')).toContainText('13 sources checked', { timeout: 15_000 })
   const searched = await page.evaluate(() => (window as any).__calls.search as string[])
   expect(searched).not.toContain('src1'); expect(searched).not.toContain('src2'); expect(searched).toContain('src3')
   await nav(page, 'Sources')

@@ -47,6 +47,8 @@ export const STUB_CODE = '/* plugin */' + ' '.repeat(80)
 export async function setup(page: Page, s: Setup = {}) {
   // Release dates (src/lib/airing.ts): nothing announced, unless a test says otherwise.
   await page.route('https://graphql.anilist.co/**', r => r.fulfill({ contentType: 'application/json', body: '{"data":{}}' }))
+  // MangaDex (Books › Manga & manhwa, and the book search): nothing, unless a test says otherwise (tests/ui/mangadex-fake.ts).
+  await page.route('https://api.mangadex.org/**', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"result":"ok","data":[],"total":0}' }))
   await page.route('https://www.wikidata.org/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }))
   // Genres of library titles (src/lib/genre-enrich.ts): no superhero list, no title found, unless a test says otherwise.
   await page.route('https://raw.githubusercontent.com/madaratn/NovelReader-Windows/catalog/superheroes/**', r => r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }))

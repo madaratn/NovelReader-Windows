@@ -98,6 +98,7 @@ ipcMain.handle('translator:fetch',async(e,url)=>{
  for(;;){const{done:end,value}=await reader.read();if(end)break;chunks.push(value);done+=value.length;if(Date.now()-said>150){said=Date.now();try{e.sender.send('translator:progress',{url,done})}catch{}}}
  return{status:200,bytes:Buffer.concat(chunks)}
 })
+require('./manga-fetch.cjs').createMangaFetch({app,ipcMain})
 ipcMain.handle('plugin:popular',async(_e,{plugin,page,latest,genre})=>runner.popular(plugin,{page,latest,genre}))
 ipcMain.handle('plugin:genres',async(_e,{plugin})=>runner.genres(plugin))
 ipcMain.handle('plugin:parseNovel',async(_e,{plugin,path})=>runner.parseNovel(plugin,path))

@@ -11,4 +11,6 @@ export async function quietCatalogues(page: Page) {
   await page.route('https://query.wikidata.org/**', r => r.fulfill(json('{"results":{"bindings":[]}}')))
   await page.route('https://v3-cinemeta.strem.io/**', r => r.fulfill(json(r.request().url().includes('/meta/') ? '{"meta":null}' : '{"metas":[]}')))
   await page.route('https://graphql.anilist.co/**', r => r.fulfill(json('{"data":{}}')))
+  // MangaDex (Books › Manga & manhwa, and the book search): nothing, unless a test says otherwise (tests/ui/mangadex-fake.ts).
+  await page.route('https://api.mangadex.org/**', r => r.fulfill(json('{"result":"ok","data":[],"total":0}')))
 }
