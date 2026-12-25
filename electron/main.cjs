@@ -28,12 +28,13 @@ let revealMain=null
 const uiUpdate=createUiUpdate({app})
 const {createOfflineStore}=require('./offline.cjs')
 const {comicImage}=require('./comic-image.cjs')
+const {isMangaPicture,userAgent:mangaAgent}=require('./manga-fetch.cjs')
 const {createLNReaderImporter}=require('./lnreader-import.cjs')
 const {createFolderSync}=require('./sync.cjs')
 const folderSync=createFolderSync({app,dialog})
 const {createLocalTracks}=require('./local-tracks.cjs')
 const {createFlareSolverr}=require('./flaresolverr.cjs')
-const {installYouTubeReferer}=require('./youtube-embed.cjs')
+const {installPageHeaders}=require('./page-headers.cjs')
 const {createVideoDownloads}=require('./video-downloads.cjs')
 const localTracks=createLocalTracks()
 // Lets the Local Videos player list and switch audio tracks (video.audioTracks).
@@ -72,7 +73,7 @@ const mediaCorsDone=new WeakSet();
 function installMediaCors(ses=session.defaultSession){if(mediaCorsDone.has(ses))return;mediaCorsDone.add(ses);ses.webRequest.onHeadersReceived({urls:['http://127.0.0.1:4567/*']},(details,callback)=>{const h={...(details.responseHeaders||{})};h['Access-Control-Allow-Origin']=['*'];h['Access-Control-Allow-Headers']=['*'];h['Access-Control-Allow-Methods']=['GET, HEAD, OPTIONS'];callback({responseHeaders:h})})}
 // Each profile window uses its own session (storage); give it the same rules as the default one.
 const preparedSessions=new WeakSet()
-function sessionFor(partition){const ses=partition?session.fromPartition(partition):session.defaultSession;if(!preparedSessions.has(ses)){preparedSessions.add(ses);installMediaCors(ses);try{installYouTubeReferer(ses)}catch(e){console.warn('[youtube] referer',e)}if(ses!==session.defaultSession){ses.setPermissionRequestHandler(permissionRequest);ses.setPermissionCheckHandler(permissionCheck);try{registerLocalProtocol(ses.protocol)}catch(e){console.warn('[profiles] nrlocal',e)}}}return ses}
+function sessionFor(partition){const ses=partition?session.fromPartition(partition):session.defaultSession;if(!preparedSessions.has(ses)){preparedSessions.add(ses);installMediaCors(ses);try{installPageHeaders(ses,app)}catch(e){console.warn('[page headers]',e)}if(ses!==session.defaultSession){ses.setPermissionRequestHandler(permissionRequest);ses.setPermissionCheckHandler(permissionCheck);try{registerLocalProtocol(ses.protocol)}catch(e){console.warn('[profiles] nrlocal',e)}}}return ses}
 function createWindow(){const partition=profiles.partition();sessionFor(partition);const ws=createWindowState({app,screen});const state=ws.load();const win=new BrowserWindow({...state,minWidth:900,minHeight:600,show:false,icon:path.join(__dirname,'icon.png'),backgroundColor:'#0b0c10',title:'NovelReader',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,...(partition?{partition}:{})}});if(!app.isPackaged&&!SMOKE_TEST)win.loadURL('http://127.0.0.1:5173');else win.loadFile(uiUpdate.entry());win.webContents.on('did-fail-load',(_e,code,desc,url)=>console.error('Load failed',code,desc,url));
 // The process that draws the window can crash or be killed (memory running short). The
 // window used to stay blank until the app was restarted: it is loaded again. Three times
@@ -314,7 +315,7 @@ ipcMain.handle('backup:openFolder',cleanErr(()=>backups.openFolder()))
 // ---- Offline chapters + LNReader import ------------------------------------------
 const plainErr=fn=>async(e,arg)=>{try{return await fn(e,arg||{})}catch(err){console.warn('[offline/import]',err);throw new Error(err&&err.message||String(err))}}
 // A picture of a manhwa or manga chapter that the site gives only to its own pages (electron/comic-image.cjs).
-ipcMain.handle('comic:image',plainErr((_e,url,referer)=>comicImage(bookWeb,url,referer)))
+ipcMain.handle('comic:image',plainErr((_e,url,referer)=>comicImage(bookWeb,url,referer,u=>isMangaPicture(u)?mangaAgent(app):'')))
 // A chapter scrolling by itself: the screen stays on meanwhile.
 let awakeBlocker=null
 ipcMain.handle('power:awake',(_e,on)=>{try{if(on&&awakeBlocker==null)awakeBlocker=powerSaveBlocker.start('prevent-display-sleep');else if(!on&&awakeBlocker!=null){powerSaveBlocker.stop(awakeBlocker);awakeBlocker=null}}catch{}return awakeBlocker!=null})

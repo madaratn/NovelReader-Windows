@@ -1,3 +1,13 @@
+## NovelReader 0.85.1
+
+- **Les mangas et manhwas remarchent.** MangaDex s'est mis à refuser tout ce qui se présente comme un navigateur : sur téléphone, la page Mangas & manhwas n'affichait plus rien (« MangaDex a donné une réponse illisible ») ; sur PC, plus aucune couverture. L'appli se présente maintenant sous son propre nom, pour les listes comme pour les images.
+- **Seulement ce qui peut se lire.** MangaDex liste aussi des titres connus dont il ne fait que renvoyer vers le site de l'éditeur : ils étaient en tête de « Populaires » et s'ouvraient sur une page sans chapitres. Ils n'apparaissent plus dans les listes ni dans la recherche de la page Mangas & manhwas.
+- Depuis la recherche de livres, un titre sans chapitre à lire le dit clairement (« MangaDex ne fait que renvoyer vers le site de l'éditeur pour ce titre en Français »), avec les autres langues où il est répertorié, au lieu d'une page vide ; il ne s'ajoute plus à la bibliothèque sans rien à lire.
+- Sur téléphone, les couvertures sont gardées une semaine : elles ne sont plus retéléchargées à chaque visite.
+- Quand MangaDex répond autre chose que prévu, le message dit quoi.
+
+---
+
 ## NovelReader 0.85.0
 
 - **Mangas et manhwas dans Livres.** Une nouvelle page, Livres › Mangas & manhwas : ce qui est populaire ou nouveau sur MangaDex, ou une recherche, dans la langue que tu choisis (français, anglais, arabe, espagnol… 13 langues). Mangas japonais, manhwas coréens, manhuas chinois et webtoons.

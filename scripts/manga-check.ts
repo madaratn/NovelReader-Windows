@@ -15,7 +15,8 @@ async function picture(url: string) {
 async function check(code: string, query: string) {
   const p = mangaPlugin(code), out: any = { code }
   const popular = await mangaPopular(p, 1); out.popular = popular.length
-  if (popular.length < 10) throw new Error(code + ': popular list too short (' + popular.length + ')')
+  // (Of the 24 the site lists; the others have nothing to read here.)
+  if (popular.length < 6) throw new Error(code + ': popular list too short (' + popular.length + ')')
   await sleep(400)
   const latest = await mangaPopular(p, 1, true); out.latest = latest.length
   if (!latest.length) throw new Error(code + ': no latest list')
@@ -23,11 +24,14 @@ async function check(code: string, query: string) {
   const found = await mangaSearch(p, query); out.search = found.length
   if (!found.length) throw new Error(code + ': nothing found for ' + query)
   out.cover = await picture(popular[0].cover)
-  // The first popular titles until one has chapters in this language.
+  // The first popular titles until one has chapters in this language. (The lists leave out what
+  // MangaDex only links to the publisher's site for: the first one should do, the second at worst.)
+  let empty = 0
   for (const m of popular.slice(0, 6)) {
     await sleep(400)
     const d = await mangaDetails(p, m.path)
-    if (!d.chapters.length) continue
+    if (!d.chapters.length) { if (++empty > 1) throw new Error(code + ': the popular list starts with titles that cannot be read (' + (d as any).notice + ')'); continue }
+    out.empty = empty
     out.title = d.name; out.chapters = d.chapters.length; out.genres = d.genres.split(', ').slice(0, 3).join(', ')
     if (d.chapters.some((c: any, i: number, all: any[]) => i && c.chapterNumber != null && all[i - 1].chapterNumber != null && c.chapterNumber < all[i - 1].chapterNumber)) throw new Error(code + ': chapters out of order in ' + d.name)
     const html = await mangaChapter(p, d.chapters[0].path), pics = comicPages(html) || []
