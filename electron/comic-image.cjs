@@ -15,14 +15,18 @@ function sniff(b) {
   return ''
 }
 
-async function comicImage(web, url, referer) {
+// `agentFor(url)`: the name to ask under, for the sites that refuse a browser's (MangaDex:
+// manga-fetch.cjs); nothing for the others.
+async function comicImage(web, url, referer, agentFor = () => '') {
   if (!web) throw new Error('The sources are not ready yet.')
   url = String(url || '')
   if (!/^https?:\/\//i.test(url) || !web.allowed(url)) throw new Error('This address is not allowed.')
   const headers = { Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' }
   // (Chromium does not let a request say where it comes from: the header travels under another
   // name and is put back just before the request leaves, see electron/book-web.cjs.)
-  if (/^https?:\/\/[^\s]+$/i.test(String(referer || ''))) headers['x-nr-h-Referer'] = String(referer)
+  const agent = String(agentFor(url) || '')
+  if (agent) headers['x-nr-h-User-Agent'] = agent
+  else if (/^https?:\/\/[^\s]+$/i.test(String(referer || ''))) headers['x-nr-h-Referer'] = String(referer)
   const r = await web.fetch(url, { headers })
   if (!r.ok) throw new Error('HTTP ' + r.status)
   const data = Buffer.from(await r.arrayBuffer())

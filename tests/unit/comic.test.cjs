@@ -55,4 +55,30 @@ test('the PC asks for a picture as the site would: its address as where it comes
   await assert.rejects(comicImage(web, 'https://cdn.site/missing.jpg', ''), /HTTP 404/)
   await assert.rejects(comicImage(web, 'https://cdn.site/page.html', ''), /not a picture/)
   await assert.rejects(comicImage(null, 'https://cdn.site/p1.jpg', ''), /not ready/)
+  // A site that refuses a browser's name (MangaDex) is asked under the app's, and told no referring site.
+  const { isMangaPicture } = require('../../electron/manga-fetch.cjs')
+  const n = calls.length
+  await comicImage(web, 'https://uploads.mangadex.org/covers/a/b.jpg.256.jpg', 'https://mangadex.org/', u => isMangaPicture(u) ? 'NovelReader/1.0 (+site)' : '')
+  assert.strictEqual(calls[n].headers['x-nr-h-User-Agent'], 'NovelReader/1.0 (+site)'); assert.strictEqual(calls[n].headers['x-nr-h-Referer'], undefined)
+  await comicImage(web, 'https://cdn.site/p1.jpg', 'https://www.site.com/', u => isMangaPicture(u) ? 'NovelReader/1.0 (+site)' : '')
+  assert.strictEqual(calls[n + 1].headers['x-nr-h-User-Agent'], undefined); assert.strictEqual(calls[n + 1].headers['x-nr-h-Referer'], 'https://www.site.com/')
+})
+
+test('what the pages ask for themselves: MangaDex pictures under the app\'s name, YouTube with a referring site', () => {
+  const { pageHeaders, URLS } = require('../../electron/page-headers.cjs')
+  const { isMangaPicture, userAgent } = require('../../electron/manga-fetch.cjs')
+  const agent = userAgent({ getVersion: () => '9.9.9' })
+  assert.match(agent, /^NovelReader\/9\.9\.9 \(\+https:\/\/github\.com\//); assert.doesNotMatch(agent, /Mozilla|Chrome|Safari/)
+  const chrome = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NovelReader/9.9.9 Chrome/132.0.0.0 Electron/34.5.8 Safari/537.36', Accept: 'image/avif,image/webp,*/*', Referer: 'http://127.0.0.1:5173/', 'sec-ch-ua': '"Chromium";v="132"', 'sec-ch-ua-mobile': '?0', 'Sec-Fetch-Dest': 'image' }
+  const cover = pageHeaders('https://uploads.mangadex.org/covers/32d76d19/e90bdc47.jpg.256.jpg', chrome, agent)
+  assert.deepStrictEqual(cover, { Accept: 'image/avif,image/webp,*/*', 'Sec-Fetch-Dest': 'image', 'User-Agent': agent })
+  assert.strictEqual(chrome['User-Agent'].includes('Chrome'), true, 'the headers given are left as they were')
+  // (Lower-case names, as Chromium may give them.)
+  assert.deepStrictEqual(pageHeaders('https://uploads.mangadex.org/data/abc/1.png', { 'user-agent': 'Mozilla/5.0', referer: 'https://x/' }, agent), { 'User-Agent': agent })
+  const tube = pageHeaders('https://www.youtube-nocookie.com/embed/abc', { 'User-Agent': 'Mozilla/5.0 Chrome' }, agent)
+  assert.strictEqual(tube.Referer, 'https://novelreader.app/'); assert.strictEqual(tube['User-Agent'], 'Mozilla/5.0 Chrome')
+  assert.strictEqual(pageHeaders('https://rr1.googlevideo.com/videoplayback', { Referer: 'https://www.youtube.com/' }, agent).Referer, 'https://www.youtube.com/')
+  assert.ok(URLS.includes('https://uploads.mangadex.org/*') && URLS.includes('https://www.youtube.com/*'))
+  assert.strictEqual(isMangaPicture('https://uploads.mangadex.org/covers/a/b.jpg'), true)
+  for (const u of ['http://uploads.mangadex.org/covers/a/b.jpg', 'https://uploads.mangadex.org.evil.example/a.jpg', 'https://api.mangadex.org/manga', 'https://cdn.site/p.jpg', '', null]) assert.strictEqual(isMangaPicture(u), false, String(u))
 })

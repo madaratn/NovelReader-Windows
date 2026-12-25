@@ -21,14 +21,19 @@ export function MangaPage({library,onAdd,onPreview,onOpen}:{library:any[],onAdd:
  const[rows,setRows]=useState<any[]>([]),[page,setPage]=useState(1),[more,setMore]=useState(false),[loading,setLoading]=useState(false),[err,setErr]=useState(''),[busy,setBusy]=useState('')
  const token=useRef(0),rowsRef=useRef<any[]>([])
  const key=code+'|'+(searched?'q:'+searched:tab)
- const load=async(pg:number)=>{
+ const load=async(first:number)=>{
   const my=++token.current
-  if(pg===1){const c=cache.get(key);if(c){rowsRef.current=c.rows;setRows(c.rows);setPage(c.page);setMore(c.more);setErr('');return}rowsRef.current=[];setRows([])}
+  if(first===1){const c=cache.get(key);if(c){rowsRef.current=c.rows;setRows(c.rows);setPage(c.page);setMore(c.more);setErr('');return}rowsRef.current=[];setRows([])}
   setLoading(true);setErr('')
-  try{const res=searched?await mangaSearch(plugin,searched,pg):await mangaPopular(plugin,pg,tab==='latest')
-   if(my!==token.current)return
-   const base=pg===1?[]:rowsRef.current,seen=new Set(base.map(x=>x.path)),all=[...base,...res.filter(x=>!seen.has(x.path))]
-   rowsRef.current=all;setRows(all);setPage(pg);setMore(res.length>=20);cache.set(key,{rows:all,page:pg,more:res.length>=20})}
+  try{
+   // The titles with nothing to read here are left out (lib/manga.ts): a short page is not the
+   // last one, and a page that brought nothing is followed by the next (three at most).
+   for(let pg=first;pg<first+3;pg++){
+    const res:any[]=searched?await mangaSearch(plugin,searched,pg,{readable:true}):await mangaPopular(plugin,pg,tab==='latest')
+    if(my!==token.current)return
+    const base=pg===1?[]:rowsRef.current,seen=new Set(base.map(x=>x.path)),fresh=res.filter(x=>!seen.has(x.path)),all=[...base,...fresh],next=!!((res as any).more??res.length>=20)
+    rowsRef.current=all;setRows(all);setPage(pg);setMore(next);cache.set(key,{rows:all,page:pg,more:next})
+    if(fresh.length||!next)break}}
   catch(e){if(my===token.current)setErr(clean(e))}
   finally{if(my===token.current)setLoading(false)}}
  useEffect(()=>{lsSet('mangaLang',code);sessionStorage.setItem('mangaTab',tab);sessionStorage.setItem('mangaQuery',searched);load(1)},[key])

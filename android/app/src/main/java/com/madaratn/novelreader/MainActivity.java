@@ -89,6 +89,15 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+        // What the page asks MangaDex leaves in the app's own name (MangaDexRequests): the site
+        // refuses a browser's. Everything else goes through Capacitor as before.
+        bridge.setWebViewClient(new com.getcapacitor.BridgeWebViewClient(bridge) {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+                android.webkit.WebResourceResponse own = MangaDexRequests.answer(appContext, bridge, request);
+                return own != null ? own : super.shouldInterceptRequest(view, request);
+            }
+        });
         // Capacitor closes full-screen video at once; the player needs it.
         bridge.getWebView().setWebChromeClient(new FullscreenClient(bridge));
         // The reader sets its own text size: no automatic enlarging of paragraphs.
