@@ -98,63 +98,14 @@ fun OkHttpClient.newCachelessCallWithProgress(request: Request, listener: Progre
 ''', "progress helper")
 
 # ---- 3. The routes ------------------------------------------------------------------------------
+# The engine's manga routes are replaced by ours (manga-routes/MangaRoutes.kt): written for Mihon's
+# API (a title and its chapters through getMangaUpdate, pages numbered by their place), with a
+# name for the title or the chapter asked by its address, what the source noted on it put back, and
+# a route for a page's picture through the source's own request.
 routes = server / "api/MangaRoutes.kt"
-edit(routes, "            val res = source.getMangaDetails(manga)\n",
-     "            val res = source.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()\n", "title route")
-edit(routes, "            val chapters = source.getChapterList(manga)\n",
-     "            val chapters = source.getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()\n", "chapters route")
-# A chapter or a title made from its address alone has no name: Mihon's models refuse to be read
-# without one ("lateinit property name has not been initialized", from the extensions' own
-# copies). They get the one the app knows (or none), as the engine already does for videos.
-edit(routes, "            val chapter = SChapter.create().also { it.url = url }\n",
-     "            val chapter = SChapter.create().also { it.url = url; it.name = call.request.queryParameters[\"name\"].orEmpty() }\n", "chapter name")
-edit(routes, "            val manga = SManga.create().also { it.url = url }\n",
-     "            val manga = SManga.create().also { it.url = url; it.title = call.request.queryParameters[\"title\"].orEmpty() }\n", "title name", count=2)
-edit(routes, "            call.respond(PagesDto(pages.map { it.toDto() }))",
-     "            call.respond(PagesDto(pages.mapIndexed { i, p -> p.toDto(i) }))", "pages route")
-# A page's picture, as Mihon asks for it: through the source's own request (its headers, its
-# checks) and its own way of putting a scrambled picture back together. The engine's general
-# relay (/api/v1/proxy) only knows the source's usual headers.
-edit(routes, "import io.ktor.server.response.respond\n",
-     "import io.ktor.server.response.respond\nimport io.ktor.server.response.respondBytes\n", "picture route imports")
-edit(routes, """            call.respond(PagesDto(pages.mapIndexed { i, p -> p.toDto(i) }))
-        }
-""", """            call.respond(PagesDto(pages.mapIndexed { i, p -> p.toDto(i) }))
-        }
-
-        // (NovelReader) `url`: the picture's address; `page`: the page's own, when the list gave
-        // one (some sources work the picture out from it); `index`: its place in the chapter.
-        get("/api/v1/manga/{sourceId}/image") {
-            val source = call.sourceId().manga(mangaSources) as? HttpSource ?: return@get call.respondNotFound()
-            val url = call.requiredUrl() ?: return@get call.respondMissingUrl()
-            // (With its place in the chapter, as the extensions built before Mihon's change expect.)
-            val page = eu.kanade.tachiyomi.source.model.Page(call.request.queryParameters["index"]?.toIntOrNull() ?: 0, call.request.queryParameters["page"].orEmpty(), url, musicKey = null)
-            val response = source.getImage(page)
-            val said = response.header("Content-Type")
-            val bytes = response.use { r -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { r.body.bytes() } }
-            val type = pictureType(bytes) ?: said?.substringBefore(';')?.trim()?.takeIf { it.startsWith("image/") } ?: "application/octet-stream"
-            call.response.headers.append(io.ktor.http.HttpHeaders.CacheControl, "private, max-age=86400")
-            call.respondBytes(bytes, io.ktor.http.ContentType.parse(type))
-        }
-""", "picture route")
-s_routes = routes.read_text()
-routes.write_text(s_routes + """
-// (NovelReader) What a picture is, by its first bytes (a source that rebuilt it may name it wrongly).
-private fun pictureType(b: ByteArray): String? {
-    fun at(i: Int) = if (i < b.size) b[i].toInt() and 0xff else -1
-    fun text(from: Int, to: Int) = if (b.size >= to) String(b, from, to - from, Charsets.ISO_8859_1) else ""
-    return when {
-        at(0) == 0xff && at(1) == 0xd8 && at(2) == 0xff -> "image/jpeg"
-        at(0) == 0x89 && text(1, 4) == "PNG" -> "image/png"
-        text(0, 3) == "GIF" -> "image/gif"
-        text(0, 4) == "RIFF" && text(8, 12) == "WEBP" -> "image/webp"
-        text(4, 8) == "ftyp" && text(8, 12).startsWith("avi") -> "image/avif"
-        text(4, 8) == "ftyp" && (text(8, 12) == "heic" || text(8, 12) == "mif1") -> "image/heif"
-        at(0) == 0xff && at(1) == 0x0a -> "image/jxl"
-        else -> null
-    }
-}
-""")
+if "fun Application.registerMangaApi()" not in routes.read_text() or "getMangaDetails" not in routes.read_text():
+    sys.exit(f"manga_api: the engine's manga routes are not the ones this replaces: {routes}")
+shutil.copy(HERE / "manga-routes" / "MangaRoutes.kt", routes)
 edit(server / "api/Mappers.kt",
      '''fun Page.toDto(): PageDto = PageDto(
     index = index,
@@ -243,6 +194,12 @@ edit(proto, """            nsfw = false,
             icon = e.apk?.icon.orEmpty(),
             apk = apkUrl,
 """, "index: rating, jar, icon")
+# What Keiyoushi's extensions ask the app for by type: its Json (there already) and its ProtoBuf
+# (MANGA Plus and the other sites that answer in protocol buffers failed to start without it). The
+# phone's engine registers it in android/engine/src/main/kotlin/nr/engine/Engine.kt.
+edit(server / "di/AppModule.kt", "        addSingletonFactory { MangaSourceManager() }\n",
+     "        addSingletonFactory { MangaSourceManager() }\n        addSingletonFactory<kotlinx.serialization.protobuf.ProtoBuf> { kotlinx.serialization.protobuf.ProtoBuf }\n", "ProtoBuf for the extensions")
+
 # ---- 4. The engine's own little sources (PC) ----------------------------------------------------
 demo = server / "builtin/DemoSource.kt"
 edit(demo, '''    override suspend fun getMangaDetails(manga: SManga): SManga = manga.apply { initialized = true }
