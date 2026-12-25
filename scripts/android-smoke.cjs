@@ -303,10 +303,12 @@ async function connect() {
     // Sources that worked on the PC in the last source scan, older (14) and newer (16) extensions.
     const status = await (await fetch('https://github.com/madaratn/NovelReader-Windows/releases/download/source-status/source-status.json')).json()
     const ok = status.results.filter(x => x.state === 'ok' && /^(en|all)$/.test(x.lang) && !/torrent/i.test(x.name))
-    const pick = [...ok.filter(x => x.version.startsWith('14.')).slice(0, 3), ...ok.filter(x => x.version.startsWith('16.')).slice(0, 4)]
+    // (Sites go down for a day: after the first four, more are tried until two stream, within 7 minutes.)
+    const pick = [...ok.filter(x => x.version.startsWith('14.')).slice(0, 3), ...ok.filter(x => x.version.startsWith('16.')).slice(0, 12)]
     const repos = {}
     const results = []
     for (const s of pick) {
+      if (results.length >= 4 && (results.filter(x => x.ok).length >= 2 || Date.now() - t0 > 7 * 60e3)) break
       const row = { name: s.name, version: s.version, steps: [] }
       results.push(row)
       const t = Date.now()
