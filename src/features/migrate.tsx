@@ -5,6 +5,7 @@ import{sameTitle,searchQuery}from'../lib/title-match'
 import{landing,type Landing}from'../lib/migrate'
 import{recordHealth,preferredLang}from'./search'
 import{readingOf}from'./library'
+import{searchBooks}from'../lib/book-api'
 
 // ---- Moving a novel to another source -------------------------------------------------
 // The same title is looked for on the other sources (its language and the usual ones,
@@ -29,7 +30,7 @@ export function MoveSource({novel,plugins,ensurePlugins,onCheck,onMove,onClose}:
   // Same title first, then a source in the novel's language, then by name.
   const sorted=()=>[...found].sort((a,b)=>b.score-a.score||(String(b.plugin.lang)===lang?1:0)-(String(a.plugin.lang)===lang?1:0)||String(a.plugin.name).localeCompare(String(b.plugin.name),undefined,{numeric:true}))
   const worker=async()=>{while(queue.length&&my===token.current){const plugin=queue.shift()!,t0=Date.now()
-   try{const res=await window.novelReader.searchPlugin(plugin,q);recordHealth(plugin.id,true,Date.now()-t0);if(my!==token.current)return
+   try{const res=await searchBooks(plugin,q);recordHealth(plugin.id,true,Date.now()-t0);if(my!==token.current)return
     for(const n of res||[]){const score=sameTitle(novel.name,n?.name);if(score>=70&&n?.path&&!found.some(f=>keyOf(f)===plugin.id+':'+n.path))found.push({plugin,novel:n,score})}
     setHits(sorted())}
    catch{errors++;recordHealth(plugin.id,false)}

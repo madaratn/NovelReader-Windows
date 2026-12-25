@@ -13,6 +13,8 @@ import{novelShareLink}from'../lib/app-links'
 import{AddToListButton,openAddToList}from'./lists'
 import{itemFromNovel}from'../lib/lists'
 import{NovelSearch}from'./novel-search'
+import{parseBookChapter}from'../lib/book-api'
+import{isManga}from'../lib/manga'
 
 // ---- Novel library ----------------------------------------------------------
 export type ReadingState={index:number,path?:string,scroll?:number,at?:number}
@@ -70,8 +72,14 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
 // ---- Novel detail (chapter list) ---------------------------------------------
 // onAdd: the title is not in the library (opened from a search): it can be read as
 // it is, and added with one button.
+// What the source says of the title: three lines, the rest on request.
+function Summary({text}:{text:string}){
+ const[open,setOpen]=useState(false),long=text.length>260||text.split('\n').length>3
+ return <div className="novel-summary"><p className={open||!long?'open':''}>{text}</p>{long&&<button className="linkbtn" aria-expanded={open} onClick={()=>setOpen(o=>!o)}>{open?t('Less'):t('More')}</button>}</div>}
 export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter,onOpenAt,onContinue,onShowNotes,onAdd,onMove,onOpenFile,backLabel}:{novel:any,filter:string,setFilter:(v:string)=>void,loading:boolean,onBack:()=>void,onOpenChapter:(c:any,i:number)=>void,onOpenAt?:(c:any,i:number,at:{q:string,n:number})=>void,onContinue:()=>void,onShowNotes?:()=>void,onAdd?:()=>void,onMove?:()=>void,onOpenFile?:()=>void,backLabel?:string}){
  const[textSearch,setTextSearch]=useState(false),[textQuery,setTextQuery]=useState('')
+ // (A manga: its chapters are pictures, without text to search or to put in an EPUB.)
+ const pictures=isManga(novel.source)
  useEffect(()=>{setTextSearch(false);setTextQuery('')},[novel.id])
  const notesCount=useAnnotations().filter(a=>a.novelId===novel.id).length
  const chapters:any[]=novel.chapters||[],total=chapters.length||Number(novel.chapterCount)||0
@@ -88,7 +96,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
   if(!targets.length)return
   const token=++dlToken.current,queue=[...targets];let done=0,failed=0;setDl({done,total:targets.length,failed})
   const worker=async()=>{while(queue.length&&token===dlToken.current){const c=queue.shift()!,cp=c.path||c.url
-   try{const d:any=await window.novelReader.parseChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,()=>token===dlToken.current),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
+   try{const d:any=await parseBookChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,()=>token===dlToken.current),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
    if(token!==dlToken.current)return;done++;setDl({done,total:targets.length,failed})}}
   await Promise.all([worker(),worker()])
   if(token===dlToken.current)setDl(st=>st&&{...st,done:st.total})
@@ -134,6 +142,8 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
     <h1>{novel.name}</h1>
     {onAdd&&<div className="preview-bar" role="status"><span>{t('Not in your library: you can read it as it is.')}</span><button className="primary" onClick={onAdd}>{'＋ '+t('Add to library')}</button></div>}
     <p>{[novel.author||t('Unknown author'),novel.source?.name].filter(Boolean).join(' · ')}</p>
+    {Array.isArray(novel.genres)&&novel.genres.length>0&&<ul className="novel-genres" aria-label={t('Genres')}>{novel.genres.slice(0,8).map((g:string)=><li key={g}>{g}</li>)}</ul>}
+    {novel.summary&&<Summary text={String(novel.summary)}/>}
     {(()=>{const tr=onMove?novelTrouble(novel):null;return tr&&<div className="trouble-bar" role="status"><span>{plural(troubleDays(tr),'{source} has not answered for {n} day: its chapters may not open any more.','{source} has not answered for {n} days: its chapters may not open any more.').replace('{source}',String(novel.source?.name||'?'))}</span><button className="primary" onClick={onMove}>{t('Find it on another source')}</button></div>})()}
     <div className="libbar"><span style={{width:(total?Math.min(100,done/total*100):0)+'%'}}/></div>
     <small>{r?`${t('{done} / {total} read',{done,total})} · ${t('{n} left',{n:Math.max(0,total-done)})}${r.at?' · '+t('last read {when}',{when:timeAgo(r.at)}):''}`:plural(total,'{n} chapter','{n} chapters')+' · '+t('not started')}</small>
@@ -148,16 +158,16 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
        {onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}
        {canShare&&<button onClick={share}><Icon name="share" inline/>{t('Share')}</button>}
        <button onClick={()=>openAddToList(itemFromNovel(novel))}><Icon name="listadd" inline/>{t('Add to a list')}</button>
-       <button disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>
+       {!pictures&&<button disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>}
        {!local&&offline.size>0&&<button className="removebtn" onClick={removeDownloads}><Icon name="trash" inline/>{t('Delete downloads')}</button>}
       </MoreMenu>:<>
-       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}{canShare&&<button className="share-btn" onClick={share}><Icon name="share" inline/>{shared?t('Link copied'):t('Share')}</button>}<AddToListButton item={itemFromNovel(novel)}/><button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button></>}{epub.panel}{shared&&phone&&<p className="share-copied" role="status">{t('Link copied: send it to a friend.')}</p>}</div>
+       {r&&<button onClick={showCurrent}>{t('Show current chapter')}</button>}{notesCount>0&&onShowNotes&&<button onClick={onShowNotes}><Icon name="bookmark" inline/>{plural(notesCount,'{n} saved passage','{n} saved passages')}</button>}{onMove&&!local&&<button className="move-btn" onClick={onMove}><Icon name="swap" inline/>{t('Change source')}</button>}{canShare&&<button className="share-btn" onClick={share}><Icon name="share" inline/>{shared?t('Link copied'):t('Share')}</button>}<AddToListButton item={itemFromNovel(novel)}/>{!pictures&&<button className="epub-export-btn" disabled={epub.disabled} onClick={epub.start}><Icon name="download" inline/>{t('Export as EPUB')}</button>}</>}{epub.panel}{shared&&phone&&<p className="share-copied" role="status">{t('Link copied: send it to a friend.')}</p>}</div>
    </div>
   </section>
   <section className="chapterarea">
    {textSearch?<NovelSearch novel={novel} offline={offline} local={local} initialQuery={textQuery} onClose={()=>{setTextSearch(false);setTextQuery('')}} onOpen={(c,i,at)=>{setClicked(i);(onOpenAt||((c2:any,i2:number)=>onOpenChapter(c2,i2)))(c,i,at)}}/>:<>
    <div className="chaptertools"><div className="searchbar"><input placeholder={t('Filter by title or chapter number…')} value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t('Filter by title or chapter number…')}/></div>
-    <button className="textsearch-btn" onClick={()=>{setTextQuery('');setTextSearch(true)}} disabled={!offline.size} title={offline.size?t('Search a name, a place or a sentence in the chapters on this device'):t('Only downloaded chapters can be searched: download some first.')}><Icon name="search" inline/>{t('Search the text')}</button>
+    {!pictures&&<button className="textsearch-btn" onClick={()=>{setTextQuery('');setTextSearch(true)}} disabled={!offline.size} title={offline.size?t('Search a name, a place or a sentence in the chapters on this device'):t('Only downloaded chapters can be searched: download some first.')}><Icon name="search" inline/>{t('Search the text')}</button>}
     <div className="rs-seg chapter-order" role="radiogroup" aria-label={t('Order')}><button role="radio" aria-checked={!newestFirst} className={!newestFirst?'on':''} onClick={()=>{setNewestFirst(false);lsSet('chapterOrder','asc')}} aria-label={phone?t('Oldest first'):undefined} title={phone?t('Oldest first'):undefined}>{phone?'1 → '+Math.max(1,total):t('Oldest first')}</button><button role="radio" aria-checked={newestFirst} className={newestFirst?'on':''} onClick={()=>{setNewestFirst(true);lsSet('chapterOrder','desc')}} aria-label={phone?t('Newest first'):undefined} title={phone?t('Newest first'):undefined}>{phone?Math.max(1,total)+' → 1':t('Newest first')}</button></div>
     <label className="hideread"><input type="checkbox" checked={hideRead} onChange={e=>{setHideRead(e.target.checked);lsSet('chapterHideRead',e.target.checked?'1':'0')}}/> {t('Hide read')}</label></div>
    <small className="chaptercount">{rows.length===total?plural(total,'{n} chapter','{n} chapters'):t('{done} of {total} chapters',{done:rows.length,total})}</small>

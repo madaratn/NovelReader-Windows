@@ -1,0 +1,29 @@
+name: Manga check
+# MangaDex for real, read by the app's own code (src/lib/manga.ts): lists, search, a title, its
+# chapters, a chapter's pictures. When it changes or every week (MangaDex may change its API).
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ['src/lib/manga.ts', 'src/lib/comic.ts', 'scripts/manga-check.ts', '.github/workflows/manga-check.yml']
+  schedule:
+    - cron: '23 6 * * 3'
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: MangaDex, as the app reads it
+        run: |
+          npx esbuild scripts/manga-check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/manga-check.cjs
+          node /tmp/manga-check.cjs
