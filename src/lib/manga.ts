@@ -34,7 +34,7 @@ export function mangaLang():string{const v=String(lsGet('mangaLang')||'');if(MAN
 
 // ---- MangaDex's API -----------------------------------------------------------------------------
 const API='https://api.mangadex.org'
-type Got={status:number,text:string,retryAfter?:string}
+type Got={status:number,text:string,retryAfter?:string,error?:string}
 // MangaDex allows about 5 requests a second: 4 at most here (a search in every language asks it 13
 // times at once).
 const sent:number[]=[]
@@ -43,8 +43,12 @@ async function get(url:string):Promise<any>{
  await turn()
  const nr=(window as any).novelReader
  let r:Got
- if(typeof nr?.mangaFetch==='function')r=await nr.mangaFetch(url)
- else{const res=await fetch(url,{headers:{Accept:'application/json'}});r={status:res.status,text:await res.text(),retryAfter:res.headers.get('retry-after')||''}}
+ try{
+  if(typeof nr?.mangaFetch==='function')r=await nr.mangaFetch(url)
+  else{const res=await fetch(url,{headers:{Accept:'application/json'}});r={status:res.status,text:await res.text(),retryAfter:res.headers.get('retry-after')||''}}
+ }catch(e:any){r={status:0,text:'',error:String(e?.message||e)}}
+ // Out of reach: no connection, or a provider that blocks the site (the reason is kept for the report).
+ if(!r.status)throw Error(t('MangaDex could not be reached. Check your internet connection (some providers block this site).')+' ('+String(r.error||'network').slice(0,80)+')')
  if(r.status===429)throw Error(t('MangaDex is busy: try again in a few seconds.'))
  if(r.status===404)throw Error(t('Not found on MangaDex: it may have been removed.'))
  if(r.status<200||r.status>=300)throw Error('MangaDex HTTP '+r.status)
@@ -116,3 +120,22 @@ export async function mangaChapter(_p:any,path:string){
  const files:string[]=(small?ch.dataSaver:ch.data)||[]
  if(!/^https:\/\//.test(base)||!ch.hash||!files.length)throw Error(t('This chapter has no pictures.'))
  return comicHtml(files.map(f=>base+(small?'/data-saver/':'/data/')+ch.hash+'/'+f))}
+
+// For the checks in the real apps (the phone on the emulator: scripts/android-smoke.cjs; the PC:
+// tests/electron/manga-live.test.cjs): the real MangaDex as the app reads it there, down to a cover
+// and a page shown as the app shows them. `plain` is the cover asked as a page of another site
+// would (what the phone did before): to see what the site answers then.
+;(globalThis as any).__nrMangaCheck=async(code='en')=>{
+ const p=mangaPlugin(code),out:any={code},t0=Date.now()
+ const pic=(src:string,policy:ReferrerPolicy|'')=>new Promise<any>(res=>{const im=new Image();if(policy)im.referrerPolicy=policy;const tm=setTimeout(()=>res({ok:false,why:'timeout'}),25000);im.onload=()=>{clearTimeout(tm);res({ok:im.naturalWidth>1,w:im.naturalWidth,h:im.naturalHeight})};im.onerror=()=>{clearTimeout(tm);res({ok:false,why:'error'})};im.src=src})
+ try{
+  const list=await mangaPopular(p,1);out.popular=list.length
+  out.search=(await mangaSearch(p,'one piece')).length
+  if(list[0]){out.cover=await pic(list[0].cover,'no-referrer');out.plain=await pic(list[0].cover+'?plain=1','')}
+  for(const m of list.slice(0,8)){const d=await mangaDetails(p,m.path);out.tried=(out.tried||0)+1
+   if(!d.chapters.length)continue
+   out.title=d.name;out.chapters=d.chapters.length
+   const html=await mangaChapter(p,d.chapters[0].path),urls=[...html.matchAll(/<img src="([^"]+)"/g)].map(x=>x[1].replace(/&amp;/g,'&'))
+   out.pages=urls.length;out.page=urls[0]?await pic(urls[0],'no-referrer'):null;break}
+ }catch(e:any){out.error=String(e?.message||e).slice(0,300)}
+ out.ms=Date.now()-t0;return out}
