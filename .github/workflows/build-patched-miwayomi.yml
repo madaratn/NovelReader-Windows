@@ -957,6 +957,11 @@ jobs:
             exit 1
           fi
 
+      # (scripts/engine-patches/android-graphics: what the manga extensions rebuild scrambled pages with.)
+      - name: Pictures in the packaged engine (Bitmap, Canvas, WebP)
+        shell: bash
+        run: java -Djava.awt.headless=true -cp miwayomi/server/build/libs/miwayomi-all.jar nr/scripts/engine-patches/tests/GfxTest.java --webp
+
       - name: Upload patched engine
         uses: actions/upload-artifact@v4
         with:

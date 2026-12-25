@@ -282,6 +282,20 @@ class QuickJsException(message: String?, cause: Throwable? = null) : RuntimeExce
         const val VISIBLE = 0
 ''', "View listeners")
 
+    # Pictures that work (android-graphics/): the sites that scramble their pages are read by
+    # extensions that put them back together with Android's Bitmap and Canvas, which here only
+    # existed as empty shells. WebP is read with the TwelveMonkeys reader (BSD licence).
+    graphics = compat / "android/graphics"
+    for gone in ("Bitmap.kt", "BitmapFactory.kt"):
+        (graphics / gone).unlink()
+    own = HERE / "android-graphics" / "android" / "graphics"
+    for f in own.rglob("*.kt"):
+        d = graphics / f.relative_to(own)
+        d.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(f, d)
+    edit(root / "android-compat/build.gradle.kts", '    api("org.json:json:20240303")\n',
+         '    api("org.json:json:20240303")\n    implementation("com.twelvemonkeys.imageio:imageio-webp:3.12.0")\n', "WebP reader")
+
     # On Android this is always set (the system's own name for its HTTP client); a few extensions
     # give it to their sites and take it for granted.
     edit(compat / "android/compat/CompatRuntime.kt", "        baseDir = dataDir\n",
