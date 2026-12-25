@@ -58,6 +58,8 @@ def main():
         if st.get("shell") == "python":
             subprocess.run([sys.executable, "-c", st["run"]], cwd=WORK, check=True)
     run(sys.executable, str(nr / "engine-patches" / "v16_compat.py"), "miwayomi", cwd=WORK)
+    # Manga and manhwa sources: Mihon's source API in place of the engine's old one.
+    run(sys.executable, str(nr / "engine-patches" / "manga_api.py"), "miwayomi", cwd=WORK)
 
     src = OUT / "src"
     m = WORK / "miwayomi"

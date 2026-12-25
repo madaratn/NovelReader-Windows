@@ -24,12 +24,14 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-        freeCompilerArgs.addAll(['-Xjvm-default=all-compatibility', '-opt-in=kotlin.RequiresOptIn', '-Xcontext-receivers'])
+        // (kotlin.time.ExperimentalTime: Mihon's source API, scripts/engine-patches/manga_api.py)
+        freeCompilerArgs.addAll(['-Xjvm-default=all-compatibility', '-opt-in=kotlin.RequiresOptIn', '-opt-in=kotlin.time.ExperimentalTime', '-Xcontext-receivers'])
     }
 }
 
 // Same versions as Aniyomi / Miwayomi, for binary compatibility with the extensions.
-def coroutines = '1.10.1'
+// (coroutines 1.11: what Keiyoushi's manga extensions are built against; it keeps all of 1.10.)
+def coroutines = '1.11.0'
 def serialization = '1.9.0'
 def okhttp = '5.4.0'
 def ktor = '3.2.3'
@@ -42,6 +44,8 @@ dependencies {
     api "com.squareup.okhttp3:okhttp:$okhttp"
     api "com.squareup.okhttp3:logging-interceptor:$okhttp"
     api "com.squareup.okhttp3:okhttp-brotli:$okhttp"
+    // (Keiyoushi's extensions ask their sites for zstd answers too: okhttp3.zstd, com.squareup.zstd.)
+    api "com.squareup.okhttp3:okhttp-zstd:$okhttp"
     api "com.squareup.okio:okio:3.10.2"
     api 'io.reactivex:rxjava:1.3.8'
     api 'org.jsoup:jsoup:1.19.1'

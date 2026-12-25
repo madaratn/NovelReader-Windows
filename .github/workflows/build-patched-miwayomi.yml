@@ -927,6 +927,10 @@ jobs:
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi
 
+      - name: Manga and manhwa sources, Mihon's source API (scripts/engine-patches/manga_api.py)
+        shell: bash
+        run: python3 nr/scripts/engine-patches/manga_api.py miwayomi
+
       - name: Build patched fat JAR
         working-directory: miwayomi
         shell: bash
