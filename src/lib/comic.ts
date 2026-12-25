@@ -1,6 +1,7 @@
 // Chapters made of pictures (manhwa, manhua, manga, webtoons). Sources give them as a page of
 // <img> tags with little or no text: comicPages() tells them apart from a novel's chapter
 // (where a picture or two sits among thousands of words) and lists the pictures in order.
+import{isEnginePicture}from'./engine'
 
 // Where sites put the real address of a picture that loads late (the src is then a
 // placeholder). The first one found wins.
@@ -44,14 +45,18 @@ export function refererOf(source:any):string{try{return new URL(String(source?.s
 // source's page would, 4 at a time, each tried 3 times); a chapter of text stays as it is.
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms))
 const dataUrl=(type:string,bytes:Uint8Array)=>{let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000) as any);return'data:'+(type||'image/jpeg')+';base64,'+btoa(s)}
+// (A picture the engine serves, for a manga source run by it, is asked by the page itself: the
+// engine already asks the site as the source does.)
+async function fromEngine(u:string){const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const b=await r.blob();if(b.size>25*1024*1024)throw Error('This picture is too large.')
+ return{type:/^image\//.test(b.type)&&b.type!=='image/svg+xml'?b.type:'image/jpeg',data:new Uint8Array(await b.arrayBuffer())}}
 export async function keepPictures(html:string,source:any,stillWanted:()=>boolean=()=>true):Promise<string>{
  const pics=comicPages(html,String(source?.site||''));if(!pics)return html
- const api:any=(window as any).novelReader;if(!api?.comicImage)return html
+ const api:any=(window as any).novelReader;if(!api?.comicImage&&!pics.some(isEnginePicture))return html
  const referer=refererOf(source),out:string[]=new Array(pics.length);let next=0
  const worker=async()=>{while(next<pics.length){if(!stillWanted())throw Error('Stopped')
   const i=next++,u=pics[i];if(u.startsWith('data:')){out[i]=u;continue}
   let err:any=null
-  for(let k=0;k<3;k++){try{const r=await api.comicImage(u,referer);out[i]=dataUrl(String(r.type||''),r.data instanceof Uint8Array?r.data:new Uint8Array(r.data));err=null;break}catch(e){err=e;await sleep(400*(k+1))}}
+  for(let k=0;k<3;k++){try{const r=isEnginePicture(u)?await fromEngine(u):await api.comicImage(u,referer);out[i]=dataUrl(String(r.type||''),r.data instanceof Uint8Array?r.data:new Uint8Array(r.data));err=null;break}catch(e){err=e;await sleep(400*(k+1))}}
   if(err)throw err}}
  await Promise.all([worker(),worker(),worker(),worker()])
  return comicHtml(out)}

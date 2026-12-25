@@ -96,7 +96,7 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
   if(!targets.length)return
   const token=++dlToken.current,queue=[...targets];let done=0,failed=0;setDl({done,total:targets.length,failed})
   const worker=async()=>{while(queue.length&&token===dlToken.current){const c=queue.shift()!,cp=c.path||c.url
-   try{const d:any=await parseBookChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,()=>token===dlToken.current),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
+   try{const d:any=await parseBookChapter(novel.source,cp,novel);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');await window.novelReader.offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,()=>token===dlToken.current),novel.name);if(token!==dlToken.current)return;setOffline(prev=>{const n=new Set(prev);n.add(cp);return n})}catch{failed++}
    if(token!==dlToken.current)return;done++;setDl({done,total:targets.length,failed})}}
   await Promise.all([worker(),worker()])
   if(token===dlToken.current)setDl(st=>st&&{...st,done:st.total})

@@ -1,9 +1,11 @@
-// Manga, manhwa, manhua and webtoons in Books. Their source is built in: MangaDex
+// Manga, manhwa, manhua and webtoons in Books. One source is built in: MangaDex
 // (api.mangadex.org), read in the language chosen, each language being a book source of its own
 // ("MangaDex" in English, in French…). Search, popular and new lists, a title and its chapters, the
 // pictures of a chapter (MangaDex@Home): a chapter comes back as a page of pictures, which the
 // picture reader shows (features/comic.tsx). Only what MangaDex rates safe or suggestive; safe only
 // on a child's profile.
+// The other sources are the sites themselves, through the engine's extensions (lib/manga-ext.ts):
+// the ones the person added are book sources too, and what is asked of them goes there from here.
 // MangaDex refuses whatever calls itself a browser ("Bot challenge not passed"), its API and its
 // pictures alike: everything is asked in the app's own name, by the app and not by the page (PC:
 // electron/manga-fetch.cjs for the API, electron/page-headers.cjs for the pictures; phone:
@@ -14,8 +16,9 @@ import{onMobileData}from'./data-saver'
 import{parental}from'../features/parental'
 import{t,getLang}from'../i18n'
 import type{Plugin}from'./types'
+import{isExtManga,extSearch,extPopular,extDetails,extChapter,type ExtSource}from'./manga-ext'
 
-export type MangaPlugin=Plugin&{kind:'manga',provider:'mangadex',code:string}
+export type MangaPlugin=Plugin&{kind:'manga',provider:'mangadex'|'kei',code:string,sourceId?:string,pkg?:string,rating?:number}
 /** A book source that is a manga source (its address says so, also once saved in the library). */
 export const isManga=(p:any):p is MangaPlugin=>!!p&&(p.kind==='manga'||String(p.url||'').startsWith('builtin:manga/'))
 
@@ -29,8 +32,24 @@ export const langName=(code:string)=>LANG_NAMES[code]||code
 export function mangaPlugin(code:string):MangaPlugin{
  return{id:'mangadex.'+code,name:'MangaDex · '+langName(code),site:'https://mangadex.org',lang:langName(code),version:'',url:'builtin:manga/mangadex#'+code,iconUrl:'',kind:'manga',provider:'mangadex',code}}
 const codeOf=(p:any)=>String(p?.code||String(p?.url||'').split('#')[1]||'en')
-/** The manga sources: MangaDex in each language (the search's language choice picks among them). */
-export const mangaSources=()=>MANGA_LANGS.map(mangaPlugin)
+// ---- The sources added from the catalogue (lib/manga-ext.ts) -----------------------------------
+/** A source of the catalogue as a book source, in the language it was added for (a site in several
+ *  languages has one address for all: it is searched with the language it was chosen in). */
+export function extPlugin(s:ExtSource,code:string):MangaPlugin{
+ const c=MANGA_LANGS.includes(s.lang)?s.lang:code
+ return{id:'kei.'+s.id,name:s.name,site:s.site,lang:langName(c),version:s.version,url:'builtin:manga/kei#'+s.id,iconUrl:s.icon,kind:'manga',provider:'kei',code:c,sourceId:s.id,pkg:s.pkg,rating:s.rating}}
+const SAVED='mangaSources'
+/** The sources the person added (Books › Manga & manhwa › Sources), in the order they were added. */
+export function myMangaSources():MangaPlugin[]{
+ try{const v=JSON.parse(lsGet(SAVED)||'[]');return(Array.isArray(v)?v:[]).filter((p:any)=>p&&isExtManga(p)&&typeof p.name==='string'&&p.name&&/^kei\.\d+$/.test(String(p.id))&&MANGA_LANGS.includes(String(p.code)))
+  // (A child's profile keeps only what is for everyone.)
+  .filter((p:any)=>!parental().kids||Number(p.rating)===1)}catch{return[]}}
+const saveMine=(list:MangaPlugin[])=>{try{localStorage.setItem(SAVED,JSON.stringify(list.slice(0,60)))}catch{}try{window.dispatchEvent(new Event('nr-manga-sources'))}catch{}}
+export function addMangaSource(p:MangaPlugin){const all=(()=>{try{const v=JSON.parse(lsGet(SAVED)||'[]');return Array.isArray(v)?v:[]}catch{return[]}})();if(!all.some((x:any)=>x?.id===p.id))saveMine([...all,p])}
+export function removeMangaSource(id:string){const all=(()=>{try{const v=JSON.parse(lsGet(SAVED)||'[]');return Array.isArray(v)?v:[]}catch{return[]}})();saveMine(all.filter((x:any)=>x?.id!==id))}
+/** The manga sources: MangaDex in each language, then the ones added (the search's language choice
+ *  picks among them). */
+export const mangaSources=():MangaPlugin[]=>[...MANGA_LANGS.map(mangaPlugin),...myMangaSources()]
 /** The language manga are browsed in (Books › Manga & manhwa): the last one chosen, else the app's. */
 export function mangaLang():string{const v=String(lsGet('mangaLang')||'');if(MANGA_LANGS.includes(v))return v;const ui=getLang();return MANGA_LANGS.includes(ui)?ui:'en'}
 
@@ -121,14 +140,15 @@ async function list(code:string,page:number,order:[string,string],title?:string,
  return out}
 /** A search. Every title the site lists by default (a search across all the sources asks it in many
  *  languages at once); `readable`: only the ones with chapters to read here (Books › Manga & manhwa). */
-export const mangaSearch=(p:any,query:string,page=1,o:{readable?:boolean}={})=>list(codeOf(p),page,['order[relevance]','desc'],query,!o.readable)
-export const mangaPopular=(p:any,page=1,latest=false)=>list(codeOf(p),page,latest?['order[latestUploadedChapter]','desc']:['order[followedCount]','desc'])
+export const mangaSearch=(p:any,query:string,page=1,o:{readable?:boolean}={})=>isExtManga(p)?extSearch(p,query,page):list(codeOf(p),page,['order[relevance]','desc'],query,!o.readable)
+export const mangaPopular=(p:any,page=1,latest=false)=>isExtManga(p)?extPopular(p,page,latest):list(codeOf(p),page,latest?['order[latestUploadedChapter]','desc']:['order[followedCount]','desc'])
 
 // Manga (Japan), manhwa (Korea), manhua (China): said among the genres, which also show it.
 const KIND:Record<string,string>={ja:'Manga',ko:'Manhwa',zh:'Manhua','zh-hk':'Manhua'}
 const STATUS:Record<string,string>={ongoing:'Ongoing',completed:'Completed',hiatus:'On Hiatus',cancelled:'Cancelled'}
 /** A title and its chapters (one per number: the group that translated most of them). */
-export async function mangaDetails(p:any,path:string){
+export async function mangaDetails(p:any,path:string,name?:string){
+ if(isExtManga(p))return extDetails(p,path,name)
  const id=uuid(path),code=codeOf(p)
  const d=(await get(API+'/manga/'+id+'?'+qs([['includes[]','cover_art'],['includes[]','author'],['includes[]','artist']])))?.data
  const a=d?.attributes||{},rel:any[]=d?.relationships||[]
@@ -170,7 +190,8 @@ export function chaptersOf(rows:any[]){
   return{name:(n!=null&&n!==''?t('Chapter {n}',{n}):t('One-shot'))+(title?' · '+title:''),path:'/chapter/'+c.id,releaseTime:String(a.readableAt||a.publishAt||''),
    chapterNumber:n!=null&&n!==''&&Number.isFinite(parseFloat(n))?parseFloat(n):undefined,scanlator:g||undefined}})}
 /** A chapter: its pictures, in order (the smaller ones on mobile data), as a page the picture reader shows. */
-export async function mangaChapter(_p:any,path:string){
+export async function mangaChapter(p:any,path:string,of?:{name?:string,path?:string}){
+ if(isExtManga(p))return extChapter(p,path,of)
  const j=await get(API+'/at-home/server/'+uuid(path))
  const base=String(j?.baseUrl||''),ch=j?.chapter||{},small=onMobileData()&&Array.isArray(ch.dataSaver)&&ch.dataSaver.length
  const files:string[]=(small?ch.dataSaver:ch.data)||[]

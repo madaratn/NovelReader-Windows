@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState}from'react'
 import{ReportButton}from'../features/report'
 import{t,getLang}from'../i18n'
 import{hueOf,initials}from'../lib/util'
+import{engineFetch,isEnginePicture}from'../lib/engine'
 import{useCardView}from'../lib/card-view'
 
 // ---- Readable error messages -------------------------------------------
@@ -109,7 +110,14 @@ export function Icon({name,inline}:{name:string,inline?:boolean}){return <svg cl
 // changes (details that arrive later) is tried again, even after a first failure.
 // (Asked without saying which page asks: on the phone the app's page has an address, and sites that
 // refuse pictures shown on other sites (MangaDex's covers) answered with another picture.)
-export function Cover({src,name}:{src?:string,name:string}){const[failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false);useEffect(()=>{setFailed(false);setLoaded(false)},[src]);const h=hueOf(name),bg=`linear-gradient(150deg,hsl(${h} 45% 32%),hsl(${(h+40)%360} 50% 18%))`;if(src&&!failed)return <img className={'libcover'+(loaded?' loaded':'')} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" style={loaded?undefined:{background:bg}} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>;return <div className="libcover placeholder" aria-hidden="true" data-initials={initials(name)} style={{background:bg}}/>}
+// A cover the engine serves (a manga source run by it, lib/manga-ext.ts) cannot come while the
+// engine is not running: on the PC it starts when it is first asked something. It is woken up
+// once for all the covers waiting, and each is asked again.
+let engineWoken:Promise<any>|null=null
+const wakeEngine=()=>engineWoken||(engineWoken=engineFetch('/api/v1/health').catch(()=>null).finally(()=>{setTimeout(()=>{engineWoken=null},30000)}))
+export function Cover({src,name}:{src?:string,name:string}){const[failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false),[again,setAgain]=useState(0);useEffect(()=>{setFailed(false);setLoaded(false);setAgain(0)},[src]);const h=hueOf(name),bg=`linear-gradient(150deg,hsl(${h} 45% 32%),hsl(${(h+40)%360} 50% 18%))`
+ const onError=()=>{if(src&&!again&&isEnginePicture(src)){setAgain(-1);wakeEngine().then(()=>setAgain(1));return}if(again>=0)setFailed(true)}
+ if(src&&!failed)return <img className={'libcover'+(loaded?' loaded':'')} key={again>0?'again':'first'} src={again>0?src+'&again=1':src} alt="" loading="lazy" referrerPolicy="no-referrer" style={loaded?undefined:{background:bg}} onLoad={()=>setLoaded(true)} onError={onError}/>;return <div className="libcover placeholder" aria-hidden="true" data-initials={initials(name)} style={{background:bg}}/>}
 // Covers or list: the two ways the libraries and Discover show their titles (lib/card-view.ts).
 export function ViewToggle(){const[v,set]=useCardView();return <div className="view-toggle" role="group" aria-label={t('Display')}>{(['posters','list'] as const).map(x=><button key={x} type="button" aria-pressed={v===x} className={v===x?'on':''} onClick={()=>set(x)} title={x==='posters'?t('Covers'):t('List')} aria-label={x==='posters'?t('Covers'):t('List')}><Icon name={x==='posters'?'grid':'list'}/></button>)}</div>}
 // The shapes of the cards (or rows) that are coming, while a list loads. Not announced:

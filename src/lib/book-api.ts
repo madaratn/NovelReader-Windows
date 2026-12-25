@@ -8,5 +8,7 @@ export const canBrowse=(p:any)=>isManga(p)||typeof nr()?.popularPlugin==='functi
 export const popularBooks=(p:any,page:number,latest:boolean,genre?:any):Promise<any[]>=>isManga(p)?mangaPopular(p,page,latest):nr().popularPlugin(p,page,latest,genre)
 // (Manga sources' filters are their own forms: not offered as genres.)
 export const bookGenres=async(p:any):Promise<{label:string,value:any}[]>=>isManga(p)||typeof nr()?.pluginGenres!=='function'?[]:(await nr().pluginGenres(p))||[]
-export const parseBook=(p:any,path:string):Promise<any>=>isManga(p)?mangaDetails(p,path):nr().parseNovel(p,path)
-export const parseBookChapter=(p:any,path:string):Promise<any>=>isManga(p)?mangaChapter(p,path):nr().parseChapter(p,path)
+// (`of`: the title asked for, or the chapter's title, as the library knows it: a manga source run
+// by the engine may need its name to find it again, lib/manga-ext.ts.)
+export const parseBook=(p:any,path:string,of?:{name?:string}):Promise<any>=>isManga(p)?mangaDetails(p,path,of?.name):nr().parseNovel(p,path)
+export const parseBookChapter=(p:any,path:string,of?:{name?:string,path?:string}):Promise<any>=>isManga(p)?mangaChapter(p,path,of):nr().parseChapter(p,path)

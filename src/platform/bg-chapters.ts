@@ -25,12 +25,12 @@ export function nativeFetch(N:Native){
   return r}}
 const read=(k:string)=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
 /** Novels with more chapters than last seen (first sight: the count saved in the library). */
-export async function checkChapters(parse:(source:any,path:string)=>Promise<any>,budgetMs=4*60*1000){
+export async function checkChapters(parse:(source:any,path:string,novel?:any)=>Promise<any>,budgetMs=4*60*1000){
  if(localStorage.getItem('autoCheckUpdates')==='0'||localStorage.getItem('notifyNewChapters')==='0')return{skipped:true,names:[] as string[],checked:0}
  const library:any[]=(read('library')||[]).filter((n:any)=>n&&n.source&&n.path&&n.shelf!=='dropped'),seen:Record<string,number>=read('bgChapterSeen')||{}
  const names:string[]=[],queue=[...library],end=Date.now()+budgetMs;let checked=0
  await Promise.all(Array.from({length:3},async()=>{while(queue.length&&Date.now()<end){const n=queue.shift()
-  try{const d:any=await Promise.race([parse(n.source,n.path),new Promise((_,ko)=>setTimeout(()=>ko(Error('timeout')),30000))])
+  try{const d:any=await Promise.race([parse(n.source,n.path,n),new Promise((_,ko)=>setTimeout(()=>ko(Error('timeout')),30000))])
    const now=Array.isArray(d?.chapters)?d.chapters.length:0;if(!now)continue
    const before=seen[n.id]??(n.chapters?.length||Number(n.chapterCount)||0)
    if(before>0&&now>before)names.push(String(n.name||''))
@@ -42,5 +42,5 @@ export async function checkChapters(parse:(source:any,path:string)=>Promise<any>
 export async function runBackgroundChapters(){
  const N:Native=(window as any).NRBackground;if(!N)return
  let out:any={names:[],checked:0}
- try{(window as any).fetch=nativeFetch(N);out=await checkChapters((s,p)=>isManga(s)?mangaDetails(s,p):plugins.parseNovel(s,p))}catch(e:any){out={names:[],checked:0,error:String(e?.message||e)}}
+ try{(window as any).fetch=nativeFetch(N);out=await checkChapters((s,p,n)=>isManga(s)?mangaDetails(s,p,n?.name):plugins.parseNovel(s,p))}catch(e:any){out={names:[],checked:0,error:String(e?.message||e)}}
  N.done(JSON.stringify(out))}
