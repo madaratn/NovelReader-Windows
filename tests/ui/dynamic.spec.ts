@@ -132,6 +132,20 @@ test('the band and the glow are the cover\'s own colours, drawn small and stretc
   }
 })
 
+test('a giant cover is not opened whole for its colours: the band keeps the colours of the name, the cover itself still shows', async ({ page }) => {
+  // (4000 x 6000 points: 24 million, three times what is drawn small.)
+  await page.route('https://img.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="6000"><rect width="4000" height="6000" fill="#0a7"/></svg>' }))
+  await setup(page, { library: [BOOK], reading: { ss: { index: 3, at: Date.now() - 1000 } } })
+  await page.goto('/')
+  await expect(page.locator('.lib-resume .spot-poster img.libcover.loaded')).toHaveCount(1)
+  await openBook(page)
+  await expect(page.locator('.novelhead-cover img.libcover.loaded')).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await expect(page.locator('.hero-band canvas.wash')).toHaveCount(1)
+  await expect(page.locator('.hero-band canvas.wash.on')).toHaveCount(0)
+  expect(await page.locator('.hero-band').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient')
+})
+
 test('the cover that was pressed flies to its place on the title\'s page, and never with less motion asked for', async ({ page }) => {
   await covers(page)
   await setup(page, { library: [BOOK] })
