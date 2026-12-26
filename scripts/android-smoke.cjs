@@ -831,7 +831,7 @@ async function connect() {
   const AWAY = /HTTP error (403|429|5\d\d)|HTTP (403|429|5\d\d)|Cloudflare|challenge|timed? ?out|no answer in|Unable to resolve|UnknownHost|Failed to connect|Connection (reset|refused)|SSL|handshake|unexpected end of stream|stream was reset/i
   const extSaid = r => String(r.error || (!r.popular ? 'empty list' : !r.chapters ? (r.titleError || 'no title with chapters') : !r.pages ? 'no pictures' : !(r.page && r.page.ok) ? 'the page did not come as a picture: ' + JSON.stringify(r.page) : ''))
   // (What only the app can be the cause of: the extension's code not fitting the engine's, the catalogue not read.)
-  const MINE = /NoSuchMethod|NoSuchField|NoClassDef|ClassNotFound|AbstractMethod|ClassCast|IncompatibleClassChange|VerifyError|LinkageError|lateinit|No source could be created|Could not read manifest|not in the catalogue|could not be read|latest version of the app|no check in this build|install failed/i
+  const MINE = /must not be called concurrently|NoSuchMethod|NoSuchField|NoClassDef|ClassNotFound|AbstractMethod|ClassCast|IncompatibleClassChange|VerifyError|LinkageError|lateinit|No source could be created|Could not read manifest|not in the catalogue|could not be read|latest version of the app|no check in this build|install failed/i
   const broken = mangaExt.filter(r => MINE.test(extSaid(r)))
   if (broken.length) { console.error('Manga sources from the catalogue do not run on Android: ' + broken.map(r => r.want + ': ' + extSaid(r)).join(' | ')); process.exit(1) }
   if (!mangaExt.some(r => !extSaid(r))) {

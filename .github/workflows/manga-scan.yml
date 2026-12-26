@@ -34,6 +34,8 @@ permissions:
 
 jobs:
   scan:
+    # (A push whose message says "[app check only]" runs the job "app" alone.)
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[app check only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     strategy:
@@ -170,7 +172,7 @@ jobs:
   # All the parts as one list (data only: nothing of the extensions runs here).
   merge:
     needs: scan
-    if: always()
+    if: ${{ always() && needs.scan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
