@@ -12,6 +12,9 @@ on:
         description: Publish the GitHub Release for the version in package.json (main only)
         type: boolean
         default: false
+      engine_run:
+        description: Try the engine built by this "Build patched Miwayomi engine" run id instead of the released one (never with publish)
+        default: ''
   push:
     branches: [main]
     tags: ['v*']
@@ -23,6 +26,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      actions: read        # an engine of a build run, to try it (engine_run)
       id-token: write      # build provenance (proof that the installer was built here)
       attestations: write
     steps:
@@ -70,6 +74,23 @@ jobs:
         if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
         shell: bash
         run: echo "::error::Releases are published from main only"; exit 1
+      # To try an engine before it is released (its manga sources in the box, on Windows): the jar
+      # of a build run takes the place of the released one. A release never does this.
+      - name: Refuse to publish with an engine that is not the released one
+        if: ${{ inputs.publish && inputs.engine_run }}
+        shell: bash
+        run: echo "::error::A release is built with the released engine"; exit 1
+      - name: Engine of a build run
+        if: ${{ inputs.engine_run && !inputs.publish && !startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_RUN: ${{ inputs.engine_run }}
+        run: |
+          RUN="$(printf %s "$ENGINE_RUN" | tr -cd '0-9')"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D "$RUNNER_TEMP/engine"
+          ls -la "$RUNNER_TEMP/engine"
+          echo "MIWAYOMI_LOCAL_JAR=$(cygpath -w "$RUNNER_TEMP/engine/miwayomi-all.jar")" >> "$GITHUB_ENV"
       - name: Build installer
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.publish }}
         run: npm run dist
