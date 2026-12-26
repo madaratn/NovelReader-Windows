@@ -8,6 +8,7 @@ import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
 import { openSettings, openSettingsSection } from '../layout-audit'
 import { fakeMangaDex } from '../ui/mangadex-fake'
+import { pixels, colour } from '../png'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
 
@@ -1476,6 +1477,59 @@ test('Android: the read-aloud panel fits the phone, folds into one row that keep
   await expect(err).toContainText('literature voices')
   expect(await err.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
   expect((await panel.boundingBox())!.y + (await panel.boundingBox())!.height).toBeLessThanOrEqual(915)
+})
+
+test('Android: a manga page by page is whole on the screen; a piece of a long strip takes the width and scrolls under the finger; a swipe sideways turns the page', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.goto('/')
+  await fakeMangaDex(page)
+  // Pages with a red band along the top and a blue one along the bottom; the second is a piece of a long strip.
+  const pic = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${h}" viewBox="0 0 800 ${h}"><rect width="800" height="${h}" fill="#567"/><rect width="800" height="60" fill="#f00"/><rect y="${h - 60}" width="800" height="60" fill="#00f"/></svg>`
+  await page.route('https://md.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: pic(/\/2s?\.svg$/.test(new URL(r.request().url()).pathname) ? 6000 : 1200) }))
+  await page.locator('.m-bottom').getByRole('button', { name: 'Manga & manhwa' }).click()
+  await page.locator('.resultcard').filter({ hasText: 'Ink Blade' }).getByRole('button', { name: 'Read' }).click()
+  await page.locator('.chapterlist button').filter({ hasText: 'Chapter 1' }).first().click()
+  const pages = page.locator('.comic.pages.rtl'), stage = pages.locator('.comic-stage'), no = pages.locator('.comic-pageno')
+  await expect(pages.locator('.comic-pic.ok')).toBeVisible()
+  await expect(no).toHaveText('1 / 4')
+  // What is drawn in the middle of the width, a little under the top and above the bottom of a box.
+  const ends = async (box: { x: number, y: number, width: number, height: number }) => { const shot = pixels(await page.screenshot({ clip: { x: Math.round(box.x + box.width / 2) - 2, y: Math.ceil(box.y), width: 4, height: Math.floor(box.height) - 1 } })); return [colour(shot.at(2, 8)), colour(shot.at(2, shot.height - 8))] }
+  // A whole page: within the screen, its top and its bottom both there (it takes the width: room is left above and under).
+  const st = (await stage.boundingBox())!
+  expect(st.y + st.height).toBeLessThanOrEqual(915)
+  const drawn = await pages.locator('.comic-pic img').evaluate((im: HTMLImageElement) => { const b = im.getBoundingClientRect(), k = Math.min(b.width / im.naturalWidth, b.height / im.naturalHeight); return { w: im.naturalWidth * k, h: im.naturalHeight * k } })
+  expect(Math.round(drawn.w)).toBe(412); expect(drawn.h).toBeLessThanOrEqual(st.height)
+  // (Asked again until it is so: a page that opens fades in.)
+  await expect.poll(() => ends({ x: st.x, y: st.y + (st.height - drawn.h) / 2, width: st.width, height: drawn.h })).toEqual(['red', 'blue'])
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true)
+  // A finger across the screen, as on a phone.
+  const cdp = await page.context().newCDPSession(page)
+  const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] })
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10 }] }); await page.waitForTimeout(16) }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  // From the right: the next page (a manga), a piece of a long strip. It takes the width and scrolls.
+  await drag(80, 500, 320, 510)
+  await expect(no).toHaveText('2 / 4')
+  await expect(pages).toHaveClass(/scrolls/)
+  await expect(pages.locator('.comic-pic.ok')).toBeVisible()
+  expect(Math.round((await pages.locator('.comic-pic img').boundingBox())!.width)).toBe(412)
+  await expect.poll(async () => (await ends(st))[0]).toBe('red')
+  const top = () => stage.evaluate(el => Math.round(el.scrollTop))
+  expect(await top()).toBe(0)
+  await drag(200, 700, 205, 250)
+  await expect.poll(top).toBeGreaterThan(300)
+  await expect(no).toHaveText('2 / 4')
+  // To its end: the bottom of the picture is there.
+  await page.waitForTimeout(900)
+  await stage.evaluate(el => el.scrollTo(0, el.scrollHeight))
+  await expect.poll(async () => (await ends(st))[1]).toBe('blue')
+  // A swipe sideways still turns the page, and the next one is whole again.
+  await drag(80, 500, 320, 505)
+  await expect(no).toHaveText('3 / 4')
+  await expect(pages).not.toHaveClass(/scrolls/)
+  expect(errors).toEqual([])
 })
 
 test('Android: manga and manhwa in Books, from the bottom bar: MangaDex lists, a title, its chapter in the picture reader, all within the screen', async ({ page }) => {
