@@ -10,6 +10,7 @@ import{useCardView}from'../lib/card-view'
 import{MANGA_LANGS,langName,mangaLang,mangaPlugin,mangaPopular,mangaSearch,myMangaSources,addMangaSource,removeMangaSource,extPlugin,type MangaPlugin}from'../lib/manga'
 import{mangaCatalogue,ratingAllowed,pkgEnd,RECOMMENDED,type ExtSource}from'../lib/manga-ext'
 import{onIos}from'../lib/engine'
+import{Billboard}from'../ui/showcase'
 import type{SearchHit}from'./search'
 
 const hostOf=(u:string)=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}
@@ -85,6 +86,12 @@ export function MangaPage({library,onAdd,onPreview,onOpen}:{library:any[],onAdd:
  const owned=(n:any)=>library.find(x=>x.id===plugin.id+':'+n.path)
  const act=async(k:string,f:()=>Promise<any>,what:string)=>{setBusy(k);setErr('');try{await f()}catch(e){setErr(what+' '+clean(e))}finally{setBusy('')}}
  const search=(e:React.FormEvent)=>{e.preventDefault();setSearched(query.trim())}
+ // A title's buttons, on its card and in the spotlight.
+ const actionsFor=(n:any)=>{const item=owned(n),k=n.path,h={plugin,novel:n};return item?<button className="inlib" onClick={()=>onOpen(item)}>{'✓ '+t('Open')}</button>:<>
+  <button className="primary" disabled={!!busy} onClick={()=>act('r'+k,()=>onPreview(h),t('Could not open this title:'))}>{busy==='r'+k?t('Opening…'):t('Read')}</button>
+  <button disabled={!!busy} onClick={()=>act('a'+k,()=>onAdd(h),t('Could not add novel:'))}>{busy==='a'+k?t('Adding…'):'＋ '+t('Add')}</button></>}
+ // In the spotlight: the first popular titles that have a cover.
+ const spot=useMemo(()=>rows.filter(n=>n.cover&&n.path).slice(0,5),[rows])
  return <div className="media-search-page media-discover books-search-ui manga-page">
   <header><div><h1>{t('Manga & manhwa')}</h1><p>{t('Manga, manhwa, manhua and webtoons, from MangaDex or from the sites you add, read in the picture reader: a long strip that scrolls, or page by page.')}</p></div></header>
   <form className="manga-search" role="search" onSubmit={search}>
@@ -102,12 +109,8 @@ export function MangaPage({library,onAdd,onPreview,onOpen}:{library:any[],onAdd:
   {picker&&<MangaSources code={code} onClose={()=>setPicker(false)} onPick={p=>{pickSource(p.id);setPicker(false)}}/>}
   {err&&<div className="anime-toast error" role="alert"><NoticeText text={err}/>{!loading&&<button onClick={()=>load(rows.length?page+1:1)}>{t('Try again')}</button>}</div>}
   {rows.length>0&&<h2 className="sr-only">{searched?t('Results for “{q}”',{q:searched}):tab==='latest'?t('Latest'):t('Popular')}</h2>}
-  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map(n=>{const item=owned(n),k=n.path,h={plugin,novel:n}
-   return <article className="resultcard" key={k}><Cover src={n.cover} name={n.name}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin.name}</small><div className="resultactions">
-    {item?<button className="inlib" onClick={()=>onOpen(item)}>{'✓ '+t('Open')}</button>:<>
-     <button className="primary" disabled={!!busy} onClick={()=>act('r'+k,()=>onPreview(h),t('Could not open this title:'))}>{busy==='r'+k?t('Opening…'):t('Read')}</button>
-     <button disabled={!!busy} onClick={()=>act('a'+k,()=>onAdd(h),t('Could not add novel:'))}>{busy==='a'+k?t('Adding…'):'＋ '+t('Add')}</button></>}
-   </div></div></article>})}</div>}
+  {!searched&&tab==='popular'&&spot.length>0&&<Billboard key={String(plugin.id)} kicker={t('Popular on {source}',{source:plugin.name})} items={spot.map(n=>({key:String(n.path),name:String(n.name),cover:n.cover,sub:t('Manga & manhwa')}))} actions={i=>actionsFor(spot[i])}/>}
+  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map(n=><article className="resultcard" key={n.path}><Cover src={n.cover} name={n.name}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin.name}</small><div className="resultactions">{actionsFor(n)}</div></div></article>)}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
   {loading&&rows.length===0&&<SkeletonCards posters={posters}/>}
   {!loading&&!err&&rows.length===0&&(searched

@@ -8,7 +8,7 @@
 
 type Pressed={at:number,rect:DOMRect,src:string,bg:string,radius:string}
 let pressed:Pressed|null=null
-const CARDS='.libcard,.librow,.resultcard,.row-card,.home-card,.listitem'
+const CARDS='.libcard,.librow,.resultcard,.row-card,.home-card,.listitem,.billboard'
 const calm=()=>typeof window==='undefined'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 if(typeof window!=='undefined')window.addEventListener('pointerdown',e=>{
  pressed=null

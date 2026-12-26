@@ -5,16 +5,25 @@
 import React,{useEffect,useRef,useState}from'react'
 import{t}from'../i18n'
 import{Cover}from'./common'
+import{hueOf}from'../lib/util'
 
 export type Shown={key:string,name:string,cover?:string,sub?:string}
+
+/** A cover on a glow of its own colours (without a cover, or with one that does not load, the
+ *  colours its name gives). Decoration: it is beside the words, never under them. */
+export function SpotArt({src,name,className}:{src?:string,name:string,className:string}){
+ const[bad,setBad]=useState('')
+ const art=src&&bad!==src?src:'',h=hueOf(name)
+ return <div className={'spot-art '+className} aria-hidden="true" style={{background:`linear-gradient(115deg,hsl(${h} 52% 34%),hsl(${(h+48)%360} 55% 24%))`}}>
+  {art&&<img className="spot-glow" src={art} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} onError={()=>setBad(art)}/>}
+  <div className="spot-poster"><Cover src={art||undefined} name={name}/></div>
+ </div>}
 
 /** A title in the spotlight (the first of `items`; the arrows show the next ones, by hand: nothing
  *  moves by itself). `actions`: its buttons, by its place in `items`. */
 export function Billboard({items,kicker,actions}:{items:Shown[],kicker:string,actions:(i:number)=>React.ReactNode}){
  const n=items.length,[at,setAt]=useState(0),i=Math.min(at,Math.max(0,n-1)),it=items[i]
- const[bad,setBad]=useState('')
  if(!it)return null
- const art=it.cover&&bad!==it.cover?it.cover:''
  return <section className="billboard" aria-label={t('In the spotlight')}>
   <div className="billboard-text">
    <span className="media-kicker">{kicker}</span>
@@ -27,10 +36,7 @@ export function Billboard({items,kicker,actions}:{items:Shown[],kicker:string,ac
     <button type="button" className="iconbtn" aria-label={t('Next title')} onClick={()=>setAt((i+1)%n)}>›</button>
    </div>}
   </div>
-  <div className="billboard-art" aria-hidden="true" key={it.key}>
-   {art&&<img className="billboard-glow" src={art} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} onError={()=>setBad(art)}/>}
-   <div className="billboard-poster"><Cover src={art||undefined} name={it.name}/></div>
-  </div>
+  <SpotArt className="billboard-art" key={it.key} src={it.cover} name={it.name}/>
  </section>}
 
 /** A row of covers that scrolls sideways: by the arrows, the wheel or a finger, or by going
