@@ -22,11 +22,11 @@ on:
         description: Run the engine in the PC's permission box, as the app does
         type: boolean
         default: true
-  # While the engine's manga support is being worked on: a push of the scan itself, or of the
-  # run id of the engine build to try (.github/manga-scan-engine-run), scans everything.
+  # A push of the scan itself scans everything, with the released engine (an engine that is not
+  # released yet is tried by starting the scan by hand, with its build's run id).
   push:
     branches: ['claude/**']
-    paths: ['scripts/manga-scan.mjs', 'scripts/manga-ext-check.ts', '.github/workflows/manga-scan.yml', '.github/manga-scan-engine-run']
+    paths: ['scripts/manga-scan.mjs', 'scripts/manga-ext-check.ts', '.github/workflows/manga-scan.yml']
 # The scan runs the extensions' own code: it gets a token that can only read.
 permissions:
   contents: read
@@ -59,7 +59,6 @@ jobs:
           ENGINE_RUN_INPUT: ${{ inputs.engine_run || '' }}
         run: |
           RUN="$ENGINE_RUN_INPUT"
-          if [ -z "$RUN" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/manga-scan-engine-run ]; then RUN="$(tr -cd '0-9' < .github/manga-scan-engine-run)"; fi
           if [ -n "$RUN" ]; then
             echo "engine of run $RUN"
             gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .
@@ -135,7 +134,6 @@ jobs:
           ENGINE_RUN_INPUT: ${{ inputs.engine_run || '' }}
         run: |
           RUN="$ENGINE_RUN_INPUT"
-          if [ -z "$RUN" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/manga-scan-engine-run ]; then RUN="$(tr -cd '0-9' < .github/manga-scan-engine-run)"; fi
           if [ -n "$RUN" ]; then
             echo "engine of run $RUN"
             gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .

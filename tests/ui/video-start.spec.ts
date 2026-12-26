@@ -139,9 +139,12 @@ test('the source clearly the fastest here is tried first, and the message says w
   const speed = { slowpoke: { n: 'Slowpoke', s: [[9000, now], [11000, now], [8000, now]] }, quick: { n: 'Quick', s: [[1400, now], [1600, now]] } }
   await open(page, { '42': 0, '43': 0 }, { videoSourceSpeed: JSON.stringify(speed) })
   await page.locator('.media-hero .primary').click()
+  // Both sources work: what plays is the one that was tried first.
   await expect.poll(() => playingFrom(page), { timeout: 8000 }).toContain('43-720p')
-  const calls = await asked(page)
-  expect(calls.find(c => c.includes('/hosters'))).toMatch(/^43 /)
+  // (Its servers were asked for. A moment after the page opens, the title's own source is asked for
+  // its servers too, to say what audio the episode has (features/episode-audio.tsx): which of the
+  // two questions leaves first depends on when Start is pressed, and says nothing of what plays.)
+  expect((await asked(page)).some(c => /^43 \S+ \/hosters/.test(c))).toBe(true)
   await expect(page.getByText('Playing from Quick: the fastest source here for this title.')).toBeVisible()
   // Settings › Video lists the fastest sources.
   await page.locator('.sidebar .nav-item.subtle').last().click()

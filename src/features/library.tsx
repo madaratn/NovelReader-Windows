@@ -2,7 +2,9 @@ import React,{useEffect,useLayoutEffect,useRef,useState}from'react'
 import{t,plural}from'../i18n'
 import{ReadingStats}from'../features/stats'
 import{lsGet,lsSet,timeAgo}from'../lib/util'
-import{EmptyState,Cover,Icon,MoreMenu,GenreFilter,useShowMore,useShowAround,ViewToggle}from'../ui/common'
+import{HeroBand,EmptyState,Cover,Icon,MoreMenu,GenreFilter,useShowMore,useShowAround,ViewToggle}from'../ui/common'
+import{SpotArt}from'../ui/showcase'
+import{landCover}from'../lib/motion'
 import{useCardView}from'../lib/card-view'
 import{useAnnotations}from'./annotations'
 import{novelTrouble,troubleDays}from'../lib/book-status'
@@ -42,9 +44,9 @@ export function NovelLibrary({library,updates,onCheckUpdates,onOpen,onDetails,on
   <header><div><h1>{t('Your Library')}</h1><p>{plural(library.length,'{n} novel saved locally.','{n} novels saved locally.')}</p></div>{onImport&&<button className="lib-import" onClick={onImport} title={t('Open an EPUB or TXT file of your own')}><Icon name="book" inline/>{t('Open a file')}</button>}</header>
   {library.length===0?<EmptyState icon="book" title={t('Your library is empty')} text={t('Search a title, pick a result: it is saved here.')} action={t('Search a title')} onAction={onSearch}/>:<>
    {last&&!q&&<section className="lib-resume" onClick={()=>onOpen(last.n)}>
-    <Cover src={last.n.cover} name={last.n.name}/>
     <div className="lib-resume-meta"><small>{t('Continue where you left off')} · {timeAgo(last.r!.at)}</small><h2>{last.n.name}</h2><p>{lastTitle(last)}</p><div className="libbar"><span style={{width:(last.total?Math.min(100,last.done/last.total*100):0)+'%'}}/></div></div>
     <button className="primary" onClick={e=>{e.stopPropagation();onOpen(last.n)}}>{t('Continue · Ch. {n}',{n:last.r!.index+1})}</button>
+    <SpotArt className="lib-resume-art" src={last.n.cover} name={last.n.name}/>
    </section>}
    {!q&&<ReadingStats/>}
    <div className="shelftabs" role="tablist" aria-label={t('Shelves')}>{([['all',t('All'),rows.length]] as [string,string,number][]).concat(SHELVES.map(x=>[x.id,t(x.label),counts[x.id]] as [string,string,number])).map(([id,label,n])=><button key={id} role="tab" aria-selected={shelf===id} className={'shelftab'+(shelf===id?' on':'')} onClick={()=>{setShelf(id as any);lsSet('libraryShelf',id)}}>{label} <small>{n}</small></button>)}</div>
@@ -115,7 +117,8 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  // PC; on a phone the page scrolls, and it only moves when asked ("Show current chapter"):
  // opening a novel leaves its cover and "Continue" on screen.
  const jumpToCurrent=(smooth=true,page=false)=>{const el=listRef.current?.querySelector<HTMLElement>('.chapterrow.current'),box=listRef.current;if(!el||!box)return
-  if(getComputedStyle(box).overflowY!=='visible')box.scrollTo({top:el.offsetTop-box.offsetTop-box.clientHeight/2+el.clientHeight/2,behavior:smooth?'smooth':'auto'})
+  // (In the middle of what shows of the list: on a short window its lower part is under the edge.)
+  if(getComputedStyle(box).overflowY!=='visible'){const seen=Math.max(el.clientHeight*2,Math.min(box.clientHeight,window.innerHeight-Math.max(0,box.getBoundingClientRect().top)));box.scrollTo({top:el.offsetTop-box.offsetTop-seen/2+el.clientHeight/2,behavior:smooth?'smooth':'auto'})}
   else if(page)el.scrollIntoView({block:'center',behavior:smooth?'smooth':'auto'})}
  useLayoutEffect(()=>{jumpToCurrent(false)},[novel.id,q,hideRead,newestFirst])
  useEffect(()=>{requestAnimationFrame(()=>jumpToCurrent(false))},[novel.id])
@@ -137,7 +140,8 @@ export function NovelDetail({novel,filter,setFilter,loading,onBack,onOpenChapter
  return <>
   <header><div><button className="backbtn" onClick={onBack}>← {backLabel||t('Library')}</button></div></header>
   <section className="novelhead">
-   <div className="novelhead-cover"><Cover src={novel.cover} name={novel.name}/></div>
+   <HeroBand src={novel.cover} name={novel.name}/>
+   <div className="novelhead-cover" ref={landCover}><Cover src={novel.cover} name={novel.name}/></div>
    <div className="novelhead-meta">
     <h1>{novel.name}</h1>
     {onAdd&&<div className="preview-bar" role="status"><span>{t('Not in your library: you can read it as it is.')}</span><button className="primary" onClick={onAdd}>{'＋ '+t('Add to library')}</button></div>}
