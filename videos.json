@@ -1,0 +1,70 @@
+{
+ "ok": 2,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":1,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Hotaru no Yomeiri\")",
+    "12 episodes",
+    "1 links",
+    "video bytes 206 8179 ✓"
+   ],
+   "kind": "dash",
+   "ok": true,
+   "play": {
+    "sourceId": "8542735178285060053",
+    "sourceName": "AnimeOnsen",
+    "url": "YMqelbgJA0kgKToX",
+    "title": "Hotaru no Yomeiri",
+    "episodes": 12
+   },
+   "seconds": 3
+  },
+  {
+   "name": "AnimeXin",
+   "version": "16.37",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 5
+  },
+  {
+   "name": "4KHDHub",
+   "version": "16.3",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Unable to resolve host \\\"4khdhub.one\\\": No address associated with hostname\"}"
+   ],
+   "seconds": 0
+  },
+  {
+   "name": "LMAnime",
+   "version": "16.36",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Magic Chef Of Ice And Fire\")",
+    "156 episodes",
+    "2 links",
+    "HLS playlist 200 253957 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "7296222662412524790",
+    "sourceName": "LMAnime",
+    "url": "/the-magic-chef-of-ice-and-fire/",
+    "title": "The Magic Chef Of Ice And Fire",
+    "episodes": 156
+   },
+   "seconds": 6
+  }
+ ]
+}
