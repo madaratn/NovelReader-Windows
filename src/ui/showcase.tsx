@@ -40,13 +40,19 @@ export function Billboard({items,kicker,actions}:{items:Shown[],kicker:string,ac
  </section>}
 
 /** A row of covers that scrolls sideways: by the arrows, the wheel or a finger, or by going
- *  through it with Tab. */
-export function PosterRow({title,items,onOpen,onMore}:{title:string,items:Shown[],onOpen:(i:number)=>void,onMore?:()=>void}){
+ *  through it with Tab. `loading`: its place is kept (the shapes of the covers that are coming,
+ *  with a second line under the names when `subs` says the titles will have one), so that what
+ *  is under it does not move when they arrive; an empty row that is not loading shows nothing. */
+export function PosterRow({title,items,onOpen,onMore,loading,subs}:{title:string,items:Shown[],onOpen:(i:number)=>void,onMore?:()=>void,loading?:boolean,subs?:boolean}){
  const track=useRef<HTMLDivElement>(null),[edge,setEdge]=useState({left:false,right:false})
  const look=()=>{const el=track.current;if(!el)return;const left=el.scrollLeft>4,right=el.scrollLeft<el.scrollWidth-el.clientWidth-4;setEdge(e=>e.left===left&&e.right===right?e:{left,right})}
  useEffect(()=>{look();window.addEventListener('resize',look);return()=>window.removeEventListener('resize',look)},[items.length])
  const by=(d:number)=>{const el=track.current;if(!el)return;el.scrollBy({left:d*Math.max(160,el.clientWidth*0.85),behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
- if(!items.length)return null
+ if(!items.length&&!loading)return null
+ if(!items.length)return <section className="posterrow" aria-label={title} aria-busy="true">
+  <div className="posterrow-head"><h2>{title}</h2>{onMore&&<button type="button" className="linkbtn posterrow-more-coming" disabled tabIndex={-1} aria-hidden="true">{t('See all')}</button>}</div>
+  <div className="posterrow-wrap"><div className="posterrow-track posterrow-coming" aria-hidden="true">{Array.from({length:10},(_,i)=><div className="row-card" key={i}><div className="row-coming"><div className="skeleton row-coming-cover"/><span className="row-card-name"><span className="skeleton row-coming-name"/></span>{subs&&<small>&nbsp;</small>}</div></div>)}</div></div>
+ </section>
  return <section className="posterrow" aria-label={title}>
   <div className="posterrow-head"><h2>{title}</h2>{onMore&&<button type="button" className="linkbtn" onClick={onMore}>{t('See all')}</button>}</div>
   <div className="posterrow-wrap">

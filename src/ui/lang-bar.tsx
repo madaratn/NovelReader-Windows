@@ -15,7 +15,9 @@ export function useLangChoice(key:string,items:any[]){
  const all=[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([l])=>l)
  const selected=saved??all.filter(preferredLang)
  const save=(v:string[])=>{setSaved(v);lsSet(key,JSON.stringify(v))}
- return{all,counts,selected,fits:(x:any)=>selected.includes(langOf(x)),toggle:(l:string)=>save(selected.includes(l)?selected.filter(x=>x!==l):[...selected,l]),setAll:(on:boolean)=>save(on?all:all.filter(preferredLang))}
+ // (`fits` goes by the choice itself, not by the languages listed so far: a search started with
+ // the page, before its sources are known, used to find "no language chosen" and stop there.)
+ return{all,counts,selected,fits:(x:any)=>{const l=langOf(x);return saved?saved.includes(l):preferredLang(l)},toggle:(l:string)=>save(selected.includes(l)?selected.filter(x=>x!==l):[...selected,l]),setAll:(on:boolean)=>save(on?all:all.filter(preferredLang))}
 }
 export function LangBar({choice,noun}:{choice:ReturnType<typeof useLangChoice>,noun:'search'|'catalog'}){
  const{all,counts,selected,toggle,setAll}=choice
