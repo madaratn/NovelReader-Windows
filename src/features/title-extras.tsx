@@ -4,6 +4,11 @@ import{useEffect,useRef,useState}from'react'
 import{t,getLang}from'../i18n'
 import{Icon}from'../ui/common'
 import{titleDetails,keptDetails,lengthText,type DetailsKind,type TitleDetails}from'../lib/title-details'
+import{likeThis,likeKept}from'../lib/recommend'
+import type{CatalogTitle}from'../lib/genre-catalog'
+import{mediaNorm}from'../lib/media'
+import{PosterRow}from'../ui/showcase'
+import{kidsBlock}from'./parental'
 
 /** The details of a title: what is kept at once, then what the catalogue answers. */
 export function useTitleDetails(kind:DetailsKind|undefined,item:any):TitleDetails|null{
@@ -13,6 +18,16 @@ export function useTitleDetails(kind:DetailsKind|undefined,item:any):TitleDetail
  return d}
 
 const rating=(n:number)=>{try{return new Intl.NumberFormat(getLang(),{minimumFractionDigits:1,maximumFractionDigits:1}).format(n)}catch{return n.toFixed(1)}}
+
+/** "More like this", at the foot of a title's page: titles close to it (lib/recommend.ts), as a
+ *  row of covers. One that is in the library opens from there; another is looked for on the
+ *  sources. Nothing shows until something is found. */
+export function MoreLikeThis({kind,item,library,onFind,onOpen}:{kind:DetailsKind,item:any,library:any[],onFind:(title:string)=>void,onOpen:(own:any)=>void}){
+ const name=String(item?.name||item?.title||''),[list,setList]=useState<CatalogTitle[]>(()=>likeKept(kind,name)||[])
+ useEffect(()=>{let live=true;const kept=likeKept(kind,name);setList(kept||[]);if(!name||kept)return;likeThis(kind,name).then(l=>{if(live)setList(l)},()=>{});return()=>{live=false}},[kind,name])
+ const shown=list.filter(x=>!kidsBlock(x))
+ const own=(x:CatalogTitle)=>{const names=[x.title,...x.alt].map(mediaNorm).filter(Boolean);return library.find(m=>names.includes(mediaNorm(m.name||m.title||'')))}
+ return <PosterRow title={t('More like this')} items={shown.map(x=>({key:x.id,name:x.title,cover:x.cover,sub:own(x)?'✓ '+t('In your library'):[x.year,x.score?'★ '+rating(x.score):''].filter(Boolean).join(' · ')}))} onOpen={i=>{const mine=own(shown[i]);if(mine)onOpen(mine);else onFind(shown[i].title)}}/>}
 
 export function TitleExtras({kind,item}:{kind:DetailsKind,item:any}){
  const d=useTitleDetails(kind,item),[trailer,setTrailer]=useState(false),btn=useRef<HTMLButtonElement>(null)

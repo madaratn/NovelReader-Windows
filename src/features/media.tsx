@@ -12,7 +12,7 @@ import{useCardView}from'../lib/card-view'
 import{titleInfo,matchScore,yearOf,searchQuery,sameTitle}from'../lib/title-match'
 import{parental,kidsBlock}from'./parental'
 import{altTitles}from'../lib/alt-titles'
-import{forYou,seedsOf,type ForYou}from'../lib/recommend'
+import{forYou,seedsOf,likeThis,likeKept,type ForYou}from'../lib/recommend'
 import{genreAllowed}from'../lib/parental'
 import{titleGenres,CANON_GENRES}from'../lib/genres'
 import{mediaPosKey,readMediaPos,mediaNorm,mediaCover,enrichMediaCover,episodeNo,seasonNo,seasonOrder,seasonHasName,plainName,orderedEpisodes,fetchEpisodes,fetchDetails,cleanEngineError,readWatchStats,watchDayKey,watchedCount,type MediaKind}from'../lib/media'
@@ -307,6 +307,7 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind,onSou
   {tab!=='genres'&&<>{error&&<div className="anime-toast error"><NoticeText text={error}/></div>}
   {tab==='popular'&&spot.length>0&&<Billboard key={source} kicker={t('Popular on {source}',{source:sourceName})} items={spot.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a)}))} actions={i=>actionsFor(spot[i])}/>}
   {tab==='popular'&&source&&rows.length>0&&<LatestRow kind={kind} source={source} name={sourceName} onOpen={a=>onWatch?onWatch(a):add(a)} onMore={()=>setTab('latest')}/>}
+  {tab==='popular'&&source&&rows.length>0&&onFind&&<ForYouRow kind={kind} library={library} onFind={onFind} onMore={()=>setTab('foryou')}/>}
   {rows.length>0&&<h2 className={tab==='popular'?'posterrow-title':'sr-only'}>{tab==='latest'?t('Latest'):t('Popular')}</h2>}
   {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((a:any,i:number)=>{const k=a.url||a.path||String(i);return <article className="resultcard" key={k}><Cover src={mediaCover(a)} name={a.title||a.name||kind}/><div className="resultmeta"><h3>{a.title||a.name||t('Untitled')}</h3><small>{a.sourceName}</small><div className="resultactions">{actionsFor(a)}</div></div></article>})}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
@@ -315,14 +316,29 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind,onSou
   {!loading&&more&&rows.length>0&&<div className="discover-more"><button onClick={()=>load(page+1)}>{t('Load more')}</button></div>}</>}
  </div>}
 // The source's latest releases, as a row that scrolls sideways over its popular titles (kept for
-// the "Latest" list too). A source without such a list shows no row.
+// the "Latest" list too). Its place is kept while they load; a source without such a list shows
+// no row (remembered while the app runs, so that no place is kept for it the next time).
+const noLatest=new Set<string>()
+const keptLatest=(source:string):any[]|null=>discoverCache.get(source+':latest')?.rows??(noLatest.has(source)?[]:null)
 function LatestRow({kind,source,name,onOpen,onMore}:{kind:MediaKind,source:string,name:string,onOpen:(a:any)=>void,onMore:()=>void}){
- const[list,setList]=useState<any[]>([])
- useEffect(()=>{let alive=true;const key=source+':latest',c=discoverCache.get(key);if(c){setList(c.rows);return}setList([])
-  engineFetch('/api/v1/anime/'+encodeURIComponent(source)+'/latest?page=1').then((d:any)=>{if(!alive)return;const all0=(Array.isArray(d)?d:(d?.animes||d?.results||d?.items||d?.list||[])),rows=all0.filter((a:any)=>resultFits(a,sectionOf(kind))).map((a:any)=>({...a,sourceId:source,sourceName:name,thumbnail:mediaCover(a)})),more=(Array.isArray(d)?all0.length>0:Boolean(d?.hasNextPage??all0.length>0))&&all0.length>0;discoverCache.set(key,{rows,page:1,more});setList(rows)}).catch(()=>{})
+ const[list,setList]=useState<any[]|null>(()=>keptLatest(source))
+ useEffect(()=>{let alive=true;const kept=keptLatest(source);setList(kept);if(kept)return
+  engineFetch('/api/v1/anime/'+encodeURIComponent(source)+'/latest?page=1').then((d:any)=>{if(!alive)return;const all0=(Array.isArray(d)?d:(d?.animes||d?.results||d?.items||d?.list||[])),rows=all0.filter((a:any)=>resultFits(a,sectionOf(kind))).map((a:any)=>({...a,sourceId:source,sourceName:name,thumbnail:mediaCover(a)})),more=(Array.isArray(d)?all0.length>0:Boolean(d?.hasNextPage??all0.length>0))&&all0.length>0;discoverCache.set(source+':latest',{rows,page:1,more});if(!rows.length)noLatest.add(source);setList(rows)}).catch(()=>{noLatest.add(source);if(alive)setList([])})
   return()=>{alive=false}},[source,kind])
- const shown=list.filter((a:any)=>a.url||a.path).slice(0,24)
- return <PosterRow title={t('Latest on {source}',{source:name})} items={shown.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a)}))} onOpen={i=>onOpen(shown[i])} onMore={onMore}/>}
+ const shown=(list||[]).filter((a:any)=>a.url||a.path).slice(0,24)
+ return <PosterRow title={t('Latest on {source}',{source:name})} loading={list===null} items={shown.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a)}))} onOpen={i=>onOpen(shown[i])} onMore={onMore}/>}
+// "Because you liked…": titles close to the one finished or watched last (lib/recommend.ts), as a
+// row under the latest releases; "See all" opens Discover › For you. One of its titles is then
+// looked for on your sources. Those of the library are left out; fewer than three: no row.
+function ForYouRow({kind,library,onFind,onMore}:{kind:MediaKind,library:any[],onFind:(title:string)=>void,onMore:()=>void}){
+ const seed=seedsOf(library,1)[0],name=seed?String(seed.name||seed.title||''):''
+ const[list,setList]=useState<CatalogTitle[]|null|undefined>(()=>name?likeKept(kind,name):null)
+ useEffect(()=>{let alive=true;if(!name){setList(null);return}const kept=likeKept(kind,name);setList(kept);if(kept)return;likeThis(kind,name).then(l=>{if(alive)setList(l)},()=>{if(alive)setList(null)});return()=>{alive=false}},[kind,name])
+ if(list===null)return null
+ const have=new Set(library.map(m=>mediaNorm(m.name||m.title||'')).filter(Boolean))
+ const shown=(list||[]).filter(x=>!kidsBlock(x)&&![x.title,...x.alt].some(n=>have.has(mediaNorm(n))))
+ if(list&&shown.length<3)return null
+ return <PosterRow title={t('Because you liked {name}',{name})} loading={list===undefined} subs items={shown.map(x=>({key:x.id,name:x.title,cover:x.cover,sub:[x.year,x.score?'★ '+x.score.toFixed(1):''].filter(Boolean).join(' · ')}))} onOpen={i=>onFind(shown[i].title)} onMore={onMore}/>}
 // A catalogue title into one of your lists (features/lists.tsx): it is found on your sources when opened.
 function ListIconButton({kind,x}:{kind:MediaKind,x:any}){
  const lists=useLists(),item=itemFromCatalog(kind==='Anime'?'anime':kind==='Series'?'series':'movie',x),on=!!item&&lists.some(l=>inList(l,itemKey(item)))
