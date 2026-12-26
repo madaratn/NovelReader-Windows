@@ -115,6 +115,17 @@ async function connect() {
     manga[code] = await Promise.race([sleep(150000).then(() => ({ error: 'no answer in 150 s' })), evaluate(c => window.__nrMangaCheck ? window.__nrMangaCheck(c) : { error: 'no check in this build' }, code)]).catch(e => ({ error: String(e && e.message || e).slice(0, 300) }))
     console.log('manga (MangaDex, ' + code + '):', JSON.stringify(manga[code]))
   }
+  // - manga sources from the catalogue (src/lib/manga-ext.ts): one of Keiyoushi's extensions put in
+  //   the phone's engine (it runs there as Android code, with Android's own picture classes) and
+  //   read by the app, down to a cover and a page's picture through the engine. The first of
+  //   these well-known sites that answers is enough.
+  const mangaExt = []
+  for (const want of ['en.asurascans', 'all.mangaplus', 'en.mangapill', 'all.webtoons', 'en.weebcentral']) {
+    const r = await Promise.race([sleep(200000).then(() => ({ error: 'no answer in 200 s' })), evaluate(w => window.__nrMangaExtCheck ? window.__nrMangaExtCheck(w, 'en') : { error: 'no check in this build' }, want)]).catch(e => ({ error: String(e && e.message || e).slice(0, 300) }))
+    mangaExt.push({ want, ...r })
+    console.log('manga source (' + want + '):', JSON.stringify(r))
+    if (!r.error && r.pages > 0 && r.page && r.page.ok) break
+  }
   console.log('watch party:', JSON.stringify(party))
   const r = await evaluate(async (manifest) => {
     const all = await (await fetch(manifest)).json()
@@ -813,6 +824,20 @@ async function connect() {
     if (m.error) { console.error('MangaDex (' + code + ') is not read by the app on Android: ' + m.error); process.exit(1) }
     if (!(m.cover && m.cover.ok) || m.pages && !(m.page && m.page.ok)) { console.error('MangaDex (' + code + '): its pictures do not show on Android: ' + JSON.stringify(m)); process.exit(1) }
     if (m.tried > 2) { console.error('MangaDex (' + code + '): the popular list starts with titles that cannot be read: ' + JSON.stringify(m)); process.exit(1) }
+  }
+  // Manga sources from the catalogue. A site out of reach from the emulator is a warning (its
+  // site, this network); an extension the phone's engine cannot load, or a source the app cannot
+  // read, is the app's fault, whichever of them it happened with.
+  const AWAY = /HTTP error (403|429|5\d\d)|HTTP (403|429|5\d\d)|Cloudflare|challenge|timed? ?out|no answer in|Unable to resolve|UnknownHost|Failed to connect|Connection (reset|refused)|SSL|handshake|unexpected end of stream|stream was reset/i
+  const extSaid = r => String(r.error || (!r.popular ? 'empty list' : !r.chapters ? (r.titleError || 'no title with chapters') : !r.pages ? 'no pictures' : !(r.page && r.page.ok) ? 'the page did not come as a picture: ' + JSON.stringify(r.page) : ''))
+  // (What only the app can be the cause of: the extension's code not fitting the engine's, the catalogue not read.)
+  const MINE = /must not be called concurrently|NoSuchMethod|NoSuchField|NoClassDef|ClassNotFound|AbstractMethod|ClassCast|IncompatibleClassChange|VerifyError|LinkageError|lateinit|No source could be created|Could not read manifest|not in the catalogue|could not be read|latest version of the app|no check in this build|install failed/i
+  const broken = mangaExt.filter(r => MINE.test(extSaid(r)))
+  if (broken.length) { console.error('Manga sources from the catalogue do not run on Android: ' + broken.map(r => r.want + ': ' + extSaid(r)).join(' | ')); process.exit(1) }
+  if (!mangaExt.some(r => !extSaid(r))) {
+    const mine = mangaExt.filter(r => !AWAY.test(extSaid(r)))
+    if (mine.length) { console.error('No manga source of the catalogue is read on Android: ' + mangaExt.map(r => r.want + ': ' + extSaid(r)).join(' | ')); process.exit(1) }
+    console.log('::warning::No manga source of the catalogue could be reached from the emulator: ' + mangaExt.map(r => r.want + ': ' + extSaid(r)).join(' | '))
   }
   console.log('Android smoke test OK')
   process.exit(0)

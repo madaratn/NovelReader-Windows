@@ -154,7 +154,7 @@ export function useEpubExport({novel,offline,onSaved}:{novel:any,offline:Set<str
    if(downloadFirst&&missing.length&&!local){
     const queue=[...missing];let done=0,failed=0;setSt({step:'download',done,total:missing.length,failed})
     const worker=async()=>{while(queue.length&&live()){const c=queue.shift()!,cp=pathOf(c)
-     try{const d:any=await parseBookChapter(novel.source,cp);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'')
+     try{const d:any=await parseBookChapter(novel.source,cp,novel);const html=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'')
       if(!String(html).trim())throw Error('empty');await api().offlineSave(novel.id,cp,await keepPictures(String(html),novel.source,live),novel.name);saved.push(cp)}catch{failed++}
      if(!live())return;done++;setSt({step:'download',done,total:missing.length,failed})}}
     await Promise.all([worker(),worker()]);if(!live())return

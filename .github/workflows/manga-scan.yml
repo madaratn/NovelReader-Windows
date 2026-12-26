@@ -1,0 +1,202 @@
+name: Manga source scan
+# Starts the patched engine and checks the manga and manhwa sources of Keiyoushi's repository
+# end to end, as the app reads them (list -> title -> chapters -> pictures -> one picture through
+# the engine). Six engines share the work. Results in each run's summary and as artifacts, merged
+# in the last job. Runs from GitHub's network: a site that blocks data centres can still work at
+# home ("blocked", never counted as broken). The engine runs in the PC's permission box
+# (scripts/engine-sandbox.policy), as NovelReader starts it: what the box refuses a source is
+# listed at the end of each part.
+on:
+  workflow_dispatch:
+    inputs:
+      langs:
+        description: Languages to test
+        default: all,en,fr,ar
+      only:
+        description: Only these extensions (comma separated names; empty = every one)
+        default: ''
+      engine_run:
+        description: Use the engine built by this "Build patched Miwayomi engine" run id (empty = the released engine)
+        default: ''
+      box:
+        description: Run the engine in the PC's permission box, as the app does
+        type: boolean
+        default: true
+  # While the engine's manga support is being worked on: a push of the scan itself, or of the
+  # run id of the engine build to try (.github/manga-scan-engine-run), scans everything.
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/manga-scan.mjs', 'scripts/manga-ext-check.ts', '.github/workflows/manga-scan.yml', '.github/manga-scan-engine-run']
+# The scan runs the extensions' own code: it gets a token that can only read.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  scan:
+    # (A push whose message says "[app check only]" runs the job "app" alone.)
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[app check only]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the patched engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_RUN_INPUT: ${{ inputs.engine_run || '' }}
+        run: |
+          RUN="$ENGINE_RUN_INPUT"
+          if [ -z "$RUN" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/manga-scan-engine-run ]; then RUN="$(tr -cd '0-9' < .github/manga-scan-engine-run)"; fi
+          if [ -n "$RUN" ]; then
+            echo "engine of run $RUN"
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .
+          else
+            echo "released engine"
+            curl -fsSL -o miwayomi-all.jar https://github.com/madaratn/NovelReader-Windows/releases/download/miwayomi-v0.2.9-novelreader/miwayomi-all.jar
+          fi
+          ls -la miwayomi-all.jar
+      # Same Cloudflare solver as the Windows app (the engine uses http://127.0.0.1:8191).
+      - name: Start FlareSolverr
+        run: |
+          docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8191/ >/dev/null && break; sleep 2; done
+      - name: Start the engine
+        env:
+          BOX: ${{ github.event_name == 'push' || inputs.box }}
+        run: |
+          mkdir -p data
+          OPTS=""
+          # (Every refusal is written down, also the ones a library catches: the filter that matches
+          # no code keeps Java's notes to the refusals.)
+          if [ "$BOX" = "true" ]; then OPTS="-Djava.security.manager -Djava.security.policy=$PWD/scripts/engine-sandbox.policy -Dnr.engine.jar=$PWD/miwayomi-all.jar -Dnr.data=$PWD/data -Djava.security.debug=access:failure,codebase=file:/nowhere/"; echo "in the permission box"; fi
+          nohup java -Dcom.sun.security.enableAIAcaIssuers=true $OPTS -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
+      - name: Scan
+        env:
+          LANGS: ${{ inputs.langs || 'all,en,fr,ar' }}
+          ONLY: ${{ inputs.only || '' }}
+          SHARD: ${{ matrix.shard }}/6
+        run: node scripts/manga-scan.mjs
+      - name: Engine errors
+        if: always()
+        run: |
+          grep -v -P '^(access: |\tat | |\)$|java\.lang\.Exception: Stack trace)' engine.log | grep -iE -A3 "exception|error|caused by|failed to load|could not" | grep -v "^--$" | cut -c1-400 | head -400 || true
+      - name: Refused by the box (right / first code outside Java / extension)
+        if: always()
+        run: |
+          test -f engine.log || exit 0
+          awk '/^access: access denied /{perm=substr($0,23);at="";next}
+               perm!="" && at=="" && /^\tat / && !/^\tat (java\.|jdk\.|sun\.)/ && !/^\tat [a-z.]+\//{at=$2;sub(/\(.*/,"",at)}
+               perm!="" && /^access: domain that failed /{jar=$0;sub(/^.*\//,"",jar);sub(/ .*/,"",jar);print "BOX " perm"  |  "at"  |  "jar;perm=""}' engine.log | sed -E 's#https?://[^ ]+#URL#g; s/[0-9a-f]{12,}/#/g' | sort | uniq -c | sort -rn | head -150
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manga-scan-${{ matrix.shard }}
+          path: |
+            manga-scan.json
+            manga-scan.md
+            engine.log
+
+  # The sources the app recommends (src/lib/manga-ext.ts), read by the app's own code against the
+  # same engine, in the box: the catalogue, the extension put in the engine, a list, a title, a
+  # chapter, a cover and a page. A source the app cannot read fails the run.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Download the patched engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_RUN_INPUT: ${{ inputs.engine_run || '' }}
+        run: |
+          RUN="$ENGINE_RUN_INPUT"
+          if [ -z "$RUN" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/manga-scan-engine-run ]; then RUN="$(tr -cd '0-9' < .github/manga-scan-engine-run)"; fi
+          if [ -n "$RUN" ]; then
+            echo "engine of run $RUN"
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .
+          else
+            echo "released engine"
+            curl -fsSL -o miwayomi-all.jar https://github.com/madaratn/NovelReader-Windows/releases/download/miwayomi-v0.2.9-novelreader/miwayomi-all.jar
+          fi
+          ls -la miwayomi-all.jar
+      - name: Start FlareSolverr
+        run: |
+          docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8191/ >/dev/null && break; sleep 2; done
+      - name: Start the engine (in the permission box)
+        run: |
+          mkdir -p data
+          nohup java -Dcom.sun.security.enableAIAcaIssuers=true -Djava.security.manager "-Djava.security.policy=$PWD/scripts/engine-sandbox.policy" "-Dnr.engine.jar=$PWD/miwayomi-all.jar" "-Dnr.data=$PWD/data" "-Djava.security.debug=access:failure,codebase=file:/nowhere/" -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
+      - name: The recommended sources, as the app reads them
+        run: |
+          npx esbuild scripts/manga-ext-check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/manga-ext-check.cjs
+          node /tmp/manga-ext-check.cjs
+      - name: Engine errors
+        if: always()
+        run: |
+          grep -v -P '^(access: |\tat | |\)$|java\.lang\.Exception: Stack trace)' engine.log | grep -iE -A3 "exception|error|caused by|failed to load|could not" | grep -v "^--$" | cut -c1-400 | head -200 || true
+      - name: Refused by the box (right / first code outside Java / extension)
+        if: always()
+        run: |
+          test -f engine.log || exit 0
+          awk '/^access: access denied /{perm=substr($0,23);at="";next}
+               perm!="" && at=="" && /^\tat / && !/^\tat (java\.|jdk\.|sun\.)/ && !/^\tat [a-z.]+\//{at=$2;sub(/\(.*/,"",at)}
+               perm!="" && /^access: domain that failed /{jar=$0;sub(/^.*\//,"",jar);sub(/ .*/,"",jar);print "BOX " perm"  |  "at"  |  "jar;perm=""}' engine.log | sed -E 's#https?://[^ ]+#URL#g; s/[0-9a-f]{12,}/#/g' | sort | uniq -c | sort -rn | head -80
+
+  # All the parts as one list (data only: nothing of the extensions runs here).
+  merge:
+    needs: scan
+    if: ${{ always() && needs.scan.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: manga-scan-*
+          path: parts
+      - name: One list
+        run: |
+          node -e "
+          const fs=require('fs'),path=require('path'),ORDER=['ok','partial','blocked','dead']
+          const results=[];let at=''
+          for(const d of fs.readdirSync('parts')){const f=path.join('parts',d,'manga-scan.json');if(!fs.existsSync(f))continue;const j=JSON.parse(fs.readFileSync(f,'utf8'));at=at||j.at;results.push(...j.results)}
+          results.sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state)||String(a.lang).localeCompare(String(b.lang))||String(a.name).localeCompare(String(b.name)))
+          fs.writeFileSync('manga-scan.json',JSON.stringify({at,results},null,1))
+          const count=s=>results.filter(r=>r.state===s).length,cell=v=>String(v??'').replace(/\|/g,'/')
+          const md=['# Manga source scan ('+at+')','','ok '+count('ok')+' · partial '+count('partial')+' · blocked '+count('blocked')+' · dead '+count('dead'),'','| state | source | lang | list | chapters | pictures | s | sample / detail |','|---|---|---|---|---|---|---|---|',
+            ...results.map(r=>'| '+[r.state,cell(r.name),r.lang,r.list??'',r.chapters??'',r.pages??'',r.ms?Math.round(r.ms/1000):'',cell(String(r.sample||'').slice(0,30)+' '+String(r.detail||'').slice(0,110))].join(' | ')+' |')].join('\n')
+          fs.writeFileSync('manga-scan.md',md);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,md.slice(0,900000)+'\n')
+          console.log('ok',count('ok'),'partial',count('partial'),'blocked',count('blocked'),'dead',count('dead'))
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manga-scan
+          path: |
+            manga-scan.json
+            manga-scan.md

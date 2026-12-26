@@ -68,8 +68,8 @@ import{Help,Cover,ErrorBoundary,NoticeText,Icon}from'./ui/common'
 import{FilesTabs,MODES,MobileNav,PHONE_QUERY,ShortcutsDialog,Sidebar,Welcome,isMode,isTopPage,pageLabel,startPage,useMedia}from'./ui/shell'
 import type{Mode}from'./ui/shell'
 const MANIFEST='https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json'
-// MangaDex in every language (lib/manga.ts): searched with the novel sources, by the same language choice.
-const MANGA_SOURCES=mangaSources()
+// (The manga sources, lib/manga.ts: MangaDex in every language and the sites the person added, are
+// searched with the novel sources, by the same language choice: mangaSources() where they are listed.)
 // The video repositories NovelReader starts with (and knows). Any other one is added only once the
 // person agrees, and stays marked as added by them: its extensions are programs no one here checked.
 // Checked Nov 2026: Yūzōnō and salmanbappi publish the code of their extensions and build them
@@ -100,7 +100,8 @@ import{MusicStations,MusicDiscover,MusicShow,MusicLibrary,MusicLists,MusicDetail
 import{music,suggest as musicSuggest}from'./lib/music'
 import{bookSetAside,loadBookStatus}from'./lib/book-status'
 import{searchBooks,parseBook,parseBookChapter}from'./lib/book-api'
-import{isManga,mangaSources}from'./lib/manga'
+import{isManga,mangaSources,extPlugin,mangaLang}from'./lib/manga'
+import{mangaCatalogue,ratingAllowed}from'./lib/manga-ext'
 import{MangaPage}from'./features/manga'
 // How well a video source works now (0 works … 5 failing here): lib/source-health.ts.
 const healthScore=(c:{sourceName?:any,sourceId?:any})=>sourceHealth(String(c.sourceName||''),String(c.sourceId||'')).score
@@ -236,7 +237,7 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
   let done=0,found=0,failed=0;const updates:Record<string,any>={},misses:Record<string,any>={},queue=[...list]
   setUpdateState({running:true,done,total:list.length,found,failed,at:updateState.at})
   const worker=async()=>{while(queue.length){const n=queue.shift()!
-   try{const detail:any=await Promise.race([parseBook(n.source,n.path),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),30000))])
+   try{const detail:any=await Promise.race([parseBook(n.source,n.path,n),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),30000))])
     const chs=Array.isArray(detail?.chapters)?detail.chapters:[],old=n.chapters?.length||Number(n.chapterCount)||0
     const g=genreList(detail?.genres??detail?.genre);const gp=g.length?{genres:g}:{}
     const ok=n.fails?{fails:0,failSince:0}:{}
@@ -317,7 +318,7 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
  // for a few seconds; the old downloads are deleted after that.
  const[moveOf,setMoveOf]=useState<any>(null),[moved,setMoved]=useState<null|{text:string,undo:()=>void,done:()=>void}>(null)
  useEffect(()=>{if(!moved)return;const tm=setTimeout(()=>{moved.done();setMoved(null)},12000);return()=>clearTimeout(tm)},[moved])
- const checkMove=async(h:{plugin:Plugin,novel:any})=>{await install(h.plugin);return parseBook(h.plugin,h.novel.path)}
+ const checkMove=async(h:{plugin:Plugin,novel:any})=>{await install(h.plugin);return parseBook(h.plugin,h.novel.path,h.novel)}
  const moveNovel=async(old:any,h:{plugin:Plugin,novel:any},detail:any)=>{
   const chapters:any[]=Array.isArray(detail?.chapters)?detail.chapters:[];if(!chapters.length)throw Error(t('No chapters on this source.'))
   const id=h.plugin.id+':'+h.novel.path;if(id===old.id)return
@@ -369,7 +370,7 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
  const save=(x:Record<string,Plugin>)=>{setInstalled(x);localStorage.setItem('installedSources',JSON.stringify(x))};const install=async(p:Plugin)=>{if(isManga(p))return;try{const code=await checkedBookCode(p.url);if(!code||code.length<50)throw Error('Invalid plugin bundle');save({...installed,[p.id]:p})}catch(e){setError('Install '+p.name+': '+String(e));throw e}};const uninstall=(p:Plugin)=>{const x={...installed};delete x[p.id];save(x)}
  const shown=plugins.filter(p=>(p.name+' '+p.lang).toLowerCase().includes(filter.toLowerCase()));const discover=async()=>{const q=novelQuery.trim();if(!q)return;setError('');setMatches([]);let pool=plugins;if(!pool.length){try{const r=await fetch(MANIFEST);const j=await r.json();pool=(Array.isArray(j)?j:(j.plugins||[])).filter((p:any)=>isTrustedBookPluginUrl(p?.url));setPlugins(pool)}catch(e){setError(String(e));return}}setScan(pool.map(plugin=>({plugin,status:'queued'})));const found:{plugin:Plugin,novel:any}[]=[];const batch=6;for(let i=0;i<pool.length;i+=batch){const part=pool.slice(i,i+batch);setScan(x=>x.map(r=>part.some(p=>p.id===r.plugin.id)?{...r,status:'checking'}:r));await Promise.all(part.map(async plugin=>{try{const results=await searchBooks(plugin,q);const exact=results.filter((n:any)=>n.name?.toLowerCase().includes(q.toLowerCase()));if(exact.length){exact.forEach((novel:any)=>found.push({plugin,novel}));setMatches([...found]);setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'found'}:v))}else setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'no-match'}:v))}catch{setScan(x=>x.map(v=>v.plugin.id===plugin.id?{...v,status:'error'}:v))}}))}};// Read without adding: the title page opens as it is; nothing is saved until "Add".
 const previewNovel=async(m:{plugin:Plugin,novel:any})=>{const id=m.plugin.id+':'+m.novel.path;const owned=library.find(x=>x.id===id);if(owned){setSelectedNovel(owned);setChapterFilter('');setPage('novel');return}
- await install(m.plugin);const detail=await parseBook(m.plugin,m.novel.path)
+ await install(m.plugin);const detail=await parseBook(m.plugin,m.novel.path,m.novel)
  // (A title its source has nothing to read of, and says why: that is said, not an empty page shown.)
  if(!detail?.chapters?.length&&detail?.notice)throw Error(String(detail.notice))
  setSelectedNovel({id,genres:genreList(detail.genres),name:detail.name||m.novel.name,cover:detail.cover||m.novel.cover||'',author:detail.author||'',path:m.novel.path,source:m.plugin,chapterCount:detail.chapters?.length||0,chapters:detail.chapters||[],summary:detail.summary||'',preview:true});setChapterFilter('');setPage('novel')}
@@ -378,15 +379,17 @@ const previewNovel=async(m:{plugin:Plugin,novel:any})=>{const id=m.plugin.id+':'
 const openShared=async(n:SharedNovel)=>{
  setError('');setSharedOpening(n.name)
  try{if(modeRef.current!=='books')switchMode('books')
-  const plugin=[...await ensurePlugins(),...MANGA_SOURCES].find(p=>p.id===n.source)
+  let plugin:any=[...await ensurePlugins(),...mangaSources()].find(p=>p.id===n.source)
+  // (A manga site this device has not used yet: from the catalogue, lib/manga-ext.ts.)
+  if(!plugin&&/^kei\.\d+$/.test(String(n.source))){const s=(await mangaCatalogue()).find(x=>'kei.'+x.id===n.source);if(s&&ratingAllowed(s.rating))plugin=extPlugin(s,mangaLang())}
   if(!plugin)throw Error(t('NovelReader does not know the source of this novel ({source}).',{source:n.source}))
   await previewNovel({plugin,novel:{path:n.path,name:n.name,cover:n.cover||''}})}
  catch(e:any){setError(t('The shared novel could not be opened:')+' '+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,''))}
  finally{setSharedOpening('')}}
 openSharedRef.current=openShared
 const addPreviewNovel=()=>{const n=selectedNovel;if(!n)return;const{preview,...rest}=n as any;const item={...rest,addedAt:Date.now()};const next=[item,...library.filter(x=>x.id!==item.id)];setLibrary(next);saveLibrary(next);setSelectedNovel(item)}
-const choose=async(m:{plugin:Plugin,novel:any})=>{await install(m.plugin);const detail=await parseBook(m.plugin,m.novel.path);if(!detail?.chapters?.length&&detail?.notice)throw Error(String(detail.notice));const item={id:m.plugin.id+':'+m.novel.path,genres:genreList(detail.genres),name:detail.name||m.novel.name,cover:detail.cover||m.novel.cover||'',author:detail.author||'',path:m.novel.path,source:m.plugin,chapterCount:detail.chapters?.length||0,chapters:detail.chapters||[],summary:String(detail.summary||'').slice(0,4000),addedAt:Date.now()};const next=[item,...library.filter(x=>x.id!==item.id)];setLibrary(next);saveLibrary(next);return item};
-;const openChapter=async(n:any,c:any,i:number)=>{{const no=kidsBlock(n,library.find((x:any)=>x.id===n?.id));if(no){setError(no);return}}setReaderLoading(true);setError('');setCheckOffer(null);setMoveOffer(null);try{const cpath=c.path||c.url;const cached=await window.novelReader.offlineGet?.(n.id,cpath).catch(()=>null);if(!cached&&isLocalBook(n))throw Error(t('The text of this book is not on this device. Open the same file here to read it: your place will follow.'));if(!cached&&typeof navigator!=='undefined'&&navigator.onLine===false)throw Error(t('You are offline and this chapter is not downloaded.'));const pre=cached?null:takeAhead(n.id,cpath);const d=cached||(pre?await pre.catch(()=>null):null)||await parseBookChapter(n.source,cpath);const content=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');if(!String(content).trim())throw Error('The source returned an empty chapter');setReader({novel:n,chapter:c,index:i,content});localStorage.setItem('reading:'+n.id,JSON.stringify({index:i,path:c.path||c.url,at:Date.now()}));setPage('reader');readAhead(n,i,async(p:string)=>(await window.novelReader.offlineGet?.(n.id,p).catch(()=>null))||(isLocalBook(n)?null:parseBookChapter(n.source,p)))}catch(e:any){const msg=String(e?.message||e),url=isManga(n.source)?'':bookPageUrl(n.source,c.path||c.url);setError(t('Could not load chapter:')+' '+msg);if(url&&isSiteCheckError(msg)&&typeof window.novelReader.siteCheck==='function')setCheckOffer({url,retry:()=>openChapter(n,c,i)})
+const choose=async(m:{plugin:Plugin,novel:any})=>{await install(m.plugin);const detail=await parseBook(m.plugin,m.novel.path,m.novel);if(!detail?.chapters?.length&&detail?.notice)throw Error(String(detail.notice));const item={id:m.plugin.id+':'+m.novel.path,genres:genreList(detail.genres),name:detail.name||m.novel.name,cover:detail.cover||m.novel.cover||'',author:detail.author||'',path:m.novel.path,source:m.plugin,chapterCount:detail.chapters?.length||0,chapters:detail.chapters||[],summary:String(detail.summary||'').slice(0,4000),addedAt:Date.now()};const next=[item,...library.filter(x=>x.id!==item.id)];setLibrary(next);saveLibrary(next);return item};
+;const openChapter=async(n:any,c:any,i:number)=>{{const no=kidsBlock(n,library.find((x:any)=>x.id===n?.id));if(no){setError(no);return}}setReaderLoading(true);setError('');setCheckOffer(null);setMoveOffer(null);try{const cpath=c.path||c.url;const cached=await window.novelReader.offlineGet?.(n.id,cpath).catch(()=>null);if(!cached&&isLocalBook(n))throw Error(t('The text of this book is not on this device. Open the same file here to read it: your place will follow.'));if(!cached&&typeof navigator!=='undefined'&&navigator.onLine===false)throw Error(t('You are offline and this chapter is not downloaded.'));const pre=cached?null:takeAhead(n.id,cpath);const d=cached||(pre?await pre.catch(()=>null):null)||await parseBookChapter(n.source,cpath,n);const content=typeof d==='string'?d:(d?.text||d?.content||d?.html||d?.body||'');if(!String(content).trim())throw Error('The source returned an empty chapter');setReader({novel:n,chapter:c,index:i,content});localStorage.setItem('reading:'+n.id,JSON.stringify({index:i,path:c.path||c.url,at:Date.now()}));setPage('reader');readAhead(n,i,async(p:string)=>(await window.novelReader.offlineGet?.(n.id,p).catch(()=>null))||(isLocalBook(n)?null:parseBookChapter(n.source,p,n)))}catch(e:any){const msg=String(e?.message||e),url=isManga(n.source)?'':bookPageUrl(n.source,c.path||c.url);setError(t('Could not load chapter:')+' '+msg);if(url&&isSiteCheckError(msg)&&typeof window.novelReader.siteCheck==='function')setCheckOffer({url,retry:()=>openChapter(n,c,i)})
   const own=libraryRef.current.find((x:any)=>x.id===n?.id);if(own&&!isLocalBook(n)&&!isManga(n.source)&&!(typeof navigator!=='undefined'&&navigator.onLine===false))setMoveOffer({novel:own,index:i})}finally{setReaderLoading(false)}}
  // The site's page in a check window (PC: a window; phone: over the app); the chapter again once passed.
  ;const passSiteCheck=async()=>{const o=checkOffer;if(!o)return;setCheckOffer(null);setError('');setReaderLoading(true);let ok=false;try{ok=!!await window.novelReader.siteCheck?.(o.url)}catch{}finally{setReaderLoading(false)}if(ok)o.retry();else setError(t('The site check did not pass. Try again in a moment, or read this novel from another source.'))};const moveChapter=async(delta:number)=>{if(!reader||readerLoading)return;const i=reader.index+delta;if(i<0||i>=reader.novel.chapters.length)return;await openChapter(reader.novel,reader.novel.chapters[i],i)};const removeNovel=(n:any)=>{if(!confirm('Remove “'+n.name+'” from your Library?'))return;const next=library.filter(x=>x.id!==n.id);setLibrary(next);saveLibrary(next);localStorage.removeItem('reading:'+n.id)};const resumeNovel=(n:any)=>{setSelectedNovel(n);setChapterFilter('');try{const saved=JSON.parse(localStorage.getItem('reading:'+n.id)||'null');if(saved&&Number.isInteger(saved.index)&&n.chapters?.[saved.index]){pendingScrollRef.current=Number(saved.scroll)||0;comicStartRef.current=Number.isInteger(saved.img)?{key:n.id+':'+saved.index,start:{img:saved.img,y:Number(saved.imgY)||0}}:null;openChapter(n,n.chapters[saved.index],saved.index);return}}catch{}setPage('novel')};
@@ -980,7 +983,7 @@ useEffect(()=>{const W=(window as any).Capacitor?.Plugins?.Widget;if(!W?.update)
 
   {page==='manga'&&<MangaPage library={library} onAdd={choose} onPreview={previewNovel} onOpen={(n:any)=>{setSelectedNovel(n);setChapterFilter('');setPage('novel')}}/>}
   {page==='discover'&&<NovelDiscover plugins={activePlugins} ensurePlugins={ensureActivePlugins} library={library} onAdd={choose} onPreview={previewNovel} onOpen={(n:any)=>{setSelectedNovel(n);setChapterFilter('');setPage('novel')}}/>}
-  {page==='search'&&<NovelSearch query={novelQuery} setQuery={setNovelQuery} plugins={plugins.length?[...activePlugins,...MANGA_SOURCES]:[]} ensurePlugins={async()=>[...await ensureActivePlugins(),...MANGA_SOURCES]} library={library} onAdd={choose} onPreview={previewNovel} onOpen={(n:any)=>{setSelectedNovel(n);setChapterFilter('');setPage('novel')}}/>}
+  {page==='search'&&<NovelSearch query={novelQuery} setQuery={setNovelQuery} plugins={plugins.length?[...activePlugins,...mangaSources()]:[]} ensurePlugins={async()=>[...await ensureActivePlugins(),...mangaSources()]} library={library} onAdd={choose} onPreview={previewNovel} onOpen={(n:any)=>{setSelectedNovel(n);setChapterFilter('');setPage('novel')}}/>}
  </ErrorBoundary></>}</main>{phone&&page!=='reader'&&<MusicBar/>}<MusicLayer go={musicGo}/><ListsLayer go={()=>setPage('list')}/>{showKeys&&<ShortcutsDialog onClose={()=>setShowKeys(false)}/>}{showWelcome&&<Welcome lang={lang} onLang={changeLang} onClose={closeWelcome} onStart={(m,search)=>{switchMode(m);if(search&&m==='music'){music.playStation(musicSuggest());return}if(search){setPage(({books:'search',anime:'animeSearch',series:'seriesSearch',movies:'movieSearch'} as any)[m]);setTimeout(()=>focusPageSearch(),80)}}} onInstall={async m=>{const ok=await(m==='anime'?installAnimePack():installMovieSeriesPack());if(!ok)throw Error('not installed')}}/>}</div>
 }
 // Android, step 1: videos are not there yet.

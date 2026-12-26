@@ -24,6 +24,9 @@ export const onIos=()=>typeof document!=='undefined'&&document.documentElement.c
 // pcStream, set when linking, lib/pc-link.ts.)
 export const pcStream=()=>{try{return localStorage.getItem('pcStream')||''}catch{return''}}
 export const engineBase=()=>onIos()?(pcStream()||LOCAL):LOCAL
+/** Whether an address is something the engine serves (a manga source's picture, lib/manga-ext.ts):
+ *  the page asks for it itself, and it is kept as it comes. */
+export const isEnginePicture=(u:string)=>{const b=engineBase();return!!b&&String(u||'').startsWith(b+'/api/v1/')}
 // "192.168.1.5:4580/abcdefghjk" as shown on the PC (spaces, http:// and capitals forgiven).
 export function parsePcLink(text:string){
  const m=/^(?:https?:\/\/)?((?:\d{1,3}\.){3}\d{1,3}|[a-z0-9.-]+):(\d{2,5})\/(?:e\/)?([a-z0-9]{10})\/?$/i.exec(String(text||'').trim().replace(/\s+/g,''))
