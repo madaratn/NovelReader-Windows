@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-25T18:59:06.987Z",
+ "at": "2026-12-26T13:43:12.078Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1303,5 +1303,51 @@
    "fd8b6ada2eb24995065606a77da2a795a8585b74061d674e618c082c0f1b4455"
   ]
  },
- "wait": {}
+ "wait": {
+  "english/KatReadingCafe[lightnovelwp].js": {
+   "h": "476d0108e0a617401ea69e8d67eace86f8620690a10e13027320fdea4f749201",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/fucknovelpia.js": {
+   "h": "c93a44e5972674657f0f1dee8048baf6bb1e0114e4e55ad6b7cb9eb115848618",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/lotmreader.js": {
+   "h": "cd638a9b145199c292983b4204c2d6f4386c36a69c9541008afc2945d36fa29f",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/novelupdates.js": {
+   "h": "c0f29ab899ce2d3b0b42c42891cbfa18ae2acca99f09d2205f3b7d071970de31",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/royalroad.js": {
+   "h": "eb9b79422003a84229462d77349aa839455c7970dd0ff5162654e029f4fbf117",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/thenovel.js": {
+   "h": "fbcac36c6fc14d58f434864a046a128be618219f0ccd398637a67f517c0d6304",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/wtrlab.js": {
+   "h": "bbdd332b1720f8b4e77f77105d60a294fde3b1ac03a075698314fa3b7bb17e51",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "english/yorunook.js": {
+   "h": "19cc13ac144eb2f8c83c70daa7a987d5a3c233a505778f99ab3015136a131ec5",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  },
+  "russian/hexnovels.js": {
+   "h": "034dc4dcb733ee2749894e167c4fc9a399489ea35400cf3a3d9eed3092aa6a2e",
+   "since": "2026-12-26T13:43:12.078Z",
+   "until": "2026-12-29T13:43:12.078Z"
+  }
+ }
 }
