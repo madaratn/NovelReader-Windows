@@ -400,17 +400,25 @@ class QuickJsException(message: String?, cause: Throwable? = null) : RuntimeExce
 ''', "http.agent")
 
 # ---- 8. PC: what the engine makes for itself is made at start ----------------------------------
-# The engine's network helper (its cookie store opens SQLite's native library) and its picture
-# readers were made the first time something asked for them. When that was a source starting up
-# (many build their client right away), they were made during the source's own start: in the PC's
-# permission box that is with the source's rights only, and refused; the source did not load.
-# (Found by the engine's test in the box, tests/NotesSource.kt. A scan installs its extensions
-# through the engine's routes, which ask for the helper first: it never saw this.)
+# The engine's network helper (its cookie store opens SQLite's native library), its picture
+# readers and OkHttp's zstd (a native library too) were made the first time something asked for
+# them. When that was a source (many build their client as they start; Keiyoushi's ask their sites
+# for zstd answers), it happened during the source's own call: in the PC's permission box that is
+# with the source's rights only, and refused. A source did not load; and once zstd had been
+# refused to one source, no site that answers in zstd could be read by any until the engine was
+# started again: half of the manga sources in the first scan run in the box.
+# (Found by the engine's test in the box, tests/NotesSource.kt, and by that scan.)
 edit(server / "Main.kt", "    val extensionManager = Injekt.get<ExtensionManager>()\n",
      """    // (NovelReader) Made by the engine, before any source can be the first to ask for them.
     Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>()
     runCatching { Class.forName("android.graphics.BitmapFactory") }
+    // (zstd copies its library to the temporary folder at each start and leaves it there when
+    // the engine is stopped from outside, as NovelReader does: the ones of earlier runs are removed.)
+    runCatching {
+        java.io.File(System.getProperty("java.io.tmpdir")).listFiles { f -> f.isFile && f.name.startsWith("zstd-kmp") && f.name.endsWith(".tmp") }?.forEach { runCatching { it.delete() } }
+    }
+    runCatching { Class.forName("com.squareup.zstd.JniZstdKt") }.onFailure { println("[miwayomi] zstd could not be made ready: $it") }
     val extensionManager = Injekt.get<ExtensionManager>()
-""", "network helper and picture readers at start")
+""", "network helper, picture readers and zstd at start")
 
 print(f"manga_api: Mihon's source API in place ({copied} files), routes and build adapted")
