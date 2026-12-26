@@ -82,11 +82,29 @@ class NotesSource : HttpSource() {
 
     override suspend fun getLatestUpdates(page: Int) = MangasPage(listOf(title(2)), false)
 
-    override suspend fun getSearchManga(page: Int, query: String, filters: FilterList) =
-        if (query == "box?") MangasPage(listOf(title(1).apply { title = if (boxed()) "boxed" else "open" }), false)
-        else MangasPage(listOf(title(1), title(2)).filter { it.title.contains(query, ignoreCase = true) }, false)
+    override suspend fun getSearchManga(page: Int, query: String, filters: FilterList) = when (query) {
+        "box?" -> MangasPage(listOf(title(1).apply { title = if (boxed()) "boxed" else "open" }), false)
+        // (How many times a title was asked for, for the test.)
+        "asked?" -> MangasPage(listOf(title(1).apply { title = asked.get().toString() }), false)
+        else -> MangasPage(listOf(title(1), title(2)).filter { it.title.contains(query, ignoreCase = true) }, false)
+    }
+
+    private val asking = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val asked = java.util.concurrent.atomic.AtomicInteger()
 
     override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+        // As Keiyoushi's sources: a title is not asked for twice at once (in their words).
+        check(asking.add(manga.url)) { "getMangaUpdate must not be called concurrently for same manga" }
+        try {
+            asked.incrementAndGet()
+            kotlinx.coroutines.delay(200)
+            return update(manga, chapters, fetchDetails, fetchChapters)
+        } finally {
+            asking.remove(manga.url)
+        }
+    }
+
+    private fun update(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         // (As real sources do: java.util.NoSuchElementException, "Key slug is missing in the map.")
         val slug = manga.memo.getValue("slug").jsonPrimitive.content
         val n = slug.removePrefix("s").toInt()

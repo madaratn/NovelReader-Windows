@@ -88,6 +88,12 @@ if (process.argv.includes('--lost')) {
   r = await get(S + 'chapters?' + q({ url: '/t/1', title: 'Title 1' }))
   const ch = r.data.chapters || []
   check(r.status === 200 && ch.map(c => c.url + ' ' + c.chapter_number + ' ' + !!c.locked).join() === '/t/1/c/3 3 true,/t/1/c/2 2 false,/t/1/c/1 1 false' && ch[1].name === 'Chapter 2' && ch[1].scanlator === 'The Team' && ch[1].date_upload === 1767225600002, 'its chapters, the locked one marked', r)
+  // The app asks for a title and for its chapters at the same moment: the source is asked once, for both.
+  const asked = async () => Number((await get(S + 'search?' + q({ query: 'asked?', page: 1 }))).data.mangas?.[0]?.title)
+  const before = await asked()
+  const [both1, both2] = await Promise.all([get(S + 'details?' + q({ url: '/t/2', title: 'Title 2' })), get(S + 'chapters?' + q({ url: '/t/2', title: 'Title 2' }))])
+  check(both1.status === 200 && both2.status === 200 && both1.data.title === 'Title 2' && both2.data.chapters?.length === 3 && await asked() - before === 1, 'a title and its chapters asked together: both answered, the source asked once for both', { details: both1.status, chapters: both2.status, said: both1.status !== 200 ? both1.data : both2.data.error, asked: await asked() - before })
+  check(before === 1, 'a title asked for, then its chapters: one question to the source too', before)
   r = await get(S + 'pages?' + q({ url: '/t/1/c/1', name: 'Chapter 1', manga: '/t/1' }))
   const pages = r.data.pages || []
   check(r.status === 200 && pages.length === 2 && pages[0].index === 0 && pages[1].index === 1 && pages[1].number === 2, 'a chapter by its address: its note was put back; pages numbered by their place', r)

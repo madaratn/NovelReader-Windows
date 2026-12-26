@@ -18,6 +18,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -66,25 +68,17 @@ fun Application.registerMangaApi() {
             call.respond(MangasPageDto(res.hasNextPage, res.mangas.map { Memos.note(source.id, it); it.toDto() }))
         }
 
+        // A title, and its chapters: two routes for the app, one question to the source (Titles).
         get("/api/v1/manga/{sourceId}/details") {
             val source = call.sourceId().manga(mangaSources) ?: return@get call.respondNotFound()
             val url = call.requiredUrl() ?: return@get call.respondMissingUrl()
-            val res = source.withTitle(url, call.request.queryParameters["title"].orEmpty()) { manga ->
-                source.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
-            }
-            if (runCatching { res.url }.getOrNull().isNullOrBlank()) res.url = url
-            Memos.note(source.id, res)
-            call.respond(res.toDto())
+            call.respond(Titles.of(source, url, call.request.queryParameters["title"].orEmpty()).manga.toDto())
         }
 
         get("/api/v1/manga/{sourceId}/chapters") {
             val source = call.sourceId().manga(mangaSources) ?: return@get call.respondNotFound()
             val url = call.requiredUrl() ?: return@get call.respondMissingUrl()
-            val chapters = source.withTitle(url, call.request.queryParameters["title"].orEmpty()) { manga ->
-                source.getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
-            }
-            chapters.forEach { Memos.note(source.id, it) }
-            call.respond(ChaptersDto(chapters.map { it.toDto() }))
+            call.respond(ChaptersDto(Titles.of(source, url, call.request.queryParameters["title"].orEmpty()).chapters.map { it.toDto() }))
         }
 
         // `url`: the chapter's address; `name`: its name; `manga` and `title`: its title's address
@@ -104,11 +98,8 @@ fun Application.registerMangaApi() {
                 val of = call.request.queryParameters["manga"]?.takeIf { it.isNotBlank() }
                 if (of == null || e.isTheSitesOwn()) throw e
                 val listed = runCatching {
-                    source.withTitle(of, call.request.queryParameters["title"].orEmpty()) { manga ->
-                        source.getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
-                    }
+                    Titles.of(source, of, call.request.queryParameters["title"].orEmpty(), afresh = true).chapters
                 }.getOrNull() ?: throw e
-                listed.forEach { Memos.note(source.id, it) }
                 val again = listed.firstOrNull { runCatching { it.url }.getOrNull() == url } ?: throw e
                 source.getPageList(again)
             }
@@ -173,6 +164,41 @@ private suspend fun <T> CatalogueSource.withTitle(url: String, title: String, as
         if (found.memo.isEmpty()) throw e
         Memos.note(id, found)
         ask(found)
+    }
+}
+
+/**
+ * A title and its chapters, asked of the source in one question and one at a time, as Mihon asks
+ * when a title is opened. The app asks for them through two routes at the same moment, which
+ * sources written for Mihon do not expect: Keiyoushi's refuse the second ("getMangaUpdate must not
+ * be called concurrently for same manga"). The route that comes first asks the source for both;
+ * the answer is kept a minute for the other, and for a title opened again at once.
+ */
+private object Titles {
+    class Kept(val at: Long, val manga: SManga, val chapters: List<SChapter>)
+
+    private const val FRESH = 60_000L
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, Kept>()
+    // (A fixed set of locks, a title always on the same one: nothing to clear, and two titles that
+    // share one only wait for each other.)
+    private val locks = Array(64) { Mutex() }
+
+    suspend fun of(source: CatalogueSource, url: String, title: String, afresh: Boolean = false): Kept {
+        val key = "${source.id}|$url"
+        return locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            val now = System.currentTimeMillis()
+            if (kept.size > 200) kept.entries.removeIf { now - it.value.at > FRESH }
+            kept[key]?.takeIf { !afresh && now - it.at < FRESH }?.let { return@withLock it }
+            val answer = source.withTitle(url, title) { manga ->
+                val update = source.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true)
+                Kept(now, update.manga(), update.chapters())
+            }
+            if (runCatching { answer.manga.url }.getOrNull().isNullOrBlank()) answer.manga.url = url
+            Memos.note(source.id, answer.manga)
+            answer.chapters.forEach { Memos.note(source.id, it) }
+            kept[key] = answer
+            answer
+        }
     }
 }
 

@@ -139,7 +139,9 @@ export function extChapters(rows:any[]){
 /** A title and its chapters. `name`: its name as the library knows it (the engine finds the title
  *  again by it when the source needs more than its address and the engine has lost it). */
 export async function extDetails(p:any,path:string,name=''){
- const[d,c]=await Promise.all([ask(p,'details',{url:path,title:name}),ask(p,'chapters',{url:path,title:name})])
+ // (One after the other: the engine asks the source once for both and keeps the answer for the
+ // second; a source written for Mihon refuses to be asked twice at once for the same title.)
+ const d=await ask(p,'details',{url:path,title:name}),c=await ask(p,'chapters',{url:path,title:name})
  if(forAdults(d?.contentRating))throw Error(t('This title is not available here.'))
  const genres=String(d?.genre||'').split(',').map((x:string)=>x.trim()).filter(Boolean)
  // (Said among the genres, as for MangaDex: a Japanese manga opens page by page, from the right.)
