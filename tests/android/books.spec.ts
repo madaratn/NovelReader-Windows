@@ -1602,7 +1602,7 @@ test('Android: the livelier interface stays within the screen: the "continue" ca
   // The "continue" card: the words and the button beside the art, never on it.
   const card = page.locator('.lib-resume')
   await expect(card.locator('h2')).toHaveText('The Ember Road')
-  await expect(card.locator('.lib-resume-art img.spot-glow')).toHaveCount(1)
+  await expect(card.locator('.lib-resume-art canvas.spot-glow.on')).toHaveCount(1)
   const c = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
     const a = r('.lib-resume-art'), box = r('.lib-resume'), b = r('.lib-resume .primary')
@@ -1613,7 +1613,9 @@ test('Android: the livelier interface stays within the screen: the "continue" ca
   // The title's page: a band of the cover's colours, the cover over its edge, the words under it.
   await page.locator('.libcard', { hasText: 'The Ember Road' }).locator('.libcard-cover').click()
   await expect(page.locator('.novelhead h1')).toHaveText('The Ember Road')
-  await expect(page.locator('.novelhead .hero-band img.on')).toHaveCount(1)
+  await expect(page.locator('.novelhead .hero-band canvas.wash.on')).toHaveCount(1)
+  // (Its colours are drawn small and stretched: no blur filter for the phone's graphics to work on.)
+  expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter(e => /blur/.test(getComputedStyle(e).filter)).length)).toBe(0)
   await expect(page.locator('.cover-flight')).toHaveCount(0)
   await page.waitForTimeout(700)
   const g = await page.evaluate(() => {

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { setup, novel, open } from './helpers'
 import { fakeMangaDex } from './mangadex-fake'
+import { pixels } from '../png'
 
 // The livelier interface: a title's page opens on a band of its cover's colours (ui/common.tsx:
 // HeroBand), the cover that was pressed flies to its place there (lib/motion.ts), and Discover
@@ -52,7 +53,7 @@ for (const [name, w, h] of [['PC', 1280, 800], ['phone size', 390, 844]] as cons
   await openBook(page)
   const band = page.locator('.novelhead .hero-band')
   await expect(band).toHaveAttribute('aria-hidden', 'true')
-  await expect(band.locator('img.on')).toHaveCount(1)
+  await expect(band.locator('canvas.wash.on')).toHaveCount(1)
   expect((await band.innerText()).trim()).toBe('')
   await page.waitForTimeout(700) // (the cover has landed, the page has come in)
   const g = await page.evaluate(() => {
@@ -78,7 +79,7 @@ for (const [name, w, h] of [['PC', 1280, 800], ['phone size', 390, 844]] as cons
   const card = page.locator('.lib-resume'), art = card.locator('.lib-resume-art')
   await expect(card.locator('h2')).toHaveText('Shadow Slave')
   await expect(art).toHaveAttribute('aria-hidden', 'true')
-  await expect(art.locator('img.spot-glow')).toHaveCount(1)
+  await expect(art.locator('canvas.spot-glow.on')).toHaveCount(1)
   await expect(art.locator('.spot-poster img.libcover.loaded')).toHaveCount(1)
   const where = () => page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
@@ -105,6 +106,29 @@ test('a "continue" card for a title without a cover shows the colours of its nam
   await expect(art.locator('img')).toHaveCount(0)
   expect(await art.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient')
   expect(await axe(page, '.lib-resume')).toEqual([])
+})
+
+test('the band and the glow are the cover\'s own colours, drawn small and stretched: no blur filter anywhere on these pages', async ({ page }) => {
+  await covers(page)
+  // Two novels of the same name's colours but different covers: one green at its top left, one blue.
+  const green = { ...BOOK, id: 'g', path: 'g', name: 'Same Name', cover: 'https://img.test/2.svg' }, blue = { ...BOOK, id: 'b', path: 'b', name: 'Same Name', cover: 'https://img.test/5.svg' }
+  await setup(page, { library: [green, blue], reading: { g: { index: 3, at: Date.now() - 1000 } } })
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // (what is drawn at rest)
+  await page.goto('/')
+  const filters = () => page.evaluate(() => [...document.querySelectorAll('main *')].map(e => getComputedStyle(e)).filter(c => /blur/.test(c.filter) || /blur/.test((c as any).backdropFilter || '')).length)
+  const topLeft = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; const shot = pixels(await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } })); return shot.at(b.width * 0.12, b.height * 0.2) }
+  // The library's "continue" card: the glow behind the cover is green like its cover.
+  await expect(page.locator('.lib-resume .spot-glow.on')).toHaveCount(1)
+  await expect.poll(async () => { const [r, g, b] = await topLeft('.lib-resume-art'); return g > r + 12 && g > b + 12 }).toBe(true)
+  expect(await filters()).toBe(0)
+  // Each title's page: its band takes its own cover's colours.
+  for (const [n, check] of [[0, (r: number, g: number, b: number) => g > r + 25 && g > b + 25], [1, (r: number, g: number, b: number) => b > r + 25 && b > g + 25]] as const) {
+    await page.locator('.libcard .libcard-cover').nth(n).click()
+    await expect(page.locator('.hero-band canvas.wash.on')).toHaveCount(1)
+    await expect.poll(async () => { const [r, g, b] = await topLeft('.hero-band'); return check(r, g, b) }).toBe(true)
+    expect(await filters()).toBe(0)
+    await page.locator('.backbtn').click()
+  }
 })
 
 test('the cover that was pressed flies to its place on the title\'s page, and never with less motion asked for', async ({ page }) => {
