@@ -5,7 +5,9 @@ import React,{useEffect,useMemo,useRef,useState}from'react'
 import{cachedScan,loadScan,scanFor,setAside,keepSource,DEAD_DAYS,HOME_DAYS,SECTIONS,hasOverride,resultFits,setSourceSections,sourceFits,sourceSections,type VideoSection}from'../lib/source-kinds'
 import{t,plural,getLang}from'../i18n'
 import{lsGet,lsSet,timeAgo}from'../lib/util'
-import{EmptyState,Help,Cover,Icon,NoticeText,MoreMenu,GenreFilter,useShowMore,SkeletonCards,ViewToggle}from'../ui/common'
+import{HeroBand,EmptyState,Help,Cover,Icon,NoticeText,MoreMenu,GenreFilter,useShowMore,SkeletonCards,ViewToggle}from'../ui/common'
+import{landCover}from'../lib/motion'
+import{Billboard,PosterRow}from'../ui/showcase'
 import{useCardView}from'../lib/card-view'
 import{titleInfo,matchScore,yearOf,searchQuery,sameTitle}from'../lib/title-match'
 import{parental,kidsBlock}from'./parental'
@@ -290,6 +292,11 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind,onSou
  const idOf=(a:any)=>kind==='Anime'?(a.id||a.url):kind.toLowerCase()+':'+(a.sourceId||'')+':'+(a.url||a.path)
  const inLib=(a:any)=>{const id=idOf(a),n=mediaNorm(a.title||a.name||'');return library.some(x=>x.id===id||(n&&mediaNorm(x.name||x.title||'')===n))}
  const add=async(a:any)=>{const k=a.url||a.path;setAdding(x=>[...x,k]);try{await onAdd(a)}finally{setAdding(x=>x.filter(y=>y!==k))}}
+ // A title's buttons, on its card and in the spotlight.
+ const actionsFor=(a:any)=>{const k=a.url||a.path,saved=inLib(a),busy=adding.includes(k);return saved?<button className="inlib linkbtn" onClick={onLibrary}>{'✓ '+t('In your library')}</button>:<>{onWatch&&<button className="primary" onClick={()=>onWatch(a)}>{'▶ '+t('Watch')}</button>}<button className={onWatch?'':'primary'} disabled={busy} onClick={()=>add(a)}>{busy?t('Adding…'):onWatch?'＋ '+t('Add'):'＋ '+t('Add to library')}</button></>}
+ const sourceName=String((sources||[]).find((x:any)=>String(x.id)===source)?.name||t('Video source'))
+ // In the spotlight: the first popular titles that have a cover.
+ const spot=useMemo(()=>rows.filter((a:any)=>mediaCover(a)&&(a.url||a.path)).slice(0,5),[rows])
  const intro=kind==='Anime'?t('Browse what is popular or new on one of your anime sources.'):kind==='Series'?t('Browse what is popular or new on one of your series sources.'):t('Browse what is popular or new on one of your movie sources.')
  return <div className="media-search-page media-discover books-search-ui"><header><div><h1>{t('Discover')}</h1><p>{intro}</p></div></header>
   {sources&&sources.length===0&&!error&&<section className="panel lib-empty"><h2>{t('No video source installed')}</h2><p>{t('Install a source in Settings › Sources first, then come back here.')}</p>{onSources&&<button className="primary" onClick={onSources}>{t('Open Sources')}</button>}</section>}
@@ -298,13 +305,24 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind,onSou
   {tab==='foryou'&&onFind&&<ForYouBrowse kind={kind} library={library} onFind={onFind}/>}
   {!sources&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading sources…')}</div></div>}
   {tab!=='genres'&&<>{error&&<div className="anime-toast error"><NoticeText text={error}/></div>}
-  {rows.length>0&&<h2 className="sr-only">{tab==='latest'?t('Latest'):t('Popular')}</h2>}
-  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((a:any,i:number)=>{const k=a.url||a.path||String(i),saved=inLib(a),busy=adding.includes(k);return <article className="resultcard" key={k}><Cover src={mediaCover(a)} name={a.title||a.name||kind}/><div className="resultmeta"><h3>{a.title||a.name||t('Untitled')}</h3><small>{a.sourceName}</small><div className="resultactions">{saved?<button className="inlib linkbtn" onClick={onLibrary}>{'✓ '+t('In your library')}</button>:<>{onWatch&&<button className="primary" onClick={()=>onWatch(a)}>{'▶ '+t('Watch')}</button>}<button className={onWatch?'':'primary'} disabled={busy} onClick={()=>add(a)}>{busy?t('Adding…'):onWatch?'＋ '+t('Add'):'＋ '+t('Add to library')}</button></>}</div></div></article>})}</div>}
+  {tab==='popular'&&spot.length>0&&<Billboard kicker={t('Popular on {source}',{source:sourceName})} items={spot.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a),sub:kind==='Anime'?t('Anime'):kind==='Series'?t('Series'):t('Movie')}))} actions={i=>actionsFor(spot[i])}/>}
+  {tab==='popular'&&source&&rows.length>0&&<LatestRow kind={kind} source={source} name={sourceName} onOpen={a=>onWatch?onWatch(a):add(a)} onMore={()=>setTab('latest')}/>}
+  {rows.length>0&&<h2 className={tab==='popular'?'posterrow-title':'sr-only'}>{tab==='latest'?t('Latest'):t('Popular')}</h2>}
+  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((a:any,i:number)=>{const k=a.url||a.path||String(i);return <article className="resultcard" key={k}><Cover src={mediaCover(a)} name={a.title||a.name||kind}/><div className="resultmeta"><h3>{a.title||a.name||t('Untitled')}</h3><small>{a.sourceName}</small><div className="resultactions">{actionsFor(a)}</div></div></article>})}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
   {loading&&rows.length===0&&<SkeletonCards posters={posters}/>}
   {!loading&&!error&&sources&&sources.length>0&&rows.length===0&&<EmptyState icon="compass" title={t('Nothing here')} text={t('This source returned an empty list. Try another source.')}/>}
   {!loading&&more&&rows.length>0&&<div className="discover-more"><button onClick={()=>load(page+1)}>{t('Load more')}</button></div>}</>}
  </div>}
+// The source's latest releases, as a row that scrolls sideways over its popular titles (kept for
+// the "Latest" list too). A source without such a list shows no row.
+function LatestRow({kind,source,name,onOpen,onMore}:{kind:MediaKind,source:string,name:string,onOpen:(a:any)=>void,onMore:()=>void}){
+ const[list,setList]=useState<any[]>([])
+ useEffect(()=>{let alive=true;const key=source+':latest',c=discoverCache.get(key);if(c){setList(c.rows);return}setList([])
+  engineFetch('/api/v1/anime/'+encodeURIComponent(source)+'/latest?page=1').then((d:any)=>{if(!alive)return;const all0=(Array.isArray(d)?d:(d?.animes||d?.results||d?.items||d?.list||[])),rows=all0.filter((a:any)=>resultFits(a,sectionOf(kind))).map((a:any)=>({...a,sourceId:source,sourceName:name,thumbnail:mediaCover(a)})),more=(Array.isArray(d)?all0.length>0:Boolean(d?.hasNextPage??all0.length>0))&&all0.length>0;discoverCache.set(key,{rows,page:1,more});setList(rows)}).catch(()=>{})
+  return()=>{alive=false}},[source,kind])
+ const shown=list.filter((a:any)=>a.url||a.path).slice(0,24)
+ return <PosterRow title={t('Latest on {source}',{source:name})} items={shown.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a)}))} onOpen={i=>onOpen(shown[i])} onMore={onMore}/>}
 // A catalogue title into one of your lists (features/lists.tsx): it is found on your sources when opened.
 function ListIconButton({kind,x}:{kind:MediaKind,x:any}){
  const lists=useLists(),item=itemFromCatalog(kind==='Anime'?'anime':kind==='Series'?'series':'movie',x),on=!!item&&lists.some(l=>inList(l,itemKey(item)))
@@ -395,7 +413,7 @@ export function parseMediaDescription(raw:string){const text=String(raw||'').rep
 export function MediaFacts({item}:{item:any}){const parsed=parseMediaDescription(item.description||item.summary||item.synopsis||item.plot||'');const desc=parsed.synopsis;const genres=titleGenres({genres:Array.isArray(item.genre)?item.genre:Array.isArray(item.genres)?item.genres:String(item.genre||item.genres||'').split(',').filter(Boolean),catalogGenres:item.catalogGenres});const status=item.status!=null&&item.status!==''&&String(item.status)!=='0'?(MEDIA_STATUS[String(item.status)]?t(MEDIA_STATUS[String(item.status)]):String(item.status)):'';const facts=[...parsed.facts,[t('Status'),status],[t('Studio / author'),item.author],[t('Artist'),item.artist]].filter((x:any)=>x[1]);if(!desc&&!genres.length&&!facts.length)return null;return <section className="panel media-info no-cover"><div className="media-info-body">{desc&&<p className="media-description">{desc}</p>}{genres.length>0&&<div className="media-genres">{genres.map((g:string,i:number)=><span key={g+i}>{t(g)}</span>)}</div>}{facts.length>0&&<dl>{facts.map((f:any)=><React.Fragment key={f[0]}><dt>{f[0]}</dt><dd>{String(f[1])}</dd></React.Fragment>)}</dl>}</div></section>}
 // Books-style hero for media detail pages: big cover, title, source line,
 // progress and the main "Continue / Start" action (same layout as NovelDetail).
-export function MediaHero({item,kicker,subtitle,progress,note,actions}:{item:any,kicker:string,subtitle:string,progress?:number,note?:string,actions?:any}){return <section className="novelhead media-hero"><div className="novelhead-cover"><Cover src={mediaCover(item)} name={item.name||item.title||'Media'}/></div><div className="novelhead-meta"><span className="media-kicker">{kicker}</span><h1>{item.name||item.title}</h1><p>{subtitle}</p>{progress!=null&&<div className="libbar"><span style={{width:Math.max(0,Math.min(100,progress))+'%'}}/></div>}{note&&<small>{note}</small>}{actions&&<div className="libraryactions">{actions}</div>}</div></section>}
+export function MediaHero({item,kicker,subtitle,progress,note,actions}:{item:any,kicker:string,subtitle:string,progress?:number,note?:string,actions?:any}){return <section className="novelhead media-hero"><HeroBand src={mediaCover(item)} name={item.name||item.title||'Media'}/><div className="novelhead-cover" ref={landCover}><Cover src={mediaCover(item)} name={item.name||item.title||'Media'}/></div><div className="novelhead-meta"><span className="media-kicker">{kicker}</span><h1>{item.name||item.title}</h1><p>{subtitle}</p>{progress!=null&&<div className="libbar"><span style={{width:Math.max(0,Math.min(100,progress))+'%'}}/></div>}{note&&<small>{note}</small>}{actions&&<div className="libraryactions">{actions}</div>}</div></section>}
 // What "Continue" plays: the last episode watched if it was not finished, else the
 // next one; 'done' when the last episode was finished (then: look for the next season).
 // Genres as a clean list, whatever the source gives ("Action, Drama", ["Action"]…).

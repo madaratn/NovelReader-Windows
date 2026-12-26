@@ -118,6 +118,13 @@ const wakeEngine=()=>engineWoken||(engineWoken=engineFetch('/api/v1/health').cat
 export function Cover({src,name}:{src?:string,name:string}){const[failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false),[again,setAgain]=useState(0);useEffect(()=>{setFailed(false);setLoaded(false);setAgain(0)},[src]);const h=hueOf(name),bg=`linear-gradient(150deg,hsl(${h} 45% 32%),hsl(${(h+40)%360} 50% 18%))`
  const onError=()=>{if(src&&!again&&isEnginePicture(src)){setAgain(-1);wakeEngine().then(()=>setAgain(1));return}if(again>=0)setFailed(true)}
  if(src&&!failed)return <img className={'libcover'+(loaded?' loaded':'')} key={again>0?'again':'first'} src={again>0?src+'&again=1':src} alt="" loading="lazy" referrerPolicy="no-referrer" style={loaded?undefined:{background:bg}} onLoad={()=>setLoaded(true)} onError={onError}/>;return <div className="libcover placeholder" aria-hidden="true" data-initials={initials(name)} style={{background:bg}}/>}
+/** The band of colour across the top of a title's page: its cover, widened and blurred beyond
+ *  recognition (without a cover, the colours its name gives). Decoration only: nothing is written
+ *  on it, the title starts under it and the cover overlaps it. */
+export function HeroBand({src,name}:{src?:string,name:string}){
+ const[ok,setOk]=useState(false);useEffect(()=>setOk(false),[src])
+ const h=hueOf(name),bg=`linear-gradient(115deg,hsl(${h} 52% 34%),hsl(${(h+48)%360} 55% 24%) 55%,hsl(${(h+300)%360} 46% 28%))`
+ return <div className="hero-band" aria-hidden="true" style={{background:bg}}>{src&&<img className={ok?'on':''} src={src} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} onLoad={()=>setOk(true)} onError={()=>setOk(false)}/>}</div>}
 // Covers or list: the two ways the libraries and Discover show their titles (lib/card-view.ts).
 export function ViewToggle(){const[v,set]=useCardView();return <div className="view-toggle" role="group" aria-label={t('Display')}>{(['posters','list'] as const).map(x=><button key={x} type="button" aria-pressed={v===x} className={v===x?'on':''} onClick={()=>set(x)} title={x==='posters'?t('Covers'):t('List')} aria-label={x==='posters'?t('Covers'):t('List')}><Icon name={x==='posters'?'grid':'list'}/></button>)}</div>}
 // The shapes of the cards (or rows) that are coming, while a list loads. Not announced:

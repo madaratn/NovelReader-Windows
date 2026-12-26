@@ -1475,7 +1475,7 @@ const FR: Record<string, string> = {
   'Narrower': 'Plus étroit',
   'Wider': 'Plus large',
   'Whole width': 'Toute la largeur',
-  'Page size':'Taille de la page','Whole page':'Page entière','Full width':'Pleine largeur','The page scrolls down. Tap the edges or swipe sideways to turn it; at its end, Space or ↓ goes on.':'La page défile vers le bas. Touche les bords ou glisse sur le côté pour la tourner ; arrivé en bas, Espace ou ↓ passe à la suivante.','Tap the edges or swipe to turn the page, the middle for the bars. Double tap to zoom.': 'Touche les bords ou glisse pour tourner la page, le milieu pour les barres. Touche deux fois pour zoomer.',
+  'In the spotlight':'À la une','Titles in the spotlight':'Titres à la une','Previous title':'Titre précédent','Next title':'Titre suivant','See all':'Tout voir','Earlier in the row':'Plus tôt dans la rangée','Further in the row':'Plus loin dans la rangée','Popular on {source}':'Populaire sur {source}','Latest on {source}':'Nouveautés sur {source}','Page size':'Taille de la page','Whole page':'Page entière','Full width':'Pleine largeur','The page scrolls down. Tap the edges or swipe sideways to turn it; at its end, Space or ↓ goes on.':'La page défile vers le bas. Touche les bords ou glisse sur le côté pour la tourner ; arrivé en bas, Espace ou ↓ passe à la suivante.','Tap the edges or swipe to turn the page, the middle for the bars. Double tap to zoom.': 'Touche les bords ou glisse pour tourner la page, le milieu pour les barres. Touche deux fois pour zoomer.',
   '+ − (or Ctrl and the wheel): width · ← → chapters': '+ − (ou Ctrl et la molette) : largeur · ← → chapitres',
   'Reading mode': 'Mode de lecture',
   'Scrolling': 'Défilement',
