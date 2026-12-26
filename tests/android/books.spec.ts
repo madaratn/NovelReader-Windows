@@ -1638,3 +1638,67 @@ test('Android: the livelier interface stays within the screen: the "continue" ca
   expect(await fits()).toBe(true)
   expect(errors).toEqual([])
 })
+
+test('Android: rows of covers within the screen: the latest releases and "Because you liked" on Discover, "More like this" on a title\'s page, found on the sources at a tap', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+  const searched: string[] = []
+  const list = (p: string) => ({ animes: Array.from({ length: 8 }, (_, i) => ({ title: p + ' ' + (i + 1), url: '/s/' + p + i, thumbnail_url: '' })), hasNextPage: false })
+  await page.route('http://127.0.0.1:4567/**', async r => {
+    const u = new URL(r.request().url()), p = u.pathname
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+    const json = (b: any) => r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(b) })
+    if (p === '/api/v1/health') return json({ status: 'ok', service: 'miwayomi', mangaSources: 0, animeSources: 1 })
+    if (p === '/api/v1/sources') return json({ manga: [], anime: [{ id: '42', name: 'Mapple', lang: 'en', type: 'anime', pkg: 'mapple' }] })
+    if (p.endsWith('/details')) return json({ url: '/series/1', title: 'Lanterns', description: 'A mystery.', status: 2, thumbnail_url: '' })
+    if (p.endsWith('/episodes')) return json([1, 2, 3].map(n => ({ name: `S1 E${n}`, url: '/ep/1-' + n, episode_number: n, season: 1 })))
+    if (p.endsWith('/latest')) return json(list('Fresh'))
+    if (p.endsWith('/popular')) return json(list('Popular'))
+    if (p.endsWith('/search')) { searched.push(u.searchParams.get('query') || ''); return json({ animes: [] }) }
+    return json([])
+  })
+  await page.route('https://api.tvmaze.com/**', r => r.fulfill({ status: 404, body: '{}' }))
+  // The public catalogue: "Lanterns" is a drama; the most watched dramas.
+  const meta = (n: number, name: string, rating: string) => ({ imdb_id: 'tt' + n, id: 'tt' + n, name, genres: ['Drama'], imdbRating: rating, releaseInfo: '2019', poster: '' })
+  await page.route('https://v3-cinemeta.strem.io/**', r => {
+    const u = decodeURIComponent(r.request().url()), json = (b: any) => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(b) })
+    if (u.includes('search=Lanterns')) return json({ metas: [meta(100, 'Lanterns', '8.4')] })
+    if (u.includes('genre=Drama')) return json({ metas: [meta(100, 'Lanterns', '8.4'), meta(1, 'Slow Horses', '8.5'), meta(2, 'The Bear', '8.6'), meta(3, 'Dark', '8.7'), meta(4, 'Succession', '8.8'), meta(5, 'A Very Long Title That Takes Two Lines At Least', '8.1')] })
+    return json(u.includes('/meta/') ? { meta: null } : { metas: [] })
+  })
+  await page.addInitScript(() => {
+    if (window !== window.top || sessionStorage.getItem('__rows')) return; sessionStorage.setItem('__rows', '1')
+    localStorage.setItem('mode', 'series'); localStorage.setItem('lastPage:series', 'seriesDiscover')
+    localStorage.setItem('seriesLibrary', JSON.stringify([{ id: 'series1', name: 'Lanterns', sourceId: '42', sourceName: 'Mapple', url: '/series/1', addedAt: Date.now(), shelf: 'completed', shelfAt: Date.now() }]))
+  })
+  await page.goto('/')
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Math.round(scrollX) === 0)
+  // Discover: the latest releases, then what is close to the title finished last.
+  const latest = page.getByRole('region', { name: 'Latest on Mapple' }), liked = page.getByRole('region', { name: 'Because you liked Lanterns' })
+  await expect(latest.getByRole('listitem')).toHaveCount(8)
+  await expect(liked.locator('.row-card-name')).toHaveText(['Succession', 'Dark', 'The Bear', 'Slow Horses', 'A Very Long Title That Takes Two Lines At Least'])
+  expect(await fits()).toBe(true)
+  // A row scrolls sideways by itself, under the finger; the page does not.
+  const track = liked.locator('.posterrow-track')
+  expect(await track.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+  await track.evaluate(el => el.scrollTo({ left: 400 }))
+  await expect.poll(() => track.evaluate(el => Math.round(el.scrollLeft))).toBeGreaterThan(100)
+  expect(await fits()).toBe(true)
+  // Every card of a row is as tall as the others, whatever the length of its name.
+  const heights = await liked.locator('.row-card').evaluateAll(els => [...new Set(els.map(e => Math.round(e.getBoundingClientRect().height)))])
+  expect(heights).toHaveLength(1)
+  for (const b of await liked.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  // The title's page ends on "More like this"; a tap looks the title up on the sources.
+  await page.locator('.m-bottom').getByRole('button', { name: 'Series Library' }).click()
+  await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
+  await expect(page.locator('.media-hero h1')).toHaveText('Lanterns')
+  const more = page.getByRole('region', { name: 'More like this' })
+  await expect(more.getByRole('listitem')).toHaveCount(5)
+  await more.scrollIntoViewIfNeeded()
+  expect(await fits()).toBe(true)
+  await more.getByRole('button', { name: /Dark/ }).tap()
+  await expect(page.locator('main input').first()).toHaveValue('Dark')
+  await expect.poll(() => searched).toEqual(['Dark'])
+  await expect(page.getByText('Choose at least one language.')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
