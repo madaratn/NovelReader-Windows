@@ -1,3 +1,12 @@
+## NovelReader 0.85.2
+
+- **Lecture page par page : la page se voit enfin en entier.** Une page de manga plus haute que la fenêtre était coupée en bas, sans aucun moyen de descendre (sur PC, c'était le cas de presque toutes les pages). Elle tient maintenant tout entière dans la fenêtre, du haut jusqu'en bas.
+- **Nouveau réglage « Taille de la page »** (bouton Aa du lecteur) : « Page entière », ou « Pleine largeur » — la page prend la largeur et défile vers le bas, à la molette, au doigt, ou avec Espace et ↓. Arrivé en bas, Espace, ↓ ou un nouveau coup de molette passe à la page suivante ; + et − changent la largeur.
+- **Les manhwas et webtoons lus page par page ne sont plus coupés** : un morceau de longue bande passe tout seul en pleine largeur et défile jusqu'au bout.
+- **Le mode de lecture est retenu par type de titre.** Régler un manga « page par page » ouvrait ensuite tous les manhwas page par page : ils restent maintenant en longue bande, et un réglage fait dans un manhwa ne change plus les mangas.
+
+---
+
 ## NovelReader 0.85.1
 
 - **Les mangas et manhwas remarchent.** MangaDex s'est mis à refuser tout ce qui se présente comme un navigateur : sur téléphone, la page Mangas & manhwas n'affichait plus rien (« MangaDex a donné une réponse illisible ») ; sur PC, plus aucune couverture. L'appli se présente maintenant sous son propre nom, pour les listes comme pour les images.

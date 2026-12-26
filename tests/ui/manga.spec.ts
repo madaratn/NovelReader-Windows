@@ -150,10 +150,11 @@ test('a Japanese manga opens page by page, right to left; a manhwa in one long s
   await expect(page.locator('.comic.pages.rtl')).toBeVisible()
   await read('Solo Lantern')
   await expect(page.locator('.comic.pages')).toHaveCount(0)
-  // Once a way is chosen (here: kept as the last one used), it is the one.
-  await page.evaluate(() => localStorage.setItem('comicPrefs', JSON.stringify({ mode: 'strip', rtl: false, width: 820 })))
+  // Once a way is chosen for manga (here: kept as the last one used in a manga), it is the one for manga.
+  await page.evaluate(() => localStorage.setItem('comicPrefs', JSON.stringify({ width: 820, fit: 'screen', manga: { mode: 'strip', rtl: false } })))
   await read('Ink Blade')
   await expect(page.locator('.comic.pages')).toHaveCount(0)
+  await expect(page.locator('.comic.strip')).toBeVisible()
 })
 
 for (const [theme, phone] of [['dark', false], ['light', true]] as const) test(`the manga page and a manga's page meet WCAG AAA (${theme} theme${phone ? ', phone size' : ''})`, async ({ page }) => {
