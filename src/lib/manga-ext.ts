@@ -3,8 +3,10 @@
 // sources (scripts/engine-patches/manga_api.py). Each source of an extension is a book source of
 // its own here ("Asura Scans", "Team X"…), next to MangaDex (lib/manga.ts, which hands these over).
 //
-// What is offered: never the extensions their catalogue rates for adults; on a child's profile,
-// only the ones it rates for everyone. A title its source rates for adults is not opened.
+// What is offered: never the extensions their catalogue files as adults only, nor a site whose
+// name says it is one; the ones it files as "mixed" (general sites that also carry titles for
+// adults: MangaDex is one) are marked so, and are not offered on a child's profile, which only
+// gets the ones for everyone. A title its source rates for adults is not opened.
 // The extension is put in the engine the first time one of its sources is used on a device (the
 // library goes from one device to the other; the engine's extensions do not).
 import{engineFetch,engineBase,isEnginePicture}from'./engine'
@@ -13,8 +15,22 @@ import{parental}from'../features/parental'
 import{t}from'../i18n'
 
 export const MANGA_REPO='https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb'
-/** A source of the catalogue. `rating`: 1 for everyone, 2 not for children (3, adults only, is never listed). */
+/** A source of the catalogue. `rating`, as its extension declares it: 1 for everyone, 2 mixed (a
+ *  general site that also carries titles for adults); 3, adults only, is never listed. */
 export type ExtSource={id:string,name:string,lang:string,site:string,pkg:string,ext:string,apk:string,jar:string,icon:string,version:string,rating:number}
+// A site that says by its name or its address that it is for adults is not offered, however its
+// extension is filed (some are filed as mixed).
+const ADULT_NAME=/(^|[^0-9])18([^0-9]|$)|hentai|xxx|porn|adult|nsfw|sex|smut|ecchi|doujin|lewd|erotic|uncensor/i
+/** The end of an extension's name ("en.asurascans"): what the lists below go by. */
+export const pkgEnd=(s:{pkg:string})=>String(s.pkg||'').split('.').slice(-2).join('.')
+// The sources put first in the catalogue, per language: well-known general sites, read end to end
+// on the real sites by the app's own code before each release (scripts/manga-ext-check.ts, in the
+// workflow "Manga source scan"). A site can still change or close afterwards.
+export const RECOMMENDED:Record<string,string[]>={
+ en:['en.asurascans','all.webtoons','all.mangaplus','en.weebcentral','en.mangapill','en.flamecomics','en.tcbscans','en.mangakakalot','en.mangakatana'],
+ fr:['fr.sushiscan','fr.animesama','fr.scanvf','fr.mangakawaii','fr.mangasoriginesfr','all.littlegarden','fr.fmteam','fr.poseidonscans','all.webtoons','all.mangaplus'],
+ ar:['ar.teamx','ar.mangaswat','ar.onma','ar.manga3asq','ar.lavascans','ar.azora','ar.mangatime','ar.mangacloud','ar.dilar'],
+}
 
 export const isExtManga=(p:any)=>String(p?.url||'').startsWith('builtin:manga/kei#')
 const sidOf=(p:any)=>String(p?.sourceId||String(p?.url||'').split('#')[1]||'')
@@ -46,7 +62,7 @@ export function mangaCatalogue(force=false):Promise<ExtSource[]>{
     const rating=Number(e?.rating)||0
     if(!e?.pkg||!/^https:\/\//.test(String(e.apk||''))||rating<1||rating>2||e.nsfw)continue
     for(const s of Array.isArray(e.sources)?e.sources:[]){
-     if(!s?.id||!s?.name)continue
+     if(!s?.id||!s?.name||ADULT_NAME.test(String(s.name)+' '+String(e.name||'')+' '+String(s.baseUrl||'')))continue
      list.push({id:String(s.id),name:String(s.name),lang:extLang(s.lang),site:String(s.baseUrl||''),pkg:String(e.pkg),ext:String(e.name||s.name),apk:String(e.apk),jar:/^https:\/\//.test(String(e.jar||''))?String(e.jar):'',icon:/^https:\/\//.test(String(e.icon||''))?String(e.icon):'',version:String(e.version||''),rating})}}
    catalogue={at:Date.now(),list};return list}
   catch(e){throw Error(clean(e))}

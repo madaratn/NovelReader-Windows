@@ -8,15 +8,11 @@ import{lsGet,lsSet}from'../lib/util'
 import{Cover,EmptyState,NoticeText,SkeletonCards,ViewToggle}from'../ui/common'
 import{useCardView}from'../lib/card-view'
 import{MANGA_LANGS,langName,mangaLang,mangaPlugin,mangaPopular,mangaSearch,myMangaSources,addMangaSource,removeMangaSource,extPlugin,type MangaPlugin}from'../lib/manga'
-import{mangaCatalogue,ratingAllowed,type ExtSource}from'../lib/manga-ext'
+import{mangaCatalogue,ratingAllowed,pkgEnd,RECOMMENDED,type ExtSource}from'../lib/manga-ext'
 import{onIos}from'../lib/engine'
 import type{SearchHit}from'./search'
 
-// The sources checked on their real sites (workflow "Manga source scan"), first in the catalogue:
-// by the end of their extension's name, per language.
-export const RECOMMENDED:Record<string,string[]>={}
 const hostOf=(u:string)=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}
-const pkgEnd=(s:{pkg:string})=>s.pkg.split('.').slice(-2).join('.')
 
 /** The catalogue of sources for a language: add one (it becomes the page's source), or take one away. */
 function MangaSources({code,onClose,onPick}:{code:string,onClose:()=>void,onPick:(p:MangaPlugin)=>void}){
@@ -28,21 +24,22 @@ function MangaSources({code,onClose,onPick}:{code:string,onClose:()=>void,onPick
  const rows=useMemo(()=>{
   const best=RECOMMENDED[code]||[],rank=(s:ExtSource)=>{const i=best.indexOf(pkgEnd(s));return i<0?999:i},q=filter.trim().toLowerCase()
   return(list||[]).filter(s=>(s.lang===code||s.lang==='all')&&ratingAllowed(s.rating)&&(!q||(s.name+' '+s.site).toLowerCase().includes(q)))
-   .sort((a,b)=>rank(a)-rank(b)||Number(b.lang===code)-Number(a.lang===code)||a.name.localeCompare(b.name))},[list,code,filter])
+   // (The recommended ones first, then the sites for everyone before the mixed ones.)
+   .sort((a,b)=>rank(a)-rank(b)||a.rating-b.rating||Number(b.lang===code)-Number(a.lang===code)||a.name.localeCompare(b.name))},[list,code,filter])
  const add=(s:ExtSource)=>{const p=extPlugin(s,code);addMangaSource(p);setTick(x=>x+1);onPick(p)}
  const remove=(s:ExtSource)=>{removeMangaSource('kei.'+s.id);setTick(x=>x+1)}
  return <div className="qs-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <div className="qs move-panel manga-sources" role="dialog" aria-modal="true" aria-label={t('Manga and manhwa sources')} tabIndex={-1} ref={box} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose()}}}>
    <div className="home-head"><h2>{t('Sources in {lang}',{lang:langName(code).replace('\u200e','')})}</h2><button className="iconbtn" onClick={onClose} aria-label={t('Close')}>×</button></div>
    <div className="move-body">
-    <p className="move-intro">{t('The sites themselves, read by the extensions the Mihon community keeps up. A site can be slow, change or close: if one does not answer, try another. Nothing for adults is listed.')}</p>
+    <p className="move-intro">{t('The sites themselves, read by the extensions the Mihon community keeps up. A site can be slow, change or close: if one does not answer, try another. Sites for adults only are not listed.')}</p>
     <input type="search" className="manga-sources-filter" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('Find a source…')} aria-label={t('Find a source')}/>
     {err&&<div className="anime-toast error" role="alert"><NoticeText text={err}/><button onClick={()=>load(true)}>{t('Try again')}</button></div>}
     {list===null&&<p role="status"><span className="spinner" aria-hidden="true"/> {t('Loading…')}</p>}
     {list!==null&&!err&&rows.length===0&&<p className="move-empty">{filter.trim()?t('No source by that name in this language.'):t('No source in this language yet.')}</p>}
     <ul className="move-list">{rows.map(s=>{const added=mine.has('kei.'+s.id),best=(RECOMMENDED[code]||[]).includes(pkgEnd(s))
      return <li key={s.id} className="move-hit"><div className="move-row">
-      <div className="move-meta"><b title={s.name}>{s.name}</b><small>{[hostOf(s.site),s.lang==='all'?t('several languages'):'',best?t('checked'):''].filter(Boolean).join(' · ')}</small></div>
+      <div className="move-meta"><b title={s.name}>{s.name}</b><small>{[hostOf(s.site),s.lang==='all'?t('several languages'):'',best?t('recommended'):'',s.rating>1?t('also has titles for adults'):''].filter(Boolean).join(' · ')}</small></div>
       {added?<><button className="primary" onClick={()=>{onPick(extPlugin(s,code))}}>{t('Open')}</button><button className="ghostbtn" onClick={()=>remove(s)} aria-label={t('Remove {name}',{name:s.name})}>{t('Remove')}</button></>
        :<button onClick={()=>add(s)} aria-label={t('Add {name}',{name:s.name})}>{'＋ '+t('Add')}</button>}
      </div></li>})}</ul>

@@ -26,10 +26,13 @@ test('more sources: the catalogue for the language, a site added and read throug
   await expect(source(page).locator('option')).toHaveText(['MangaDex'])
   await page.getByRole('button', { name: 'More sources…' }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Sources in English' })).toBeVisible()
-  // English ones, and the site that has one address for several languages; never the one for adults, nor another language's.
-  await expect(dialog(page).locator('.move-hit b')).toHaveText(['Asura Scans', 'Toonily', 'Zebra Scans', 'Many Tongues'])
-  await expect(row(page, 'Asura Scans').locator('small')).toHaveText('asurascans.test')
+  // English ones, and the site that has one address for several languages; never the ones for adults, nor another
+  // language's. The recommended one first, then the sites for everyone before the mixed one, which says what it is.
+  await expect(dialog(page).locator('.move-hit b')).toHaveText(['Asura Scans', 'Zebra Scans', 'Many Tongues', 'Toonily'])
+  await expect(dialog(page).locator('.move-intro')).toContainText('Sites for adults only are not listed.')
+  await expect(row(page, 'Asura Scans').locator('small')).toHaveText('asurascans.test · recommended')
   await expect(row(page, 'Many Tongues').locator('small')).toHaveText('many.test · several languages')
+  await expect(row(page, 'Toonily').locator('small')).toHaveText('toonily.test · also has titles for adults')
   await dialog(page).getByRole('searchbox', { name: 'Find a source' }).fill('zeb')
   await expect(dialog(page).locator('.move-hit b')).toHaveText(['Zebra Scans'])
   await dialog(page).getByRole('searchbox', { name: 'Find a source' }).fill('nothing like it')

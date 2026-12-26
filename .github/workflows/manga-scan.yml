@@ -26,7 +26,7 @@ on:
   # run id of the engine build to try (.github/manga-scan-engine-run), scans everything.
   push:
     branches: ['claude/**']
-    paths: ['scripts/manga-scan.mjs', '.github/workflows/manga-scan.yml', '.github/manga-scan-engine-run']
+    paths: ['scripts/manga-scan.mjs', 'scripts/manga-ext-check.ts', '.github/workflows/manga-scan.yml', '.github/manga-scan-engine-run']
 # The scan runs the extensions' own code: it gets a token that can only read.
 permissions:
   contents: read
@@ -107,6 +107,65 @@ jobs:
             manga-scan.json
             manga-scan.md
             engine.log
+
+  # The sources the app recommends (src/lib/manga-ext.ts), read by the app's own code against the
+  # same engine, in the box: the catalogue, the extension put in the engine, a list, a title, a
+  # chapter, a cover and a page. A source the app cannot read fails the run.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Download the patched engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE_RUN_INPUT: ${{ inputs.engine_run || '' }}
+        run: |
+          RUN="$ENGINE_RUN_INPUT"
+          if [ -z "$RUN" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/manga-scan-engine-run ]; then RUN="$(tr -cd '0-9' < .github/manga-scan-engine-run)"; fi
+          if [ -n "$RUN" ]; then
+            echo "engine of run $RUN"
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n novelreader-miwayomi-v0.2.9-stackframes -D .
+          else
+            echo "released engine"
+            curl -fsSL -o miwayomi-all.jar https://github.com/madaratn/NovelReader-Windows/releases/download/miwayomi-v0.2.9-novelreader/miwayomi-all.jar
+          fi
+          ls -la miwayomi-all.jar
+      - name: Start FlareSolverr
+        run: |
+          docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8191/ >/dev/null && break; sleep 2; done
+      - name: Start the engine (in the permission box)
+        run: |
+          mkdir -p data
+          nohup java -Dcom.sun.security.enableAIAcaIssuers=true -Djava.security.manager "-Djava.security.policy=$PWD/scripts/engine-sandbox.policy" "-Dnr.engine.jar=$PWD/miwayomi-all.jar" "-Dnr.data=$PWD/data" "-Djava.security.debug=access:failure,codebase=file:/nowhere/" -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
+      - name: The recommended sources, as the app reads them
+        run: |
+          npx esbuild scripts/manga-ext-check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/manga-ext-check.cjs
+          node /tmp/manga-ext-check.cjs
+      - name: Engine errors
+        if: always()
+        run: |
+          grep -v -P '^(access: |\tat | |\)$|java\.lang\.Exception: Stack trace)' engine.log | grep -iE -A3 "exception|error|caused by|failed to load|could not" | grep -v "^--$" | cut -c1-400 | head -200 || true
+      - name: Refused by the box (right / first code outside Java / extension)
+        if: always()
+        run: |
+          test -f engine.log || exit 0
+          awk '/^access: access denied /{perm=substr($0,23);at="";next}
+               perm!="" && at=="" && /^\tat / && !/^\tat (java\.|jdk\.|sun\.)/ && !/^\tat [a-z.]+\//{at=$2;sub(/\(.*/,"",at)}
+               perm!="" && /^access: domain that failed /{jar=$0;sub(/^.*\//,"",jar);sub(/ .*/,"",jar);print "BOX " perm"  |  "at"  |  "jar;perm=""}' engine.log | sed -E 's#https?://[^ ]+#URL#g; s/[0-9a-f]{12,}/#/g' | sort | uniq -c | sort -rn | head -80
 
   # All the parts as one list (data only: nothing of the extensions runs here).
   merge:

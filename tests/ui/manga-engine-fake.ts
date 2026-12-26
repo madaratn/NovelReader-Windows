@@ -3,8 +3,9 @@ import type { Page } from '@playwright/test'
 // A stand-in for the engine's manga side (src/lib/manga-ext.ts): Keiyoushi's catalogue as the engine
 // gives it, extensions put in the engine when asked, and three sources' lists, titles, chapters and
 // pictures. For the tests of Books › Manga & manhwa with the sites added from "More sources…".
-//   Asura Scans (English, for everyone), Toonily (English, not for children), Team X (Arabic),
-//   Many Tongues (one address for several languages), and one for adults that must never show.
+//   Asura Scans (English, for everyone), Toonily (English, mixed: not for children), Team X (Arabic),
+//   Many Tongues (one address for several languages), and two that must never show: one filed
+//   for adults only, one filed as mixed whose name says it is for adults.
 const APK = 'https://github.com/keiyoushi/extensions/releases/download/x/'
 export const SOURCES = { asura: '6247824327199706550', toonily: '5190569675461947007', teamx: '700', many: '224' }
 const svg = (label: string, h = 1100) => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${h}" viewBox="0 0 800 ${h}"><rect width="800" height="${h}" fill="hsl(${label.length * 53 % 360} 50% 40%)"/><text x="400" y="${h / 2}" font-size="64" text-anchor="middle" fill="#fff">${label}</text></svg>`
@@ -18,7 +19,7 @@ export async function fakeMangaEngine(page: Page, opts: { old?: boolean, install
       const file = 'tachiyomi-' + lang + '.' + name.toLowerCase().replace(/\W/g, '') + '-v1.6.1'
       return { name, pkg: 'eu.kanade.tachiyomi.extension.' + lang + '.' + name.toLowerCase().replace(/\W/g, ''), lang, nsfw: rating >= 3, rating, apk: APK + file + '.apk', jar: APK + file + '.jar', icon: '', version: '1.6.1', installed: false, sources: sources || [{ name, lang, id, baseUrl: 'https://' + name.toLowerCase().replace(/\W/g, '') + '.test' }] }
     }
-    const repo = [ext('Asura Scans', 'en', SOURCES.asura, 1), ext('Toonily', 'en', SOURCES.toonily, 2), ext('Grown Ups', 'en', '111', 3), ext('Team X', 'ar', SOURCES.teamx, 1),
+    const repo = [ext('Asura Scans', 'en', SOURCES.asura, 1), ext('Toonily', 'en', SOURCES.toonily, 2), ext('Grown Ups', 'en', '111', 3), ext('Manhwa18 Club', 'en', '112', 2), ext('Team X', 'ar', SOURCES.teamx, 1),
       ext('Many Tongues', 'all', '', 1, [{ name: 'Many Tongues', lang: 'all', id: SOURCES.many, baseUrl: 'https://many.test' }]), ext('Zebra Scans', 'en', '901', 1), ext('Scans du Midi', 'fr', '902', 1)]
     const st = w.__mangaEngine = { asked: [] as any[], have: new Set<string>(opts.installed || []) }
     const titles = (sid: string) => [1, 2, 3].map(n => ({ url: '/series/' + n, title: (sid === SOURCES.asura ? 'Blade ' : sid === SOURCES.teamx ? 'سيف ' : 'Story ') + n, thumbnail_url: 'https://cdn.test/' + sid + '/' + n + '.jpg', genre: 'Action, Fantasy', status: 1, description: 'The tale of number ' + n + '.', author: 'Kim', artist: 'Lee', initialized: true }))

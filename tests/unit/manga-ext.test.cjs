@@ -20,6 +20,8 @@ const REPO = [
   { name: 'Toonily', pkg: 'eu.kanade.tachiyomi.extension.en.toonily', lang: 'en', nsfw: false, rating: 2, apk: APK + 'tachiyomi-en.toonily-v1.6.87.apk', jar: '', icon: '', version: '1.6.87', installed: false, sources: [{ name: 'Toonily', lang: 'en', id: '5190569675461947007', baseUrl: 'https://toonily.com' }] },
   { name: 'Grown Ups', pkg: 'eu.kanade.tachiyomi.extension.en.grownups', lang: 'en', nsfw: true, rating: 3, apk: APK + 'tachiyomi-en.grownups-v1.6.1.apk', jar: '', icon: '', version: '1.6.1', installed: false, sources: [{ name: 'Grown Ups', lang: 'en', id: '111', baseUrl: 'https://adults.test' }] },
   { name: 'Many Tongues', pkg: 'eu.kanade.tachiyomi.extension.all.manytongues', lang: 'all', nsfw: false, rating: 1, apk: APK + 'tachiyomi-all.manytongues-v1.6.2.apk', jar: APK + 'tachiyomi-all.manytongues-v1.6.2.jar', icon: '', version: '1.6.2', installed: false, sources: [{ name: 'Many Tongues', lang: 'es-419', id: '222', baseUrl: 'https://many.test' }, { name: 'Many Tongues', lang: 'fr', id: '223', baseUrl: 'https://many.test' }, { name: 'Many Tongues', lang: 'all', id: '224', baseUrl: 'https://many.test' }] },
+  // (Filed as mixed by its extension, but its name says what it is: not offered.)
+  { name: 'Manhwa18 Club', pkg: 'eu.kanade.tachiyomi.extension.en.manhwaclub', lang: 'en', nsfw: false, rating: 2, apk: APK + 'tachiyomi-en.manhwaclub-v1.6.1.apk', jar: '', icon: '', version: '1.6.1', installed: false, sources: [{ name: 'Manhwa18 Club', lang: 'en', id: '444', baseUrl: 'https://manhwa18.club' }] },
   { name: 'Not from the web', pkg: 'x.local', lang: 'en', nsfw: false, rating: 1, apk: 'local.apk', jar: '', icon: '', version: '1', installed: false, sources: [{ name: 'Local', lang: 'en', id: '333', baseUrl: '' }] },
 ]
 /** A small engine: `have` lists the sources in it; what is asked is kept in `asked`. */
@@ -54,7 +56,11 @@ test('the catalogue: every source of what is not for adults, in the app\'s langu
   const list = await ext.mangaCatalogue()
   assert.deepEqual(list.map(s => s.name + ' ' + s.lang + ' ' + s.rating), ['Asura Scans en 1', 'Toonily en 2', 'Many Tongues es-la 1', 'Many Tongues fr 1', 'Many Tongues all 1'])
   assert.deepEqual([list[0].id, list[0].site, list[0].pkg, list[0].jar.slice(-4), list[0].icon], ['6247824327199706550', 'https://asurascans.com', REPO[0].pkg, '.jar', 'https://cdn.test/asura.png'])
-  assert.equal(list.some(s => /Grown|Local/.test(s.name)), false, 'adults only, or not from the web: never listed')
+  assert.equal(list.some(s => /Grown|Local|18/.test(s.name)), false, 'adults only (filed so, or by its own name), or not from the web: never listed')
+  // The recommended ones go by the end of the extension's name.
+  assert.equal(ext.pkgEnd(list[0]), 'en.asurascans')
+  for (const [code, names] of Object.entries(ext.RECOMMENDED)) { assert.match(code, /^(en|fr|ar)$/); assert.equal(new Set(names).size, names.length); for (const n of names) assert.match(n, /^[a-z]{2,3}\.[a-z0-9]+$/) }
+  assert.equal(ext.RECOMMENDED.en[0], 'en.asurascans')
   assert.equal(ext.ratingAllowed(1) && ext.ratingAllowed(2) && !ext.ratingAllowed(3) && !ext.ratingAllowed(0), true)
   // An engine from before these sources.
   ext = fresh().ext; engine({ old: true })

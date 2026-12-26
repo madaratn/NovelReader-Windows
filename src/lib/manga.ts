@@ -10,13 +10,13 @@
 // pictures alike: everything is asked in the app's own name, by the app and not by the page (PC:
 // electron/manga-fetch.cjs for the API, electron/page-headers.cjs for the pictures; phone:
 // android/.../MangaDexRequests.java for both).
-import{comicHtml}from'./comic'
+import{comicHtml,comicPages}from'./comic'
 import{lsGet}from'./util'
 import{onMobileData}from'./data-saver'
 import{parental}from'../features/parental'
 import{t,getLang}from'../i18n'
 import type{Plugin}from'./types'
-import{isExtManga,extSearch,extPopular,extDetails,extChapter,type ExtSource}from'./manga-ext'
+import{isExtManga,extSearch,extPopular,extDetails,extChapter,mangaCatalogue,pkgEnd,type ExtSource}from'./manga-ext'
 
 export type MangaPlugin=Plugin&{kind:'manga',provider:'mangadex'|'kei',code:string,sourceId?:string,pkg?:string,rating?:number}
 /** A book source that is a manga source (its address says so, also once saved in the library). */
@@ -214,5 +214,31 @@ export async function mangaChapter(p:any,path:string,of?:{name?:string,path?:str
    out.title=d.name;out.chapters=d.chapters.length
    const html=await mangaChapter(p,d.chapters[0].path),urls=[...html.matchAll(/<img src="([^"]+)"/g)].map(x=>x[1].replace(/&amp;/g,'&'))
    out.pages=urls.length;out.page=urls[0]?await pic(urls[0],'no-referrer'):null;break}
+ }catch(e:any){out.error=String(e?.message||e).slice(0,300)}
+ out.ms=Date.now()-t0;return out}
+// The same for a site of the catalogue (lib/manga-ext.ts), named by the end of its extension's
+// name ("en.asurascans"): put in this device's engine, then its list, a title, its chapters, a
+// chapter, and a cover and a page asked through the engine. Where there is no page to show
+// pictures in (the check run by Node against a real engine: scripts/manga-ext-check.ts), they
+// are fetched and what comes back is looked at.
+;(globalThis as any).__nrMangaExtCheck=async(want:string,code='en')=>{
+ const out:any={want,code},t0=Date.now()
+ const pic=async(src:string)=>{
+  if(typeof Image!=='undefined')return new Promise<any>(res=>{const im=new Image(),tm=setTimeout(()=>res({ok:false,why:'timeout'}),40000);im.onload=()=>{clearTimeout(tm);res({ok:im.naturalWidth>1,w:im.naturalWidth,h:im.naturalHeight})};im.onerror=()=>{clearTimeout(tm);res({ok:false,why:'error'})};im.src=src})
+  try{const r=await fetch(src),b=new Uint8Array(await r.arrayBuffer()),type=r.headers.get('content-type')||'';return{ok:r.ok&&b.length>200&&/^image\//.test(type),status:r.status,type,bytes:b.length}}catch(e:any){return{ok:false,why:String(e?.message||e).slice(0,120)}}}
+ try{
+  const list=await mangaCatalogue(),s=list.find(x=>pkgEnd(x)===want&&x.lang===code)||list.find(x=>pkgEnd(x)===want&&x.lang==='all')||list.find(x=>pkgEnd(x)===want)
+  if(!s){out.error='not in the catalogue';return out}
+  out.name=s.name;out.rating=s.rating
+  const p=extPlugin(s,code),rows=await mangaPopular(p,1);out.popular=rows.length
+  if(rows[0]?.cover)out.cover=await pic(rows[0].cover)
+  // The first titles until one has chapters to read.
+  for(const m of rows.slice(0,4)){
+   let d:any;try{d=await mangaDetails(p,m.path,m.name)}catch(e:any){out.titleError=String(e?.message||e).slice(0,200);continue}
+   out.tried=(out.tried||0)+1
+   if(!d.chapters.length)continue
+   out.title=d.name;out.chapters=d.chapters.length;out.kind=String(d.genres||'').split(', ')[0]
+   const urls=comicPages(await mangaChapter(p,d.chapters[0].path,{name:d.name,path:m.path}),'')||[]
+   out.pages=urls.length;out.page=urls[0]?await pic(urls[0]):null;break}
  }catch(e:any){out.error=String(e?.message||e).slice(0,300)}
  out.ms=Date.now()-t0;return out}
