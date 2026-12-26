@@ -410,7 +410,8 @@ class QuickJsException(message: String?, cause: Throwable? = null) : RuntimeExce
 # (Found by the engine's test in the box, tests/NotesSource.kt, and by that scan.)
 edit(server / "Main.kt", "    val extensionManager = Injekt.get<ExtensionManager>()\n",
      """    // (NovelReader) Made by the engine, before any source can be the first to ask for them.
-    Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>()
+    // (What cannot be made now is made when asked for, as before: the engine starts all the same.)
+    runCatching { Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>() }.onFailure { println("[miwayomi] the network helper could not be made at start: $it") }
     runCatching { Class.forName("android.graphics.BitmapFactory") }
     // (zstd copies its library to the temporary folder at each start and leaves it there when
     // the engine is stopped from outside, as NovelReader does: the ones of earlier runs are removed.)

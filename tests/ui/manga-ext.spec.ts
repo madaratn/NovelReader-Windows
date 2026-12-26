@@ -101,6 +101,33 @@ test('a title from an added site goes to the library like any other, and opens a
   await expect(page.locator('.resultcard h3')).toHaveText(['Blade 1', 'Blade 2', 'Blade 3'])
 })
 
+test('chapters of a title from an added site are downloaded with their pictures, and read without the engine', async ({ page }) => {
+  await start(page)
+  // (Real pictures for this one: what is kept is what the engine gave, as it is.)
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAASElEQVR4Xu3RQREAIAwEMUAR/lUgCRWdfDYG2pvdb826a/bCmX1/XgO0CmgV0CqgVUCrgFYBrQJaBbQKaBXQKqBVQKuAVgHtA3ViAhC79xhCAAAAAElFTkSuQmCC', 'base64')
+  let served = 0
+  await page.route('http://127.0.0.1:4567/api/v1/manga/**', r => { if (!new URL(r.request().url()).pathname.endsWith('/image')) return r.fallback(); served++; return r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: PNG }) })
+  await page.getByRole('button', { name: 'More sources…' }).click()
+  await row(page, 'Asura Scans').getByRole('button', { name: 'Add Asura Scans' }).click()
+  await page.locator('.resultcard').filter({ hasText: 'Blade 1' }).getByRole('button', { name: /Add/ }).click()
+  await page.locator('.resultcard').filter({ hasText: 'Blade 1' }).getByRole('button', { name: /Open/ }).click()
+  await expect(page.getByRole('heading', { name: 'Blade 1', level: 1 })).toBeVisible()
+  const id = 'kei.' + SOURCES.asura + ':/series/1'
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect.poll(() => page.evaluate(i => (window as any).novelReader.offlineList(i), id), { timeout: 15_000 }).toHaveLength(3)
+  const kept: string[] = await page.evaluate(async i => { const nr = (window as any).novelReader, keys: string[] = await nr.offlineList(i); return Promise.all(keys.map(k => nr.offlineGet(i, k))) }, id)
+  for (const html of kept) expect((html.match(/<img src="data:image\/png;base64,/g) || []).length).toBe(3)
+  expect(served).toBe(9)
+  // The engine gone (another device, or stopped): the chapter is read from what was kept.
+  await page.route('http://127.0.0.1:4567/**', r => r.abort('connectionrefused'))
+  await page.evaluate(() => { (window as any).novelReader.miwayomiFetch = async () => { throw new Error('fetch failed') } })
+  await page.locator('.chapterlist button').filter({ hasText: /^Chapter 2/ }).click()
+  const pics = page.locator('.comic-pic img')
+  await expect(pics).toHaveCount(3)
+  await expect(pics.first()).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect.poll(() => pics.first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(64)
+})
+
 test('each language keeps its own source; a site is taken away from the catalogue; the book search asks the sites added', async ({ page }) => {
   await start(page)
   await page.getByRole('button', { name: 'More sources…' }).click()
