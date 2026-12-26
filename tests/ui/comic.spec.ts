@@ -5,7 +5,9 @@ import { pixels, colour } from '../png'
 // Chapters made of pictures (manhwa, manga, webtoons) open in the picture reader: one long strip,
 // or page by page (right to left for manga); the place is kept by picture; a picture the site
 // refuses to the app is asked for as the site's page would; downloads keep the pictures.
-const base = novel('m1', 'Solo Lantern', 3), base2 = novel('m2', 'Ink Blade', 3)
+const base = novel('m1', 'Solo Lantern', 3), base2 = novel('m2', 'Ink Blade', 3), base3 = novel('m3', 'Plain Tale', 3)
+// (A title whose source does not say what it is: a manga, a manhwa…)
+const PLAIN = { ...base3, genres: ['Action'], source: { ...base3.source, site: 'https://www.royalroad.com' } }
 const M = { ...base, genres: ['Manhwa'], source: { ...base.source, site: 'https://www.royalroad.com' } }
 // A Japanese manga (read page by page, from the right, until told otherwise).
 const MANGA = { ...base2, genres: ['Manga', 'Action'], source: { ...base2.source, site: 'https://www.royalroad.com' } }
@@ -303,7 +305,7 @@ test('a piece of a long strip read page by page: at full width by itself, and it
 })
 
 test('the way of reading is kept by kind of title: a manga set left to right leaves the manhwa in its long strip', async ({ page, context }) => {
-  await start(page, context, { library: [M, MANGA] })
+  await start(page, context, { library: [M, MANGA, PLAIN] })
   // (As 0.85.1 left it after a manga was read: one choice for everything, which opened every manhwa page by page.)
   await page.evaluate(() => localStorage.setItem('comicPrefs', JSON.stringify({ mode: 'pages', rtl: true, width: 960 })))
   await openChapter(page, 1, 'Solo Lantern')
@@ -324,6 +326,20 @@ test('the way of reading is kept by kind of title: a manga set left to right lea
   await openChapter(page, 2, 'Solo Lantern')
   await expect(page.locator('.comic.strip')).toBeVisible()
   await expect(page.locator('.comic.pages')).toHaveCount(0)
+  // A title whose source does not say what it is opens as a strip; set page by page, it is so for
+  // the titles like it, not for the manhwa.
+  await page.locator('.backbtn').click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Library', exact: true }).click()
+  await openChapter(page, 1, 'Plain Tale')
+  await expect(page.locator('.comic.strip')).toBeVisible()
+  await page.locator('.readersettings-btn').click()
+  await page.getByRole('dialog', { name: 'Reading settings' }).getByRole('radio', { name: 'Page by page' }).click()
+  await expect(page.locator('.comic.pages')).toBeVisible()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('comicPrefs')))!)).toEqual({ width: 960, fit: 'screen', manga: { mode: 'pages', rtl: false }, other: { mode: 'pages', rtl: false } })
+  await page.locator('.backbtn').click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Library', exact: true }).click()
+  await openChapter(page, 3, 'Solo Lantern')
+  await expect(page.locator('.comic.strip')).toBeVisible()
 })
 
 for (const theme of ['Light', 'Dark'] as const) test(`the picture reader page by page meets WCAG AAA: a whole page, a page at full width, its settings (${theme} reading theme)`, async ({ page, context }) => {

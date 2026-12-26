@@ -1512,6 +1512,9 @@ test('Android: more manga sources: the catalogue for the language within the scr
   await expect(page.locator('.comic-pic img').first()).toHaveAttribute('src', 'http://127.0.0.1:4567/api/v1/manga/' + SOURCES.asura + '/image?index=0&page=&url=' + encodeURIComponent('https://img.test/series/2/c/1/1.webp'))
   await expect(page.locator('.comic-pic.ok').first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(errors).toEqual([])
+})
+
 test('Android: a manga page by page is whole on the screen; a piece of a long strip takes the width and scrolls under the finger; a swipe sideways turns the page', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
   await page.goto('/')
