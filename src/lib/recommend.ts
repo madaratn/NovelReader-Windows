@@ -7,6 +7,7 @@
 import{catalogByGenre,cinemetaMeta,type CatalogKind,type CatalogTitle}from'./genre-catalog'
 import{sameTitle,searchQuery,yearOf}from'./title-match'
 import{mediaNorm}from'./media'
+import{anilistTurn}from'./genre-enrich'
 
 export type ForYou={because:string,items:CatalogTitle[]}
 const cache=new Map<string,ForYou[]>()
@@ -73,7 +74,8 @@ export function likeThis(kind:CatalogKind,name:string):Promise<CatalogTitle[]>{
  const self=mediaNorm(name),key=likeKey(kind,name)
  let p=likeCache.get(key)
  if(!p){
-  p=(kind==='Anime'?anime([name]).then(g=>g[0]):imdb(kind,name)).then(g=>{const seen=new Set<string>(),out=(g?.items||[]).filter(x=>{if(seen.has(x.id)||[x.title,...x.alt].some(n=>mediaNorm(n)===self))return false;seen.add(x.id);return true}).slice(0,12);likeDone.set(key,out);return out})
+  // (AniList is asked in turn, as for a title's details and genres: its limit is low.)
+  p=(kind==='Anime'?anilistTurn().then(()=>anime([name])).then(g=>g[0]):imdb(kind,name)).then(g=>{const seen=new Set<string>(),out=(g?.items||[]).filter(x=>{if(seen.has(x.id)||[x.title,...x.alt].some(n=>mediaNorm(n)===self))return false;seen.add(x.id);return true}).slice(0,12);likeDone.set(key,out);return out})
   likeCache.set(key,p);p.catch(()=>{likeCache.delete(key)})}
  return p}
 /** What likeThis already answered for this title while the app runs (nothing yet: undefined). */

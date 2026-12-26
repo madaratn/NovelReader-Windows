@@ -1,3 +1,13 @@
+## NovelReader 0.88.0
+
+- **Des rangées de titres, comme sur les applis de streaming** — deuxième étape de la nouvelle interface.
+- **« Titres similaires » au bas de la page d'une série, d'un film ou d'un animé** : une rangée de couvertures proches de ce que tu regardes. Pour un animé, ce que les utilisateurs d'AniList conseillent après lui ; pour une série ou un film, les plus regardés des mêmes genres. Un appui cherche le titre sur tes sources ; s'il est déjà dans ta bibliothèque, il s'ouvre directement.
+- **« Parce que tu as aimé… » dans Découvrir**, sous les nouveautés : des titres proches du dernier que tu as terminé ou regardé, sans ceux que tu as déjà. « Tout voir » ouvre l'onglet Pour toi.
+- **Plus rien ne saute pendant le chargement** : chaque rangée garde sa place (les silhouettes des couvertures) le temps d'arriver, et ce qui est dessous ne bouge plus.
+- **Corrigé : « Trouver » ne lançait pas la recherche.** En cherchant un titre sur tes sources depuis Découvrir (Genres, Pour toi) ou depuis une de tes listes, la recherche s'arrêtait aussitôt sur « Choisis au moins une langue » tant que tu n'avais jamais touché aux langues de la recherche : il fallait appuyer sur Rechercher une seconde fois. Elle part maintenant toute seule.
+
+---
+
 ## NovelReader 0.87.0
 
 - **Une interface plus vivante**, dans l'esprit des grandes applis de streaming — première étape.
