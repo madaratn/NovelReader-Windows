@@ -4,6 +4,17 @@
 set -u
 mkdir -p shots
 adb install -r NovelReader-*.apk || exit 1
+# What the machine that runs the emulator has left, noted every 20 s: when the emulator itself
+# goes away in the middle (it has: the app's page then closes without a word from Android), the
+# last notes and the kernel's log say whether the machine ran out of memory or the emulator
+# crashed.
+( while :; do echo "$(date -u +%H:%M:%S) $(free -m | awk 'NR==2{print "used " $3 " MB, free " $4 ", available " $7}') | $(ps -eo rss,comm --sort=-rss | awk 'NR>1&&NR<5{printf "%s %d MB; ", $2, $1/1024}')"; sleep 20; done > host-memory.log 2>&1 ) &
+HOSTLOG=$!
+host_report() {
+  echo "--- the machine under the emulator (last notes)"; tail -8 host-memory.log 2>/dev/null
+  echo "--- emulator process: $(pgrep -f 'qemu-system' >/dev/null && echo still there || echo GONE)"
+  echo "--- kernel log"; (sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null) | grep -iE 'out of memory|oom-kill|oom_reaper|killed process|segfault|general protection|qemu' | tail -8
+}
 adb logcat -c
 # The person allows it once in Android's settings; here it is set directly.
 adb shell appops set com.madaratn.novelreader REQUEST_INSTALL_PACKAGES allow
@@ -19,6 +30,7 @@ if [ -n "${sock:-}" ]; then
 fi
 # The app went away in the middle: say why (killed for memory, a crash in native code,
 # the page's own process gone), so that the cause can be fixed instead of guessed.
+if [ "$code" != 0 ]; then host_report; fi
 if [ "$code" = 3 ]; then
   echo "--- why the app went away"
   timeout 40 adb logcat -d 2>/dev/null | grep -iE 'lowmemorykiller|lmkd|Fatal signal|FATAL EXCEPTION|am_proc_died|has died|Killing [0-9]+:com\.madaratn|RenderProcessGone|Render process|crashed|OutOfMemory|WIN DEATH|ANR in' | grep -vE 'Handling local request|Rescheduling restart|Scheduling restart' | tail -40
@@ -52,4 +64,6 @@ if alive; then
   sleep 2; A exec-out screencap -p > shots/android-after.png
   echo "--- app log"; A logcat -d | grep -E 'miwayomi|AndroidRuntime|FATAL|Capacitor/Console' | grep -v 'Handling local request' | tail -150
 fi
+kill $HOSTLOG 2>/dev/null
+echo "--- the machine under the emulator: least memory available $(awk -F'available ' '{split($2,a," ");if(min==""||a[1]+0<min+0)min=a[1]}END{print min}' host-memory.log 2>/dev/null) MB; biggest programs at the end:$(tail -1 host-memory.log 2>/dev/null | cut -d'|' -f2)"
 exit $code
