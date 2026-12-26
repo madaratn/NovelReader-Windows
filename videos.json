@@ -1,0 +1,79 @@
+{
+ "ok": 2,
+ "log": [
+  "engine up in 0 s: {\"status\":\"ok\",\"service\":\"miwayomi\",\"mangaSources\":1,\"animeSources\":0}"
+ ],
+ "results": [
+  {
+   "name": "AnimeOnsen",
+   "version": "16.12",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi request timed out after 20 s (/api/v1/anime/8542735178285060053/popular)"
+   ],
+   "seconds": 20
+  },
+  {
+   "name": "AnimeXin",
+   "version": "16.37",
+   "steps": [
+    "installed (1 source)",
+    "popular 30 (\"Soul Land Season 2\")",
+    "238 episodes",
+    "no video link (0)"
+   ],
+   "seconds": 3
+  },
+  {
+   "name": "4KHDHub",
+   "version": "16.3",
+   "steps": [
+    "installed (1 source)",
+    "error: Miwayomi HTTP 500 — {\"error\":\"Unable to resolve host \\\"4khdhub.one\\\": No address associated with hostname\"}"
+   ],
+   "seconds": 0
+  },
+  {
+   "name": "LMAnime",
+   "version": "16.36",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"The Magic Chef Of Ice And Fire\")",
+    "156 episodes",
+    "2 links",
+    "HLS playlist 200 253957 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "7296222662412524790",
+    "sourceName": "LMAnime",
+    "url": "/the-magic-chef-of-ice-and-fire/",
+    "title": "The Magic Chef Of Ice And Fire",
+    "episodes": 156
+   },
+   "seconds": 5
+  },
+  {
+   "name": "NetMovie",
+   "version": "16.2",
+   "steps": [
+    "installed (1 source)",
+    "popular 20 (\"Mr. Bhaarath\")",
+    "1 episodes",
+    "3 links",
+    "HLS playlist 200 196566 ✓"
+   ],
+   "kind": "hls",
+   "ok": true,
+   "play": {
+    "sourceId": "8915758360368909138",
+    "sourceName": "NetMovie",
+    "url": "2611",
+    "title": "Mr. Bhaarath",
+    "episodes": 1
+   },
+   "seconds": 3
+  }
+ ]
+}
