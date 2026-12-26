@@ -927,6 +927,10 @@ jobs:
         shell: bash
         run: python3 nr/scripts/engine-patches/v16_compat.py miwayomi
 
+      - name: Manga and manhwa sources, Mihon's source API (scripts/engine-patches/manga_api.py)
+        shell: bash
+        run: python3 nr/scripts/engine-patches/manga_api.py miwayomi
+
       - name: Build patched fat JAR
         working-directory: miwayomi
         shell: bash
@@ -952,6 +956,51 @@ jobs:
             echo "Packaged URLUtil still contains Android Stub bytecode" >&2
             exit 1
           fi
+
+      # (scripts/engine-patches/android-graphics: what the manga extensions rebuild scrambled pages with.)
+      - name: Pictures in the packaged engine (Bitmap, Canvas, WebP)
+        shell: bash
+        run: java -Djava.awt.headless=true -cp miwayomi/server/build/libs/miwayomi-all.jar nr/scripts/engine-patches/tests/GfxTest.java --webp
+
+      # A source written like Keiyoushi's (tests/NotesSource.kt: it notes things on its titles and
+      # chapters and needs them back, and puts scrambled pictures back together), loaded by the
+      # packaged engine and read through its routes; then the same with the engine's notes lost;
+      # then in the PC's permission box, as NovelReader starts the engine, the source there from
+      # the start (nothing may be refused but what the source tries on purpose).
+      - name: Manga routes in the packaged engine (a source that needs its notes; then in the permission box)
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR="$PWD/miwayomi/server/build/libs/miwayomi-all.jar"
+          T="$PWD/manga-routes-test"; mkdir -p "$T/classes" "$T/jar/META-INF" "$T/data/extensions"
+          if ! command -v kotlinc >/dev/null; then
+            curl -fsSL -o "$T/kotlinc.zip" https://github.com/JetBrains/kotlin/releases/download/v2.2.0/kotlin-compiler-2.2.0.zip
+            unzip -q "$T/kotlinc.zip" -d "$T"; export PATH="$T/kotlinc/bin:$PATH"
+          fi
+          kotlinc -cp "$JAR" -jvm-target 21 -nowarn -Xskip-prerelease-check -opt-in=kotlin.time.ExperimentalTime -d "$T/classes" nr/scripts/engine-patches/tests/NotesSource.kt
+          echo '{"pkgName":"nrtest.notes","name":"Notes","versionName":"1","versionCode":1,"isNsfw":false,"isAnime":false,"sourceClasses":["nrtest.NotesSource"]}' > "$T/jar/META-INF/miwayomi-extension.json"
+          cp -r "$T/classes/nrtest" "$T/jar/"; (cd "$T/jar" && zip -q -r "$T/data/extensions/notes-source.jar" META-INF nrtest)
+          # (The source's site is served by the test itself, on a port the box lets a source reach.)
+          engine() {
+            java "$@" -Dnrtest.site=http://127.0.0.1:4599 -jar "$JAR" --host 127.0.0.1 --port 4567 --no-open --data "$T/data" > "$T/engine.log" 2>&1 &
+            echo $! > "$T/pid"
+            for i in $(seq 1 60); do curl -fs http://127.0.0.1:4567/api/v1/health >/dev/null && return 0; sleep 1; done
+            cat "$T/engine.log"; return 1
+          }
+          engine
+          node nr/scripts/engine-patches/tests/manga-routes.test.mjs || { tail -60 "$T/engine.log"; exit 1; }
+          kill "$(cat "$T/pid")"; sleep 2
+          find "$T/data" -name manga-memos.json -delete
+          engine
+          node nr/scripts/engine-patches/tests/manga-routes.test.mjs --lost || { tail -60 "$T/engine.log"; exit 1; }
+          kill "$(cat "$T/pid")"; sleep 2
+          engine -Djava.security.manager "-Djava.security.policy=$PWD/nr/scripts/engine-sandbox.policy" "-Dnr.engine.jar=$JAR" "-Dnr.data=$T/data" "-Djava.security.debug=access:failure,codebase=file:/nowhere/"
+          grep -q "loaded: Notes (nrtest.notes)" "$T/engine.log" || { echo "the source did not load in the box"; grep -v "^	at \|^ " "$T/engine.log" | head -60; exit 1; }
+          node nr/scripts/engine-patches/tests/manga-routes.test.mjs --box || { grep -v "^	at java.base\|^	at jdk\." "$T/engine.log" | tail -80; exit 1; }
+          kill "$(cat "$T/pid")"
+          # Refused in the box: the person's folder, which the source asks for on purpose, and nothing else.
+          REFUSED="$(grep "^access: access denied" "$T/engine.log" | grep -v "\"$HOME\" \"read\"" | sort | uniq -c || true)"
+          if [ -n "$REFUSED" ]; then echo "refused in the box:"; echo "$REFUSED"; grep -B2 -A14 "^access: access denied" "$T/engine.log" | grep -v "\"$HOME\" \"read\"" | head -120; exit 1; fi
 
       - name: Upload patched engine
         uses: actions/upload-artifact@v4

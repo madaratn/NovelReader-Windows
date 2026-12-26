@@ -78,6 +78,8 @@ object Engine {
                 addSingletonFactory { NetworkPreferences(get()) }
                 addSingletonFactory { NetworkHelper(app, get(), flare) }
                 addSingletonFactory { Json { ignoreUnknownKeys = true; explicitNulls = false } }
+                // (Asked by the manga extensions whose sites answer in protocol buffers: MANGA Plus…)
+                addSingletonFactory<kotlinx.serialization.protobuf.ProtoBuf> { kotlinx.serialization.protobuf.ProtoBuf }
                 addSingletonFactory { MangaSourceManager() }
                 addSingletonFactory { AnimeSourceManager() }
                 addSingletonFactory { ExtensionManager(app, config.extensionsDir, get(), get()) }

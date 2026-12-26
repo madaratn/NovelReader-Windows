@@ -1,3 +1,14 @@
+## NovelReader 0.86.0
+
+- **Des centaines de sources de mangas et de manhwas.** Dans Mangas & manhwas, le bouton « Plus de sources… » ouvre le catalogue des sites eux-mêmes, dans la langue choisie : Sushi-Scan, Anime-Sama, Scan VF, Mangakawaii, Punk Records… en français ; Asura Scans, Weeb Central, MangaPill, Webtoons, MANGA Plus… en anglais ; Team X, MangaSwat, مانجا اون لاين… en arabe. Ce sont les extensions que la communauté de Mihon (l'appli de mangas) entretient : le moteur de NovelReader sait maintenant les faire tourner, sur PC comme sur téléphone.
+- **Les sources conseillées sont en tête de liste** : 28 sites connus, que l'appli a lus de bout en bout sur les vrais sites avant cette version (liste, titre, chapitres, images). Près de 400 autres ont passé le même test. Un site peut toujours être lent, changer ou fermer : dans ce cas, essaies-en un autre.
+- **Une source ajoutée s'utilise comme MangaDex** : Populaires, Nouveautés, recherche, ajout à la bibliothèque, téléchargement des chapitres pour lire hors ligne, et la recherche de livres l'interroge aussi. Chaque langue garde sa propre source ; MangaDex reste là par défaut.
+- **Tout public d'abord.** Les sites réservés aux adultes ne sont pas proposés. Un site généraliste qui a aussi des titres pour adultes est signalé, et n'apparaît pas sur un profil enfant.
+- Sur PC, ces sources tournent dans la même boîte de sécurité que les sources vidéo : elles n'ont accès ni à tes fichiers ni à tes programmes.
+- Lecteur : le mode choisi (longue bande ou page par page) est aussi retenu à part pour les titres dont la source ne dit pas si c'est un manga ou un manhwa.
+
+---
+
 ## NovelReader 0.85.2
 
 - **Lecture page par page : la page se voit enfin en entier.** Une page de manga plus haute que la fenêtre était coupée en bas, sans aucun moyen de descendre (sur PC, c'était le cas de presque toutes les pages). Elle tient maintenant tout entière dans la fenêtre, du haut jusqu'en bas.

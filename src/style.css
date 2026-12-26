@@ -804,6 +804,13 @@ small.tts-lit .linkbtn{color:var(--text-accent);text-decoration:underline}
 .manga-search input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit;font-size:var(--fs-md)}
 .manga-search button{min-height:44px;padding:0 18px}
 .manga-searched{margin:0 0 10px;color:var(--text-2);font-size:var(--fs-sm)}
+/* Its source (MangaDex or a site added), and the catalogue of sources ("More sources…"). */
+.discover-bar .manga-more-sources{min-height:34px;margin:0 0 8px;padding:0 12px}
+.manga-sources .move-row{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;padding:8px 12px}
+.manga-sources .move-row button{min-height:36px;white-space:nowrap}
+.manga-sources-filter{width:100%;min-height:40px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--bg-raised);color:var(--text);font:inherit}
+.app.phone .discover-bar .manga-more-sources,.app.phone .manga-sources .move-row button,.app.phone .manga-sources-filter{min-height:44px}
+.app.phone .discover-bar .manga-more-sources{flex:1 1 auto}
 .manga-searched .linkbtn{margin-left:8px;padding:0;border:0;background:none;color:var(--text-accent);text-decoration:underline;font:inherit;cursor:pointer}
 .discover-more{display:flex;justify-content:center;margin:18px 0 8px}
 .linkbtn{padding:0;border:0;background:none;cursor:pointer;font:inherit;text-align:left}

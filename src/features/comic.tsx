@@ -15,11 +15,14 @@ export type ComicPrefs={mode:'strip'|'pages',rtl:boolean,width:number,fit:'scree
 const WIDTHS=[480,600,720,820,960,1120,1280,0] // 0: the whole width
 const DEF:ComicPrefs={mode:'strip',rtl:false,width:820,fit:'screen'}
 // A Japanese manga (its genres say "Manga", not a long strip) is read page by page, right to left;
-// the rest (manhwa, manhua, webtoons) in one long strip. Until the person chooses otherwise: for a
-// title, and then for the other titles of its kind. (Up to 0.85.1 one choice stood for everything:
-// a manga set page by page made every manhwa open page by page too.)
-const japanese=(genres:any)=>{const g=(Array.isArray(genres)?genres:[]).map((x:any)=>String(x).toLowerCase());return g.includes('manga')&&!g.some((x:string)=>/long strip|webtoon|manhwa|manhua/.test(x))}
-const kindOf=(genres:any)=>japanese(genres)?'manga':'strip'
+// the rest in one long strip. Until the person chooses otherwise: for a title, and then for the
+// other titles of its kind: manga, long strips (manhwa, manhua, webtoons), or the titles whose
+// source does not say which they are. (Up to 0.85.1 one choice stood for everything: a manga set
+// page by page made every manhwa open page by page too.)
+const genresOf=(genres:any):string[]=>(Array.isArray(genres)?genres:[]).map((x:any)=>String(x).toLowerCase())
+const isStrip=(g:string[])=>g.some(x=>/long strip|webtoon|manhwa|manhua/.test(x))
+const japanese=(genres:any)=>{const g=genresOf(genres);return g.includes('manga')&&!isStrip(g)}
+const kindOf=(genres:any)=>japanese(genres)?'manga':isStrip(genresOf(genres))?'strip':'other'
 const wayOf=(o:any):'pages'|'strip'|null=>o&&(o.mode==='pages'||o.mode==='strip')?o.mode:null
 export function loadComicPrefs(novelId:string,genres?:any):ComicPrefs{
  let g:any={},own:any={}
@@ -33,7 +36,7 @@ export function loadComicPrefs(novelId:string,genres?:any):ComicPrefs{
 export function saveComicPrefs(novelId:string,p:ComicPrefs,genres?:any){
  let g:any={}
  try{g=JSON.parse(lsGet('comicPrefs')||'{}')||{}}catch{}
- lsSet('comicPrefs',JSON.stringify({width:p.width,fit:p.fit,manga:g.manga,strip:g.strip,[kindOf(genres)]:{mode:p.mode,rtl:p.rtl}}))
+ lsSet('comicPrefs',JSON.stringify({width:p.width,fit:p.fit,manga:g.manga,strip:g.strip,other:g.other,[kindOf(genres)]:{mode:p.mode,rtl:p.rtl}}))
  lsSet('comicMode:'+novelId,JSON.stringify({mode:p.mode,rtl:p.rtl}))}
 
 // Pictures the site gave only to its own pages, kept for the session (at most 150).

@@ -8,6 +8,7 @@ import qrcode from 'qrcode-generator'
 import { sealedPc } from './pc-mock'
 import { openSettings, openSettingsSection } from '../layout-audit'
 import { fakeMangaDex } from '../ui/mangadex-fake'
+import { fakeMangaEngine, SOURCES } from '../ui/manga-engine-fake'
 import { pixels, colour } from '../png'
 // The QR code of the phone link as the PC draws it (features/qr.tsx).
 const QR_CELLS = (() => { const q = (qrcode as any)(0, 'M'); q.addData('192.168.1.5:4580/abcdefghjk'); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => q.isDark(r, c))) })()
@@ -1477,6 +1478,41 @@ test('Android: the read-aloud panel fits the phone, folds into one row that keep
   await expect(err).toContainText('literature voices')
   expect(await err.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
   expect((await panel.boundingBox())!.y + (await panel.boundingBox())!.height).toBeLessThanOrEqual(915)
+})
+
+test('Android: more manga sources: the catalogue for the language within the screen, a site added and read through the phone\'s engine', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.goto('/')
+  await fakeMangaDex(page)
+  const engine = await fakeMangaEngine(page)
+  await page.locator('.m-bottom').getByRole('button', { name: 'Manga & manhwa' }).click()
+  await expect(page.locator('.resultcard h3')).toHaveText(['Solo Lantern', 'Ink Blade', 'Paper Moon'])
+  // The choice of source and the catalogue's button, within the screen.
+  for (const sel of ['.manga-source select', '.manga-more-sources']) { const b = (await page.locator(sel).boundingBox())!; expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412); expect(b.height).toBeGreaterThanOrEqual(44) }
+  await page.getByRole('button', { name: 'More sources…' }).tap()
+  const dialog = page.getByRole('dialog', { name: 'Manga and manhwa sources' })
+  await expect(dialog.locator('.move-hit b')).toHaveText(['Asura Scans', 'Zebra Scans', 'Many Tongues', 'Toonily'])
+  await page.waitForTimeout(400)
+  const box = (await dialog.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(412); expect(box.y + box.height).toBeLessThanOrEqual(915)
+  for (const b of await dialog.locator('.move-row button, .manga-sources-filter, .home-head .iconbtn').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  // Added: the page is the site's, its covers through the engine.
+  await dialog.getByRole('button', { name: 'Add Asura Scans' }).tap()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.manga-source select')).toHaveValue('kei.' + SOURCES.asura)
+  await expect(page.locator('.resultcard h3')).toHaveText(['Blade 1', 'Blade 2', 'Blade 3'])
+  await expect(page.locator('.resultcard img').first()).toHaveAttribute('src', 'http://127.0.0.1:4567/api/v1/proxy?sourceId=' + SOURCES.asura + '&url=' + encodeURIComponent('https://cdn.test/' + SOURCES.asura + '/1.jpg'))
+  expect((await engine.asked()).some(a => a.path === '/api/v1/extensions/install' && /asurascans/.test(a.body.apk))).toBe(true)
+  // A title, a chapter: its pictures through the engine, in one long strip (a manhwa).
+  await page.locator('.resultcard').filter({ hasText: 'Blade 2' }).getByRole('button', { name: 'Read' }).click()
+  await expect(page.locator('.novel-genres li').first()).toHaveText('Manhwa')
+  await page.locator('.chapterlist button').filter({ hasText: /^Chapter 1/ }).click()
+  await expect(page.locator('.comic.strip .comic-pic img')).toHaveCount(3)
+  await expect(page.locator('.comic-pic img').first()).toHaveAttribute('src', 'http://127.0.0.1:4567/api/v1/manga/' + SOURCES.asura + '/image?index=0&page=&url=' + encodeURIComponent('https://img.test/series/2/c/1/1.webp'))
+  await expect(page.locator('.comic-pic.ok').first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(errors).toEqual([])
 })
 
 test('Android: a manga page by page is whole on the screen; a piece of a long strip takes the width and scrolls under the finger; a swipe sideways turns the page', async ({ page }) => {

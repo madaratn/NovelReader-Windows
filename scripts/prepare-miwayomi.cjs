@@ -4,6 +4,9 @@ const MIWAYOMI_TAG=process.env.MIWAYOMI_TAG||null;
 const MIWAYOMI_REPO=process.env.MIWAYOMI_REPO||'miwayomi/miwayomi';
 const PATCHED_ENGINE_URL='https://github.com/madaratn/NovelReader-Windows/releases/download/miwayomi-v0.2.9-novelreader/miwayomi-all.jar';
 const MIWAYOMI_ASSET_URL=process.env.MIWAYOMI_ASSET_URL||PATCHED_ENGINE_URL;
+// An engine jar already on this machine (a build run's, to try it before it is released: the
+// Windows workflow's "engine_run"), instead of the released one. Never for a release.
+const MIWAYOMI_LOCAL_JAR=process.env.MIWAYOMI_LOCAL_JAR||'';
 fs.mkdirSync(engine,{recursive:true});
 // (GitHub's API wants its own media type; other APIs, such as Adoptium's, plain JSON.)
 function apiHeaders(url){const gh=new URL(url).hostname==='api.github.com';const h={'User-Agent':'NovelReader-Build','Accept':gh?'application/vnd.github+json':'application/json'};const t=process.env.GITHUB_TOKEN;if(t&&gh)h.Authorization='Bearer '+t;return h}
@@ -24,7 +27,12 @@ async function jreFromRelease(){
  return{link:loc,sum:sum.toLowerCase(),name:loc.split('/').pop()}}
 (async()=>{console.log('Preparing bundled Anime engine…');
  let engineMeta;
- if(MIWAYOMI_ASSET_URL){
+ if(MIWAYOMI_LOCAL_JAR){
+   if(!fs.existsSync(MIWAYOMI_LOCAL_JAR))throw Error('MIWAYOMI_LOCAL_JAR: no such file: '+MIWAYOMI_LOCAL_JAR);
+   fs.copyFileSync(MIWAYOMI_LOCAL_JAR,jar);
+   console.log('Miwayomi engine taken from this machine: '+MIWAYOMI_LOCAL_JAR+' ('+fs.statSync(jar).size+' bytes). Not for a release.');
+   engineMeta={repo:MIWAYOMI_REPO,tag:MIWAYOMI_TAG||'v0.2.9-novelreader-stackframes',target:'NovelReader patched engine (a build run)',asset:'local',downloadedAt:new Date().toISOString()};
+ } else if(MIWAYOMI_ASSET_URL){
    console.log('Miwayomi custom engine asset selected.');
    await download(MIWAYOMI_ASSET_URL,jar);
    engineMeta={repo:MIWAYOMI_REPO,tag:MIWAYOMI_TAG||'v0.2.9-novelreader-stackframes',target:'NovelReader patched engine',asset:MIWAYOMI_ASSET_URL,downloadedAt:new Date().toISOString()};
