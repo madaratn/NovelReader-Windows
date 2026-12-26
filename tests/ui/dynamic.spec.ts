@@ -116,10 +116,11 @@ test('the band and the glow are the cover\'s own colours, drawn small and stretc
   await page.emulateMedia({ reducedMotion: 'reduce' }) // (what is drawn at rest)
   await page.goto('/')
   const filters = () => page.evaluate(() => [...document.querySelectorAll('main *')].map(e => getComputedStyle(e)).filter(c => /blur/.test(c.filter) || /blur/.test((c as any).backdropFilter || '')).length)
-  const topLeft = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; const shot = pixels(await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } })); return shot.at(b.width * 0.12, b.height * 0.2) }
+  // (A point near the top of the picture's left side, where nothing fades it yet: at `x` of the width.)
+  const topLeft = async (sel: string, x = 0.12) => { const b = (await page.locator(sel).boundingBox())!; const shot = pixels(await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } })); return shot.at(b.width * x, b.height * 0.1) }
   // The library's "continue" card: the glow behind the cover is green like its cover.
   await expect(page.locator('.lib-resume .spot-glow.on')).toHaveCount(1)
-  await expect.poll(async () => { const [r, g, b] = await topLeft('.lib-resume-art'); return g > r + 12 && g > b + 12 }).toBe(true)
+  await expect.poll(async () => { const [r, g, b] = await topLeft('.lib-resume-art', 0.7); return g > r + 12 && g > b + 12 }).toBe(true)
   expect(await filters()).toBe(0)
   // Each title's page: its band takes its own cover's colours.
   for (const [n, check] of [[0, (r: number, g: number, b: number) => g > r + 25 && g > b + 25], [1, (r: number, g: number, b: number) => b > r + 25 && b > g + 25]] as const) {
@@ -129,6 +130,20 @@ test('the band and the glow are the cover\'s own colours, drawn small and stretc
     expect(await filters()).toBe(0)
     await page.locator('.backbtn').click()
   }
+})
+
+test('a giant cover is not opened whole for its colours: the band keeps the colours of the name, the cover itself still shows', async ({ page }) => {
+  // (4000 x 6000 points: 24 million, three times what is drawn small.)
+  await page.route('https://img.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="6000"><rect width="4000" height="6000" fill="#0a7"/></svg>' }))
+  await setup(page, { library: [BOOK], reading: { ss: { index: 3, at: Date.now() - 1000 } } })
+  await page.goto('/')
+  await expect(page.locator('.lib-resume .spot-poster img.libcover.loaded')).toHaveCount(1)
+  await openBook(page)
+  await expect(page.locator('.novelhead-cover img.libcover.loaded')).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await expect(page.locator('.hero-band canvas.wash')).toHaveCount(1)
+  await expect(page.locator('.hero-band canvas.wash.on')).toHaveCount(0)
+  expect(await page.locator('.hero-band').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient')
 })
 
 test('the cover that was pressed flies to its place on the title\'s page, and never with less motion asked for', async ({ page }) => {

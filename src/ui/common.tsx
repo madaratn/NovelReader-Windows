@@ -122,10 +122,14 @@ export function Cover({src,name}:{src?:string,name:string}){const[failed,setFail
  *  stretched. (Not a blur filter: one over a wide area is heavy work for a small phone's
  *  graphics, on every frame while anything moves near it.) Shows once the picture is there;
  *  until then, and without one, what is behind it shows. Decoration. */
+const WASH_MAX_PIXELS=8e6
 export function Wash({src,className}:{src:string,className?:string}){
  const ref=useRef<HTMLCanvasElement>(null),[on,setOn]=useState(false)
  useEffect(()=>{setOn(false);if(!src)return;let live=true;const img=new Image();img.referrerPolicy='no-referrer';img.decoding='async'
   img.onload=()=>{const c=ref.current;if(!live||!c)return
+   // (Drawing it small still opens the whole picture once: a giant one is left alone, the colours
+   // of the name stay.)
+   if(img.naturalWidth*img.naturalHeight>WASH_MAX_PIXELS)return
    try{
     // Six samples by four, then twice widened with smoothing: soft pools of colour, no edges.
     const small=document.createElement('canvas'),mid=document.createElement('canvas');small.width=6;small.height=4;mid.width=24;mid.height=16
