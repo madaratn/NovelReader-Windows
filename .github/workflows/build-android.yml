@@ -169,6 +169,8 @@ jobs:
           ram-size: 4096M
           cores: 3
           disable-animations: true
+          # (Diagnosis: the guest's kernel speaks on the console, to see what ends the emulator.)
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -show-kernel
           script: SWEEP='${{ inputs.sweep || github.event_name == 'schedule' }}' DIAG_SOURCE='${{ inputs.diag_source }}' DIAG_QUERY='${{ inputs.diag_query }}' bash scripts/android-smoke.sh
       - name: Publish what works on Android (for the app)
         if: ${{ (inputs.sweep || github.event_name == 'schedule') && always() }}

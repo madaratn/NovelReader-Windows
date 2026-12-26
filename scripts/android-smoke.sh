@@ -10,10 +10,15 @@ adb install -r NovelReader-*.apk || exit 1
 # crashed.
 ( while :; do echo "$(date -u +%H:%M:%S) $(free -m | awk 'NR==2{print "used " $3 " MB, free " $4 ", available " $7}') | $(ps -eo rss,comm --sort=-rss | awk 'NR>1&&NR<5{printf "%s %d MB; ", $2, $1/1024}')"; sleep 20; done > host-memory.log 2>&1 ) &
 HOSTLOG=$!
+# Android's own log, kept on this machine as it is written: when the emulator goes away, what it
+# said last is still here.
+( adb logcat -b all -v time > host-logcat.log 2>&1 ) &
 host_report() {
   echo "--- the machine under the emulator (last notes)"; tail -8 host-memory.log 2>/dev/null
   echo "--- emulator process: $(pgrep -f 'qemu-system' >/dev/null && echo still there || echo GONE)"
   echo "--- kernel log"; (sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null) | grep -iE 'out of memory|oom-kill|oom_reaper|killed process|segfault|general protection|qemu' | tail -8
+  echo "--- Android's log: what mattered in its last 4000 lines"; tail -4000 host-logcat.log 2>/dev/null | grep -iE 'panic|reboot|shutdown|sysrq|Fatal signal|FATAL EXCEPTION|has died|lowmemorykiller|lmkd|Killing|RenderProcessGone|crash|critical process|watchdog|SIGSEGV|SIGABRT|backtrace|tombstone|init: |ashmem|goldfish|gralloc|BUG:|Oops|Unable to handle' | tail -60 | cut -c1-300
+  echo "--- Android's log: its last 40 lines"; tail -40 host-logcat.log 2>/dev/null | cut -c1-300
 }
 adb logcat -c
 # The person allows it once in Android's settings; here it is set directly.
