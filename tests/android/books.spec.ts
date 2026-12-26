@@ -1587,3 +1587,54 @@ test('Android: manga and manhwa in Books, from the bottom bar: MangaDex lists, a
   await expect(page.locator('.comic-pic.ok').first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('Android: the livelier interface stays within the screen: the "continue" card with its cover on its glow, the band of a title\'s page, the spotlight of Manga & manhwa', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.addInitScript(() => {
+    if (window !== window.top || sessionStorage.getItem('__dyn')) return; sessionStorage.setItem('__dyn', '1')
+    const cover = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c2410c"/><circle cx="60" cy="90" r="50" fill="#fde68a"/></svg>')
+    const chapters = Array.from({ length: 40 }, (_, i) => ({ name: 'Chapter ' + (i + 1), path: '/c/' + (i + 1) }))
+    localStorage.setItem('library', JSON.stringify([{ id: 'dyn', name: 'The Ember Road', author: 'Auth', path: '/novel/dyn', source: { id: 'testsrc', name: 'Test Source', url: 'https://raw.githubusercontent.com/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/testsrc.js', lang: 'English' }, chapterCount: 40, chapters, addedAt: Date.now(), cover, genres: ['Fantasy'], summary: 'A road of embers.' }]))
+    localStorage.setItem('reading:dyn', JSON.stringify({ index: 7, path: '/c/8', at: Date.now() - 3600e3 }))
+  })
+  await page.goto('/')
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  // The "continue" card: the words and the button beside the art, never on it.
+  const card = page.locator('.lib-resume')
+  await expect(card.locator('h2')).toHaveText('The Ember Road')
+  await expect(card.locator('.lib-resume-art canvas.spot-glow.on')).toHaveCount(1)
+  const c = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+    const a = r('.lib-resume-art'), box = r('.lib-resume'), b = r('.lib-resume .primary')
+    const on = (x: DOMRect) => !(x.right <= a.left + 0.5 || x.left >= a.right - 0.5 || x.bottom <= a.top + 0.5 || x.top >= a.bottom - 0.5)
+    return { words: on(r('.lib-resume-meta')), button: on(b), inScreen: box.left >= 0 && box.right <= innerWidth, tall: b.height >= 44 }
+  })
+  expect(c).toEqual({ words: false, button: false, inScreen: true, tall: true }); expect(await fits()).toBe(true)
+  // The title's page: a band of the cover's colours, the cover over its edge, the words under it.
+  await page.locator('.libcard', { hasText: 'The Ember Road' }).locator('.libcard-cover').click()
+  await expect(page.locator('.novelhead h1')).toHaveText('The Ember Road')
+  await expect(page.locator('.novelhead .hero-band canvas.wash.on')).toHaveCount(1)
+  // (Its colours are drawn small and stretched: no blur filter for the phone's graphics to work on.)
+  expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter(e => /blur/.test(getComputedStyle(e).filter)).length)).toBe(0)
+  await expect(page.locator('.cover-flight')).toHaveCount(0)
+  await page.waitForTimeout(700)
+  const g = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+    const b = r('.novelhead .hero-band'), cv = r('.novelhead-cover .libcover')
+    const texts = [...document.querySelectorAll('.novelhead-meta *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim())).map(e => e.getBoundingClientRect()).filter(x => x.width && x.height)
+    return { under: Math.min(...texts.map(x => x.top)) >= b.bottom - 1, over: cv.top < b.bottom - 20 && cv.bottom > b.bottom, inScreen: b.left >= 0 && b.right <= innerWidth }
+  })
+  expect(g).toEqual({ under: true, over: true, inScreen: true }); expect(await fits()).toBe(true)
+  // Manga & manhwa: a title in the spotlight, its buttons big enough for a finger.
+  await fakeMangaDex(page)
+  await page.locator('.m-bottom').getByRole('button', { name: 'Manga & manhwa' }).click()
+  const spot = page.getByRole('region', { name: 'In the spotlight' })
+  await expect(spot.getByRole('heading', { level: 2 })).toHaveText('Solo Lantern')
+  const box = (await spot.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(412)
+  for (const b of await spot.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await spot.getByRole('button', { name: 'Next title' }).tap()
+  await expect(spot.getByRole('heading', { level: 2 })).toHaveText('Ink Blade')
+  expect(await fits()).toBe(true)
+  expect(errors).toEqual([])
+})

@@ -236,7 +236,10 @@ test('dead sources: a title whose source is not working says so, offers a source
   await expect(page.locator('.source-picker select option')).toHaveText(['Automatic (the fastest that works)', 'LaMovie · site in English · not working now', 'Mapple · site in English'])
   // Playing: the source that works is tried before the broken one.
   await page.locator('.media-hero .primary').click()
-  await expect.poll(() => page.evaluate(() => (window as any).__videosAsked)).toEqual(['42'])
+  // (A moment after its page opens, the title's own source may be asked what audio its episode has
+  // (features/episode-audio.tsx): that is not playing from it. What plays, and says so, is Mapple.)
+  await expect.poll(() => page.evaluate(() => (window as any).__videosAsked)).toContain('42')
+  await expect(page.locator('.media-player-top video')).toHaveAttribute('src', /sourceId=42&/)
   await expect(page.locator('.anime-toast.ok')).toContainText('LaMovie is not working now: playing from Mapple.')
   // The way out, for good: the title moves to Mapple.
   await bar.getByRole('button', { name: 'Watch on Mapple' }).click()

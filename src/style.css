@@ -240,13 +240,18 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .libcover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#1c2030;display:block}
 .libcover.placeholder{display:grid;place-items:center;color:rgba(255,255,255,.88);font-weight:800;font-size:26px;letter-spacing:1px}
 .lib-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.lib-resume{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:18px;margin:0 0 20px;padding:14px 18px;border:1px solid var(--line-accent-dim);border-radius:var(--radius-lg);background:linear-gradient(120deg,#17142b,#11141c 70%);cursor:pointer}
+/* "Continue where you left off": the words on a plain ground, the cover at the right on a glow of
+   its own colours (ui/showcase.tsx: SpotArt), as the spotlight of Discover. */
+.lib-resume{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 184px;align-items:center;gap:0 18px;margin:0 0 20px;padding:0;border:1px solid var(--line-accent-dim);border-radius:var(--radius-lg);background:var(--bg-surface);overflow:hidden;cursor:pointer}
 .lib-resume:hover{border-color:var(--line-accent)}
-.lib-resume-meta{min-width:0;display:flex;flex-direction:column;gap:4px}
+.lib-resume-meta{min-width:0;display:flex;flex-direction:column;gap:4px;padding:16px 0 16px 20px}
 .lib-resume-meta small{color:var(--text-accent);font-size:var(--fs-sm)}
 .lib-resume-meta h2{margin:0;font-size:var(--fs-2xl);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-resume-meta p{margin:0;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-resume .libbar{max-width:360px;margin-top:4px}
+.lib-resume-art{align-self:stretch;min-height:128px;padding:12px}
+.lib-resume-art .spot-poster{width:70px;box-shadow:0 10px 24px rgba(0,0,0,.42)}
+@media (hover:hover){.lib-resume .spot-poster{transition:transform .25s var(--ease)}.lib-resume:hover .spot-poster{transform:rotate(0deg) scale(1.05)}}
 .lib-toolbar{display:flex;align-items:flex-start;gap:12px}
 .lib-toolbar .searchbar{flex:1}
 .lib-sort{display:flex;align-items:center;gap:8px;color:var(--text-3);font-size:var(--fs-sm);white-space:nowrap;min-height:47px}
@@ -265,7 +270,7 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .lib-undo{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:auto;min-width:300px}
 .lib-undo>div{display:flex;align-items:center;gap:6px}
 .lib-undo .undo-btn{font-size:var(--fs-md)!important;font-weight:700;padding:6px 10px!important;border:1px solid currentColor!important;border-radius:var(--radius-sm)}
-@media (max-width:700px){.lib-resume{grid-template-columns:56px minmax(0,1fr)}.lib-resume>.primary{grid-column:1/-1}.libgrid{grid-template-columns:1fr}}
+@media (max-width:700px){.lib-resume{grid-template-columns:minmax(0,1fr) 104px;gap:0}.lib-resume-meta{grid-column:1;grid-row:1;padding:14px 0 12px 14px}.lib-resume-art{grid-column:2;grid-row:1;min-height:112px;padding:10px}.lib-resume-art .spot-poster{width:58px;transform:none}.lib-resume>.primary{grid-column:1/-1;grid-row:2;margin:0 14px 14px}.libgrid{grid-template-columns:1fr}}
 
 /* ---- Local Videos / Internet Archive players ------------------------------ */
 .player-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -285,8 +290,29 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .folders-panel[open]>summary{margin-bottom:12px}
 
 /* ---- Novel detail ------------------------------------------------------------ */
-.novelhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;align-items:end;margin:0 0 28px}
-.novelhead-cover .libcover{border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+/* A title's page opens on a band of its cover's colours (ui/common.tsx: HeroBand): the cover
+   overlaps it, the title starts right under it. Nothing is written on the band itself, so the
+   text keeps its contrast whatever the cover. */
+.novelhead{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;align-items:start;margin:0 0 28px;padding-top:var(--hero-band,148px)}
+.hero-band{position:absolute;left:0;right:0;top:0;height:var(--hero-band,148px);border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;pointer-events:none;animation:nr-band-in .5s ease-out backwards}
+/* A cover's colours spread over an area (ui/common.tsx: Wash): a few pixels stretched, no blur filter. */
+.wash{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s ease-out}
+.wash.on{opacity:1}
+/* (The colours settle into place as the page opens, then rest: nothing keeps moving.) */
+.hero-band .wash.on{animation:nr-band-settle 4.5s cubic-bezier(.2,.6,.2,1) both}
+/* (The fade is two plain ones, one over the other: a gradient whose stops are mixed colours is
+   drawn by another, heavier shader, which brought the phone emulator's graphics down.) */
+.hero-band::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 20%,var(--bg-page) 100%),linear-gradient(to bottom,transparent 58%,var(--bg-page) 100%)}
+@keyframes nr-band-in{from{opacity:0}to{opacity:1}}
+@keyframes nr-band-settle{from{transform:translate3d(-4%,-2%,0) scale(1.12)}to{transform:none}}
+/* (The cover is drawn over the band by its place in the page alone; neither it nor the words make
+   a layer of their own, so the menus that open from them still go over what follows.) */
+.novelhead-cover{position:relative;margin-top:-92px;animation:nr-hero-cover .45s var(--ease,ease-out) backwards}
+.novelhead-meta{animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
+@keyframes nr-hero-cover{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes nr-hero-text{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hero-band,.hero-band .wash.on,.novelhead-cover,.novelhead-meta{animation:none}.wash{transition:none}}
+.novelhead-cover .libcover{border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px var(--line)}
 .novelhead-cover .libcover.placeholder{font-size:34px}
 .novelhead-meta{display:flex;flex-direction:column;gap:8px;min-width:0}
 .novelhead-meta h1{margin:0;font-size:var(--fs-4xl);line-height:1.2}
@@ -306,7 +332,7 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .chapterrow.read{background:var(--bg-sunken);border-color:var(--line)}.chapterrow.read .chaptername{color:var(--text-3)}
 .chaptercheck{color:var(--text-ok);margin-right:8px}
 .chapterrow.current{border-color:var(--line-accent-solid);background:var(--bg-accent-soft)}.chapterrow.current small{color:var(--text-accent);font-weight:600}
-@media (max-width:700px){.novelhead{grid-template-columns:96px minmax(0,1fr);gap:16px}.novelhead-meta h1{font-size:var(--fs-3xl)}}
+@media (max-width:700px){.novelhead{grid-template-columns:96px minmax(0,1fr);gap:16px;--hero-band:104px}.novelhead-cover{margin-top:-58px}.novelhead-meta h1{font-size:var(--fs-3xl)}}
 .libtitle{all:unset;cursor:pointer}.libtitle:hover{color:var(--text-accent);text-decoration:underline;text-underline-offset:3px}.libtitle:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .chapter-order button{font-size:var(--fs-md);min-height:39px}
 
@@ -1304,6 +1330,8 @@ video[controlslist~="nofullscreen"]::-webkit-media-controls-fullscreen-button{di
  .novelhead{grid-template-columns:92px minmax(0,1fr)!important;gap:6px 14px!important;align-items:start!important}
  .novelhead-cover{grid-row:1/span 4}
  .novelhead-meta{display:contents}
+ /* (No box of its own here: the lines beside the cover come in by themselves.) */
+ .novelhead-meta>.media-kicker,.novelhead-meta>h1,.novelhead-meta>p{animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
  .novelhead-meta>*{grid-column:1/-1}
  .novelhead-meta>.media-kicker,.novelhead-meta>h1,.novelhead-meta>p,.novelhead-meta>.libbar,.novelhead-meta>small{grid-column:2;margin:0}
  /* (A video title has one line more beside its cover: "SERIES", over the name.) */
@@ -1914,6 +1942,51 @@ html.mini-mode .mini-on .player-stage video{width:100vw!important;height:100vh!i
 @keyframes nr-sheet-in{from{translate:0 40px;opacity:0}to{translate:0 0;opacity:1}}
 @keyframes nr-shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
 main>*{animation:nr-fade-in .2s ease-out backwards}
+/* Discover opens on a title in the spotlight and rows of covers (ui/showcase.tsx). The spotlight's
+   words have their own plain ground; the cover and its glow are beside them, never under them. */
+.billboard{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,42%);min-height:236px;margin:0 0 22px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--bg-surface);overflow:hidden;animation:nr-fade-in .3s ease-out backwards}
+.billboard-text{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:24px 28px}
+.billboard-text h2{margin:0;font-size:var(--fs-4xl);line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.billboard-text p{margin:0;color:var(--text-3)}
+.billboard-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.billboard-nav{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--text-3);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.billboard-nav .iconbtn{min-width:44px;min-height:44px;font-size:22px}
+.spot-art{position:relative;overflow:hidden;display:grid;place-items:center}
+.billboard-art{padding:18px;animation:nr-fade-in .35s ease-out backwards}
+.spot-art::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,var(--bg-surface) 0%,transparent 34%),linear-gradient(to right,var(--bg-surface) 0%,transparent 64%)}
+.spot-poster{position:relative;z-index:1;width:min(132px,60%);aspect-ratio:2/3;border-radius:var(--radius-md);overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45);transform:rotate(2deg)}
+.spot-poster .libcover{width:100%;height:100%;object-fit:cover;display:block;border-radius:0}
+.posterrow{margin:0 0 22px}
+.posterrow-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
+.posterrow-head h2,.posterrow-title{margin:0;font-size:var(--fs-xl)}
+.posterrow-title{margin:0 0 10px}
+.posterrow-wrap{position:relative}
+.posterrow-track{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:4px 2px 6px}
+.posterrow-track::-webkit-scrollbar{display:none}
+.row-card{flex:0 0 132px;scroll-snap-align:start;min-width:0}
+.row-card>button{display:flex;flex-direction:column;gap:6px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:start;cursor:pointer;border-radius:var(--radius-md)}
+.row-card .libcover{width:100%;aspect-ratio:2/3;height:auto;object-fit:cover;border-radius:var(--radius-md);display:block;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.row-card-name{font-weight:650;font-size:var(--fs-md);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row-card small{color:var(--text-3);font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover){.row-card>button:hover .libcover{transform:translateY(-3px) scale(1.03);box-shadow:0 12px 26px rgba(0,0,0,.35)}}
+.posterrow-arrow{position:absolute;top:calc(50% - 44px);z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-strong);background:var(--bg-raised);color:var(--text);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.posterrow-arrow.left{left:-10px}.posterrow-arrow.right{right:-10px}
+.posterrow-arrow:hover{background:var(--bg-active);border-color:var(--line-accent)}
+@media (max-width:700px){
+ .billboard{grid-template-columns:minmax(0,1fr) 116px;min-height:0}
+ .billboard-text{padding:16px}
+ .billboard-text h2{font-size:var(--fs-2xl)}
+ .billboard-art{padding:12px}
+ .billboard-art .spot-poster{width:84px;transform:none}
+ .row-card{flex-basis:112px}
+ .posterrow-arrow{display:none}
+}
+@media (prefers-reduced-motion:reduce){.billboard,.billboard-art{animation:none}.row-card .libcover{transition:none}}
+/* The cover that was pressed travels to its place on the title's page (lib/motion.ts): a copy of
+   it crosses the screen while the real one waits, unseen, where it lands. */
+.cover-flight{position:fixed;z-index:400;margin:0;object-fit:cover;transform-origin:0 0;pointer-events:none;box-shadow:0 14px 34px rgba(0,0,0,.45);will-change:transform}
+.novelhead-cover.flown{animation:none}
+.novelhead-cover.landing .libcover{visibility:hidden}
 .qs-backdrop,.kbd-overlay,.pin-backdrop,.m-sheet-backdrop{animation:nr-fade-in .16s ease-out backwards}
 .qs,.kbd-dialog,.welcome,.pin-dialog{animation:nr-pop-in .2s var(--ease) backwards}
 .m-sheet{animation:nr-sheet-in .22s var(--ease) backwards}

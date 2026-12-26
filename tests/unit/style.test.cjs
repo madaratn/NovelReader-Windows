@@ -65,3 +65,13 @@ test('the light theme: copies weigh what their rule weighs, and carry "0" and "n
  // the tokens outweigh the dark ones
  assert.match(light,/\n:root\[data-theme=light\]\{--bg-x:#[0-9a-f]{6}\}/)
 })
+
+// A gradient whose stops are mixed colours (color-mix) is not drawn like the others: the browser
+// blends its stops in another colour space, with a heavier shader. On the phone emulator of the
+// checks that shader brought the whole graphics down (0.87's first builds: the band of a title's
+// page). Fades are made of plain colours and "transparent".
+test('no gradient has a mixed colour among its stops',()=>{
+ const bad=[]
+ postcss.parse(css).walkDecls(d=>{if(/gradient\(/.test(d.value)&&/color-mix\(|oklab|oklch|\bin (srgb|hsl|lch|lab)\b/.test(d.value))bad.push(d.parent.selector+' { '+d.prop+' }')})
+ assert.deepEqual(bad,[])
+})
