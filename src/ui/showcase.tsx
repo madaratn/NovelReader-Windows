@@ -4,7 +4,7 @@
 // it reads the same whatever the cover.
 import React,{useEffect,useRef,useState}from'react'
 import{t}from'../i18n'
-import{Cover}from'./common'
+import{Cover,Wash}from'./common'
 import{hueOf}from'../lib/util'
 
 export type Shown={key:string,name:string,cover?:string,sub?:string}
@@ -12,11 +12,10 @@ export type Shown={key:string,name:string,cover?:string,sub?:string}
 /** A cover on a glow of its own colours (without a cover, or with one that does not load, the
  *  colours its name gives). Decoration: it is beside the words, never under them. */
 export function SpotArt({src,name,className}:{src?:string,name:string,className:string}){
- const[bad,setBad]=useState('')
- const art=src&&bad!==src?src:'',h=hueOf(name)
+ const h=hueOf(name)
  return <div className={'spot-art '+className} aria-hidden="true" style={{background:`linear-gradient(115deg,hsl(${h} 52% 34%),hsl(${(h+48)%360} 55% 24%))`}}>
-  {art&&<img className="spot-glow" src={art} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} onError={()=>setBad(art)}/>}
-  <div className="spot-poster"><Cover src={art||undefined} name={name}/></div>
+  {src&&<Wash src={src} className="spot-glow"/>}
+  <div className="spot-poster"><Cover src={src||undefined} name={name}/></div>
  </div>}
 
 /** A title in the spotlight (the first of `items`; the arrows show the next ones, by hand: nothing

@@ -295,9 +295,11 @@ main#main:has(.readerpage.rtheme-black){background:#000}
    text keeps its contrast whatever the cover. */
 .novelhead{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;align-items:start;margin:0 0 28px;padding-top:var(--hero-band,148px)}
 .hero-band{position:absolute;left:0;right:0;top:0;height:var(--hero-band,148px);border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;pointer-events:none;animation:nr-band-in .5s ease-out backwards}
-.hero-band img{position:absolute;left:-20%;top:-60%;width:140%;height:220%;object-fit:cover;filter:blur(36px) saturate(1.45);opacity:0;transition:opacity .6s ease-out}
+/* A cover's colours spread over an area (ui/common.tsx: Wash): a few pixels stretched, no blur filter. */
+.wash{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s ease-out}
+.wash.on{opacity:1}
 /* (The colours settle into place as the page opens, then rest: nothing keeps moving.) */
-.hero-band img.on{opacity:1;animation:nr-band-settle 4.5s cubic-bezier(.2,.6,.2,1) both}
+.hero-band .wash.on{animation:nr-band-settle 4.5s cubic-bezier(.2,.6,.2,1) both}
 .hero-band::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 22%,color-mix(in srgb,var(--bg-page) 45%,transparent) 62%,color-mix(in srgb,var(--bg-page) 86%,transparent) 88%,var(--bg-page) 100%)}
 @keyframes nr-band-in{from{opacity:0}to{opacity:1}}
 @keyframes nr-band-settle{from{transform:translate3d(-4%,-2%,0) scale(1.12)}to{transform:none}}
@@ -307,7 +309,7 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .novelhead-meta{animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
 @keyframes nr-hero-cover{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes nr-hero-text{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.hero-band,.hero-band img.on,.novelhead-cover,.novelhead-meta{animation:none}.hero-band img{transition:none}}
+@media (prefers-reduced-motion:reduce){.hero-band,.hero-band .wash.on,.novelhead-cover,.novelhead-meta{animation:none}.wash{transition:none}}
 .novelhead-cover .libcover{border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}
 .novelhead-cover .libcover.placeholder{font-size:34px}
 .novelhead-meta{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -1949,7 +1951,6 @@ main>*{animation:nr-fade-in .2s ease-out backwards}
 .billboard-nav .iconbtn{min-width:44px;min-height:44px;font-size:22px}
 .spot-art{position:relative;overflow:hidden;display:grid;place-items:center}
 .billboard-art{padding:18px;animation:nr-fade-in .35s ease-out backwards}
-.spot-glow{position:absolute;left:-25%;top:-25%;width:150%;height:150%;object-fit:cover;filter:blur(30px) saturate(1.4)}
 .spot-art::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,var(--bg-surface) 0%,color-mix(in srgb,var(--bg-surface) 40%,transparent) 30%,transparent 62%)}
 .spot-poster{position:relative;z-index:1;width:min(132px,60%);aspect-ratio:2/3;border-radius:var(--radius-md);overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45);transform:rotate(2deg)}
 .spot-poster .libcover{width:100%;height:100%;object-fit:cover;display:block;border-radius:0}
