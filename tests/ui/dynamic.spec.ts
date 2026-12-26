@@ -203,6 +203,39 @@ test('a cover of the row opens its title; a source without a list of latest rele
   await expect(page.locator('.posterrow')).toHaveCount(0)
 })
 
+test('Books › Discover opens on a title in the spotlight too: added or read from there; not on Latest', async ({ page }) => {
+  await covers(page)
+  await setup(page)
+  // (The source's popular novels have covers here; its latest ones too.)
+  await page.addInitScript(() => {
+    const w = window as any, base = w.novelReader
+    w.novelReader = { ...base, popularPlugin: async (_pl: any, pg: number, latest: boolean) => pg > 1 ? [] : [1, 2, 3].map(i => ({ name: (latest ? 'Fresh ' : 'Popular ') + i, path: '/novel/' + (latest ? 'new-' : 'pop-') + i, cover: 'https://img.test/' + (latest ? 10 + i : i) + '.svg' })) }
+  })
+  await page.goto('/')
+  await page.locator('.sidebar').getByRole('button', { name: 'Discover', exact: true }).click()
+  const spot = page.getByRole('region', { name: 'In the spotlight' })
+  await expect(spot.locator('.media-kicker')).toHaveText(/^Popular on \S/)
+  await expect(spot.getByRole('heading', { level: 2 })).toHaveText('Popular 1')
+  await expect(spot.locator('.billboard-nav span')).toHaveText('1 / 3')
+  await expect(page.locator('.resultcard h3')).toHaveText(['Popular 1', 'Popular 2', 'Popular 3'])
+  expect(await axe(page)).toEqual([])
+  // Added from the spotlight: its card says so too.
+  await spot.getByRole('button', { name: /Add/ }).click()
+  await expect(spot.getByRole('button', { name: /Open/ })).toBeVisible()
+  await expect(page.locator('.resultcard').filter({ hasText: 'Popular 1' }).getByRole('button', { name: /Open/ })).toBeVisible()
+  // The latest ones: the list alone.
+  await page.getByRole('tab', { name: 'Latest' }).click()
+  await expect(page.locator('.resultcard h3')).toHaveText(['Fresh 1', 'Fresh 2', 'Fresh 3'])
+  await expect(page.locator('.billboard')).toHaveCount(0)
+  // Back on the popular ones, the spotlight starts over; the next title is read from there.
+  await page.getByRole('tab', { name: 'Popular' }).click()
+  await spot.getByRole('button', { name: 'Next title' }).click()
+  await expect(spot.getByRole('heading', { level: 2 })).toHaveText('Popular 2')
+  await spot.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(page.locator('.novelhead h1')).toBeVisible()
+  await expect(page.locator('.novelhead .hero-band')).toHaveCount(1)
+})
+
 test('Manga & manhwa opens on a title in the spotlight: read or added from there; not on Latest nor in a search', async ({ page }) => {
   await open(page, { library: [] })
   await fakeMangaDex(page)

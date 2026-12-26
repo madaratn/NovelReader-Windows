@@ -1,9 +1,10 @@
-import React,{useEffect,useRef,useState}from'react'
+import React,{useEffect,useMemo,useRef,useState}from'react'
 import{t,plural,getLang}from'../i18n'
 import type{Plugin}from'../lib/types'
 import{lsGet,lsSet,timeAgo}from'../lib/util'
 import{EmptyState,Help,Cover,NoticeText,SkeletonCards,ViewToggle}from'../ui/common'
 import{useCardView}from'../lib/card-view'
+import{Billboard}from'../ui/showcase'
 import{BOOK_DEAD_DAYS,bookAsideReason,bookSetAside,keepBookSource,loadBookStatus,noteBookResult}from'../lib/book-status'
 import{bookCodeState}from'../lib/book-pins'
 import{BookCodePanel,newSourceBadge}from'./book-code'
@@ -228,6 +229,10 @@ export function NovelDiscover({plugins,ensurePlugins,library,onAdd,onOpen,onPrev
  useEffect(()=>{lsSet('novelDiscoverTab',tab);if(plugin&&tab!=='foryou'){lsSet('novelDiscoverSource',plugin.id);lsSet('novelDiscoverGenre:'+plugin.id,genre);load(1)}},[source,tab,list.length,genre])
  const saved=(n:any)=>plugin&&library.find(x=>x.id===plugin.id+':'+n.path)
  const add=async(n:any)=>{if(!plugin)return;setAdding(n.path);setErr('');try{await onAdd({plugin,novel:n})}catch(e:any){setErr(t('Could not add novel:')+' '+String(e?.message||e))}finally{setAdding('')}}
+ // A title's buttons, on its card and in the spotlight.
+ const actionsFor=(n:any)=>{const item=saved(n);return item?<button className="inlib" onClick={()=>onOpen(item)}>{'✓ '+t('Open')}</button>:<>{onPreview&&plugin&&<button className="primary" disabled={!!adding} onClick={async()=>{setAdding('read:'+n.path);setErr('');try{await onPreview({plugin,novel:n})}catch(e:any){setErr(t('Could not open this title:')+' '+String(e?.message||e))}finally{setAdding('')}}}>{adding==='read:'+n.path?t('Opening…'):t('Read')}</button>}<button className={onPreview?'':'primary'} disabled={!!adding} onClick={()=>add(n)}>{adding===n.path?t('Adding…'):(onPreview?'＋ '+t('Add'):'＋ '+t('Add to library'))}</button></>}
+ // In the spotlight: the first popular titles that have a cover.
+ const spot=useMemo(()=>rows.filter((n:any)=>n&&n.cover&&n.path&&n.name).slice(0,5),[rows])
  return <div className="media-search-page media-discover books-search-ui"><header><div><h1>{t('Discover')}</h1><p>{t('Browse what is popular or new on one of your book sources.')}</p></div></header>
   {choices.length>0&&<div className="discover-bar"><div className="shelftabs" role="tablist" aria-label={t('Lists')}>{(['popular','latest','foryou'] as const).map(x=><button key={x} role="tab" aria-selected={tab===x} className={'shelftab'+(tab===x?' on':'')} onClick={()=>setTab(x)}>{x==='popular'?t('Popular'):x==='latest'?t('Latest'):t('For you')}</button>)}</div>{tab!=='foryou'&&<><label>{t('Source')}<select value={source} onChange={e=>setSource(e.target.value)}>{choices.map(p=><option key={p.id} value={p.id}>{p.name}{p.lang?' ('+p.lang+')':''}</option>)}</select></label>{genres.length>0&&<label>{t('Genre')}<select value={genre} onChange={e=>setGenre(e.target.value)}><option value="">{t('All genres')}</option>{genres.map(g=><option key={String(g.value)} value={String(g.value)}>{g.label}</option>)}</select></label>}</>}<ViewToggle/></div>}
   {tab==='foryou'&&<BookForYou plugins={choices} library={library} onAdd={onAdd} onPreview={onPreview}/>}
@@ -235,7 +240,8 @@ export function NovelDiscover({plugins,ensurePlugins,library,onAdd,onOpen,onPrev
   {!list.length&&!err&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading sources…')}</div></div>}
   {err&&<div className="anime-toast error"><NoticeText text={err}/></div>}
   {rows.length>0&&<h2 className="sr-only">{tab==='latest'?t('Latest'):t('Popular')}</h2>}
-  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((n:any)=>{const item=saved(n);return <article className="resultcard" key={n.path}><Cover src={n.cover||''} name={n.name||'?'}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin?.name}</small><div className="resultactions">{item?<button className="inlib" onClick={()=>onOpen(item)}>{'✓ '+t('Open')}</button>:<>{onPreview&&plugin&&<button className="primary" disabled={!!adding} onClick={async()=>{setAdding('read:'+n.path);setErr('');try{await onPreview({plugin,novel:n})}catch(e:any){setErr(t('Could not open this title:')+' '+String(e?.message||e))}finally{setAdding('')}}}>{adding==='read:'+n.path?t('Opening…'):t('Read')}</button>}<button className={onPreview?'':'primary'} disabled={!!adding} onClick={()=>add(n)}>{adding===n.path?t('Adding…'):(onPreview?'＋ '+t('Add'):'＋ '+t('Add to library'))}</button></>}</div></div></article>})}</div>}
+  {tab==='popular'&&plugin&&spot.length>0&&<Billboard key={source+':'+genre} kicker={t('Popular on {source}',{source:plugin.name})} items={spot.map((n:any)=>({key:String(n.path),name:String(n.name),cover:n.cover}))} actions={i=>actionsFor(spot[i])}/>}
+  {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((n:any)=><article className="resultcard" key={n.path}><Cover src={n.cover||''} name={n.name||'?'}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin?.name}</small><div className="resultactions">{actionsFor(n)}</div></div></article>)}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
   {loading&&rows.length===0&&<SkeletonCards posters={posters}/>}
   {!loading&&!err&&plugin&&rows.length===0&&<EmptyState icon="compass" title={t('Nothing here')} text={t('This source returned an empty list. Try another source.')}/>}

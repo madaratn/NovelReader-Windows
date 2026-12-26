@@ -2,9 +2,8 @@
 
 - **Une interface plus vivante**, dans l'esprit des grandes applis de streaming — première étape.
 - **La page d'un titre** (série, film, animé, livre, manga) s'ouvre sur un bandeau aux couleurs de sa couverture. La couverture sur laquelle tu as appuyé vole jusqu'à sa place sur la page, puis le titre et les boutons arrivent en douceur.
-- **Découvrir s'ouvre sur un titre « à la une »** : les cinq titres les plus populaires de la source, un à la fois, avec leurs boutons (Regarder, Ajouter). Les flèches ‹ › passent au suivant ; rien ne défile tout seul.
-- **Une rangée « Nouveautés sur… »** juste en dessous : les dernières sorties de la source, qui défile sur le côté (flèches, molette ou doigt). « Tout voir » ouvre la liste entière ; les populaires restent en dessous.
-- **Mangas & manhwas** s'ouvre aussi sur un titre à la une (Lire, Ajouter).
+- **Découvrir s'ouvre sur un titre « à la une »**, pour les séries, les films et les animés comme pour les livres et les mangas : les cinq premiers titres populaires de la source, un à la fois, avec leurs boutons (Regarder ou Lire, Ajouter). Les flèches ‹ › passent au suivant ; rien ne défile tout seul.
+- **Une rangée « Nouveautés sur… »** juste en dessous, pour les séries, les films et les animés : les dernières sorties de la source, qui défile sur le côté (flèches, molette ou doigt). « Tout voir » ouvre la liste entière ; les populaires restent en dessous.
 - **Bibliothèque** : la carte « Reprendre là où tu t'es arrêté » prend le même style, la couverture sur un halo de ses couleurs.
 - Le texte n'est jamais posé sur une image : tout reste lisible, en thème sombre comme en clair. Si ton système demande moins d'animations, rien ne bouge.
 
