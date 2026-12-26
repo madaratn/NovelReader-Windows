@@ -10,6 +10,8 @@ type Pressed={at:number,rect:DOMRect,src:string,bg:string,radius:string}
 let pressed:Pressed|null=null
 const CARDS='.libcard,.librow,.resultcard,.row-card,.home-card,.listitem,.billboard'
 const calm=()=>typeof window==='undefined'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// (A page opened from the keyboard was not opened by the cover pressed before.)
+if(typeof window!=='undefined')window.addEventListener('keydown',()=>{pressed=null},true)
 if(typeof window!=='undefined')window.addEventListener('pointerdown',e=>{
  pressed=null
  const card=(e.target as HTMLElement|null)?.closest?.(CARDS) as HTMLElement|null
@@ -24,9 +26,12 @@ export function landCover(place:HTMLElement|null){
  const from=pressed;if(!place||!from)return
  pressed=null
  if(calm()||Date.now()-from.at>8000||typeof place.animate!=='function')return
- const to=place.getBoundingClientRect();if(to.width<8||to.height<8)return
- // (Already there, or off the screen: nothing to show.)
- if(Math.abs(to.left-from.rect.left)<4&&Math.abs(to.top-from.rect.top)<4||to.bottom<0||to.top>window.innerHeight)return
+ // (The cover that arrives by flying does not also come in the way the page's own does: measured
+ // without that entrance, and never played after the flight.)
+ place.classList.add('flown')
+ const to=place.getBoundingClientRect()
+ // (Nowhere to land, already there, or off the screen: nothing to show, the page comes in as usual.)
+ if(to.width<8||to.height<8||Math.abs(to.left-from.rect.left)<4&&Math.abs(to.top-from.rect.top)<4||to.bottom<0||to.top>window.innerHeight){place.classList.remove('flown');return}
  const fly=document.createElement(from.src?'img':'div') as HTMLElement
  if(from.src){(fly as HTMLImageElement).src=from.src;(fly as HTMLImageElement).alt='';(fly as HTMLImageElement).referrerPolicy='no-referrer'}else fly.style.background=from.bg
  fly.setAttribute('aria-hidden','true');fly.className='cover-flight'

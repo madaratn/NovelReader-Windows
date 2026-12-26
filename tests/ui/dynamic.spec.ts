@@ -11,7 +11,7 @@ const BOOK = novel('ss', 'Shadow Slave', 60, { author: 'Guiltythree', cover: 'ht
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag21aaa', 'wcag22aa', 'best-practice']
 const axe = async (page: Page, where = 'main') => { const { default: AxeBuilder } = await import('@axe-core/playwright'); await page.waitForTimeout(600); return (await new AxeBuilder({ page }).include(where).withTags(TAGS).analyze()).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')) }
 // Notes every copy of a cover that crosses the screen from now on (lib/motion.ts), in window.__flights.
-const watchFlights = (page: Page) => page.evaluate(() => { const w = window as any; w.__flights = []; w.__flightsSeen?.disconnect(); (w.__flightsSeen = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if ((n as HTMLElement).classList?.contains('cover-flight')) { const r = (n as HTMLElement).getBoundingClientRect(); w.__flights.push({ tag: (n as HTMLElement).tagName, hidden: (n as HTMLElement).getAttribute('aria-hidden'), to: [Math.round(r.width), Math.round(r.height)] }) } })).observe(document.body, { childList: true }) })
+const watchFlights = (page: Page) => page.evaluate(() => { const w = window as any; w.__flights = []; w.__flightsSeen?.disconnect(); (w.__flightsSeen = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if ((n as HTMLElement).classList?.contains('cover-flight')) { w.__flights.push({ tag: (n as HTMLElement).tagName, hidden: (n as HTMLElement).getAttribute('aria-hidden'), lands: ['left', 'top', 'width', 'height'].map(k => Math.round(parseFloat((n as HTMLElement).style[k as any]))) }) } })).observe(document.body, { childList: true }) })
 const flights = (page: Page) => page.evaluate(() => (window as any).__flights.length as number)
 const openBook = async (page: Page) => { await page.locator('.libcard, .librow').filter({ hasText: 'Shadow Slave' }).first().locator('.libtitle').click(); await expect(page.locator('.novelhead h1')).toHaveText('Shadow Slave') }
 
@@ -120,6 +120,9 @@ test('the cover that was pressed flies to its place on the title\'s page, and ne
   const flight = await page.evaluate(() => (window as any).__flights[0])
   expect([flight.tag, flight.hidden]).toEqual(['IMG', 'true'])
   await expect(page.locator('.cover-flight')).toHaveCount(0)
+  // It landed exactly where the real cover is, and that one is simply there: it does not come in a second time.
+  const real = await page.evaluate(() => { const el = document.querySelector('.novelhead-cover')!, r = el.getBoundingClientRect(); return { box: [r.left, r.top, r.width, r.height].map(Math.round), opacity: getComputedStyle(el).opacity, moving: el.getAnimations().length } })
+  expect(real).toEqual({ box: flight.lands, opacity: '1', moving: 0 })
   await expect(page.locator('.novelhead-cover')).not.toHaveClass(/landing/)
   await expect(page.locator('.novelhead-cover .libcover')).toBeVisible()
   // Less motion: the page simply appears.

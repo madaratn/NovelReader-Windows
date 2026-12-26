@@ -109,7 +109,7 @@ export function MangaPage({library,onAdd,onPreview,onOpen}:{library:any[],onAdd:
   {picker&&<MangaSources code={code} onClose={()=>setPicker(false)} onPick={p=>{pickSource(p.id);setPicker(false)}}/>}
   {err&&<div className="anime-toast error" role="alert"><NoticeText text={err}/>{!loading&&<button onClick={()=>load(rows.length?page+1:1)}>{t('Try again')}</button>}</div>}
   {rows.length>0&&<h2 className="sr-only">{searched?t('Results for “{q}”',{q:searched}):tab==='latest'?t('Latest'):t('Popular')}</h2>}
-  {!searched&&tab==='popular'&&spot.length>0&&<Billboard key={String(plugin.id)} kicker={t('Popular on {source}',{source:plugin.name})} items={spot.map(n=>({key:String(n.path),name:String(n.name),cover:n.cover,sub:t('Manga & manhwa')}))} actions={i=>actionsFor(spot[i])}/>}
+  {!searched&&tab==='popular'&&spot.length>0&&<Billboard key={String(plugin.id)} kicker={t('Popular on {source}',{source:plugin.name})} items={spot.map(n=>({key:String(n.path),name:String(n.name),cover:n.cover}))} actions={i=>actionsFor(spot[i])}/>}
   {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map(n=><article className="resultcard" key={n.path}><Cover src={n.cover} name={n.name}/><div className="resultmeta"><h3>{n.name}</h3><small>{plugin.name}</small><div className="resultactions">{actionsFor(n)}</div></div></article>)}</div>}
   {loading&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading…')}</div></div>}
   {loading&&rows.length===0&&<SkeletonCards posters={posters}/>}

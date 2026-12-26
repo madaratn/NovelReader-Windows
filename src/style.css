@@ -296,12 +296,15 @@ main#main:has(.readerpage.rtheme-black){background:#000}
 .novelhead{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;align-items:start;margin:0 0 28px;padding-top:var(--hero-band,148px)}
 .hero-band{position:absolute;left:0;right:0;top:0;height:var(--hero-band,148px);border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;pointer-events:none;animation:nr-band-in .5s ease-out backwards}
 .hero-band img{position:absolute;left:-20%;top:-60%;width:140%;height:220%;object-fit:cover;filter:blur(36px) saturate(1.45);opacity:0;transition:opacity .6s ease-out}
-.hero-band img.on{opacity:1;animation:nr-band-drift 36s ease-in-out infinite alternate}
+/* (The colours settle into place as the page opens, then rest: nothing keeps moving.) */
+.hero-band img.on{opacity:1;animation:nr-band-settle 4.5s cubic-bezier(.2,.6,.2,1) both}
 .hero-band::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 22%,color-mix(in srgb,var(--bg-page) 45%,transparent) 62%,color-mix(in srgb,var(--bg-page) 86%,transparent) 88%,var(--bg-page) 100%)}
 @keyframes nr-band-in{from{opacity:0}to{opacity:1}}
-@keyframes nr-band-drift{from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.08)}}
-.novelhead-cover{position:relative;z-index:1;margin-top:-92px;animation:nr-hero-cover .45s var(--ease,ease-out) backwards}
-.novelhead-meta{position:relative;z-index:1;animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
+@keyframes nr-band-settle{from{transform:translate3d(-4%,-2%,0) scale(1.12)}to{transform:none}}
+/* (The cover is drawn over the band by its place in the page alone; neither it nor the words make
+   a layer of their own, so the menus that open from them still go over what follows.) */
+.novelhead-cover{position:relative;margin-top:-92px;animation:nr-hero-cover .45s var(--ease,ease-out) backwards}
+.novelhead-meta{animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
 @keyframes nr-hero-cover{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes nr-hero-text{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.hero-band,.hero-band img.on,.novelhead-cover,.novelhead-meta{animation:none}.hero-band img{transition:none}}
@@ -1323,6 +1326,8 @@ video[controlslist~="nofullscreen"]::-webkit-media-controls-fullscreen-button{di
  .novelhead{grid-template-columns:92px minmax(0,1fr)!important;gap:6px 14px!important;align-items:start!important}
  .novelhead-cover{grid-row:1/span 4}
  .novelhead-meta{display:contents}
+ /* (No box of its own here: the lines beside the cover come in by themselves.) */
+ .novelhead-meta>.media-kicker,.novelhead-meta>h1,.novelhead-meta>p{animation:nr-hero-text .45s .06s var(--ease,ease-out) backwards}
  .novelhead-meta>*{grid-column:1/-1}
  .novelhead-meta>.media-kicker,.novelhead-meta>h1,.novelhead-meta>p,.novelhead-meta>.libbar,.novelhead-meta>small{grid-column:2;margin:0}
  /* (A video title has one line more beside its cover: "SERIES", over the name.) */
@@ -1977,7 +1982,7 @@ main>*{animation:nr-fade-in .2s ease-out backwards}
 /* The cover that was pressed travels to its place on the title's page (lib/motion.ts): a copy of
    it crosses the screen while the real one waits, unseen, where it lands. */
 .cover-flight{position:fixed;z-index:400;margin:0;object-fit:cover;transform-origin:0 0;pointer-events:none;box-shadow:0 14px 34px rgba(0,0,0,.45);will-change:transform}
-.novelhead-cover.landing{animation:none}
+.novelhead-cover.flown{animation:none}
 .novelhead-cover.landing .libcover{visibility:hidden}
 .qs-backdrop,.kbd-overlay,.pin-backdrop,.m-sheet-backdrop{animation:nr-fade-in .16s ease-out backwards}
 .qs,.kbd-dialog,.welcome,.pin-dialog{animation:nr-pop-in .2s var(--ease) backwards}

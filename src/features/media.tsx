@@ -305,7 +305,7 @@ export function MediaDiscover({kind,library,onAdd,onLibrary,onWatch,onFind,onSou
   {tab==='foryou'&&onFind&&<ForYouBrowse kind={kind} library={library} onFind={onFind}/>}
   {!sources&&<div className="searchstatus running" role="status"><div className="searchstatus-text"><span className="spinner"/>{t('Loading sources…')}</div></div>}
   {tab!=='genres'&&<>{error&&<div className="anime-toast error"><NoticeText text={error}/></div>}
-  {tab==='popular'&&spot.length>0&&<Billboard key={source} kicker={t('Popular on {source}',{source:sourceName})} items={spot.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a),sub:kind==='Anime'?t('Anime'):kind==='Series'?t('Series'):t('Movie')}))} actions={i=>actionsFor(spot[i])}/>}
+  {tab==='popular'&&spot.length>0&&<Billboard key={source} kicker={t('Popular on {source}',{source:sourceName})} items={spot.map((a:any)=>({key:String(a.url||a.path),name:a.title||a.name||t('Untitled'),cover:mediaCover(a)}))} actions={i=>actionsFor(spot[i])}/>}
   {tab==='popular'&&source&&rows.length>0&&<LatestRow kind={kind} source={source} name={sourceName} onOpen={a=>onWatch?onWatch(a):add(a)} onMore={()=>setTab('latest')}/>}
   {rows.length>0&&<h2 className={tab==='popular'?'posterrow-title':'sr-only'}>{tab==='latest'?t('Latest'):t('Popular')}</h2>}
   {rows.length>0&&<div className={'resultgrid'+(posters?' posters':'')}>{rows.map((a:any,i:number)=>{const k=a.url||a.path||String(i);return <article className="resultcard" key={k}><Cover src={mediaCover(a)} name={a.title||a.name||kind}/><div className="resultmeta"><h3>{a.title||a.name||t('Untitled')}</h3><small>{a.sourceName}</small><div className="resultactions">{actionsFor(a)}</div></div></article>})}</div>}
