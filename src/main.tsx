@@ -194,7 +194,7 @@ for(const d of defaults)if(!merged.some((r:any)=>r.url===d.url))merged.push(d);r
  // its settings kept per title; where to start: the picture and the place in it, saved while reading.
  const[comicPrefs,setComicPrefs]=useState<ComicPrefs>(()=>loadComicPrefs(''))
  const comicStartRef=useRef<{key:string,start:{img:number,y:number}|'end'|null}|null>(null),isComicRef=useRef(false),pagedRef=useRef(false)
- const updateComicPrefs=(p:ComicPrefs)=>{setComicPrefs(p);const r=readerRef.current;if(r)saveComicPrefs(String(r.novel.id),p)}
+ const updateComicPrefs=(p:ComicPrefs)=>{setComicPrefs(p);const r=readerRef.current;if(r)saveComicPrefs(String(r.novel.id),p,r.novel.genres)}
  const[anchorTick,setAnchorTick]=useState(0)
  const pendingScrollRef=useRef(0),pendingAnchorRef=useRef<number|null>(null),ignoreScroll=useRef<{until:number,target:number}|null>(null),moveChapterRef=useRef<(d:number)=>void>(()=>{}),readerRef=useRef<any>(null)
  useEffect(()=>{
