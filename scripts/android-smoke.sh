@@ -4,16 +4,24 @@
 set -u
 mkdir -p shots
 adb install -r NovelReader-*.apk || exit 1
+touch host-memory.log.start
 # What the machine that runs the emulator has left, noted every 20 s: when the emulator itself
 # goes away in the middle (it has: the app's page then closes without a word from Android), the
 # last notes and the kernel's log say whether the machine ran out of memory or the emulator
 # crashed.
 ( while :; do echo "$(date -u +%H:%M:%S) $(free -m | awk 'NR==2{print "used " $3 " MB, free " $4 ", available " $7}') | $(ps -eo rss,comm --sort=-rss | awk 'NR>1&&NR<5{printf "%s %d MB; ", $2, $1/1024}')"; sleep 20; done > host-memory.log 2>&1 ) &
 HOSTLOG=$!
+# Android's own log, kept on this machine as it is written: when the emulator goes away, what it
+# said last is still here.
+( adb logcat -b all -v time > host-logcat.log 2>&1 ) &
 host_report() {
   echo "--- the machine under the emulator (last notes)"; tail -8 host-memory.log 2>/dev/null
   echo "--- emulator process: $(pgrep -f 'qemu-system' >/dev/null && echo still there || echo GONE)"
   echo "--- kernel log"; (sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null) | grep -iE 'out of memory|oom-kill|oom_reaper|killed process|segfault|general protection|qemu' | tail -8
+  # (The emulator catches its own crashes and leaves without a word: its reports are files here.)
+  echo "--- the emulator's own crash reports: $(find /tmp/android-runner -type f \( -name '*.dmp' -o -name '*.meta' \) -newer host-memory.log.start 2>/dev/null | wc -l) since this check began"; find /tmp/android-runner -type f -newer host-memory.log.start 2>/dev/null | head -6
+  echo "--- Android's log: what mattered in its last 4000 lines"; tail -4000 host-logcat.log 2>/dev/null | grep -E 'Fatal signal|FATAL EXCEPTION|E/AndroidRuntime|has died|lowmemorykiller|lmkd.*[Kk]ill|Killing [0-9]+:|RenderProcessGone|page process gone|[Kk]ernel panic|Rebooting|SysRq|tombstone|SIGSEGV|SIGABRT|am_crash|WIN DEATH|ANR in|OutOfMemory' | tail -40 | cut -c1-300
+  echo "--- Android's log: its last 40 lines"; tail -40 host-logcat.log 2>/dev/null | cut -c1-300
 }
 adb logcat -c
 # The person allows it once in Android's settings; here it is set directly.
