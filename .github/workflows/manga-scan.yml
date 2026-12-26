@@ -3,7 +3,9 @@ name: Manga source scan
 # end to end, as the app reads them (list -> title -> chapters -> pictures -> one picture through
 # the engine). Six engines share the work. Results in each run's summary and as artifacts, merged
 # in the last job. Runs from GitHub's network: a site that blocks data centres can still work at
-# home ("blocked", never counted as broken).
+# home ("blocked", never counted as broken). The engine runs in the PC's permission box
+# (scripts/engine-sandbox.policy), as NovelReader starts it: what the box refuses a source is
+# listed at the end of each part.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +18,10 @@ on:
       engine_run:
         description: Use the engine built by this "Build patched Miwayomi engine" run id (empty = the released engine)
         default: ''
+      box:
+        description: Run the engine in the PC's permission box, as the app does
+        type: boolean
+        default: true
   # While the engine's manga support is being worked on: a push of the scan itself, or of the
   # run id of the engine build to try (.github/manga-scan-engine-run), scans everything.
   push:
@@ -66,9 +72,15 @@ jobs:
           docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8191/ >/dev/null && break; sleep 2; done
       - name: Start the engine
+        env:
+          BOX: ${{ github.event_name == 'push' || inputs.box }}
         run: |
           mkdir -p data
-          nohup java -Dcom.sun.security.enableAIAcaIssuers=true -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
+          OPTS=""
+          # (Every refusal is written down, also the ones a library catches: the filter that matches
+          # no code keeps Java's notes to the refusals.)
+          if [ "$BOX" = "true" ]; then OPTS="-Djava.security.manager -Djava.security.policy=$PWD/scripts/engine-sandbox.policy -Dnr.engine.jar=$PWD/miwayomi-all.jar -Dnr.data=$PWD/data -Djava.security.debug=access:failure,codebase=file:/nowhere/"; echo "in the permission box"; fi
+          nohup java -Dcom.sun.security.enableAIAcaIssuers=true $OPTS -jar miwayomi-all.jar --host 127.0.0.1 --port 4567 --no-open --data "$PWD/data" > engine.log 2>&1 &
           for i in $(seq 1 90); do curl -fs http://127.0.0.1:4567/api/v1/health && break; sleep 2; done
       - name: Scan
         env:
@@ -78,7 +90,15 @@ jobs:
         run: node scripts/manga-scan.mjs
       - name: Engine errors
         if: always()
-        run: grep -iE -A3 "exception|error|caused by|failed to load|could not" engine.log | grep -v "^--$" | cut -c1-400 | head -400 || true
+        run: |
+          grep -v -P '^(access: |\tat | |\)$|java\.lang\.Exception: Stack trace)' engine.log | grep -iE -A3 "exception|error|caused by|failed to load|could not" | grep -v "^--$" | cut -c1-400 | head -400 || true
+      - name: Refused by the box (right / first code outside Java / extension)
+        if: always()
+        run: |
+          test -f engine.log || exit 0
+          awk '/^access: access denied /{perm=substr($0,23);at="";next}
+               perm!="" && at=="" && /^\tat / && !/^\tat (java\.|jdk\.|sun\.)/ && !/^\tat [a-z.]+\//{at=$2;sub(/\(.*/,"",at)}
+               perm!="" && /^access: domain that failed /{jar=$0;sub(/^.*\//,"",jar);sub(/ .*/,"",jar);print "BOX " perm"  |  "at"  |  "jar;perm=""}' engine.log | sed -E 's#https?://[^ ]+#URL#g; s/[0-9a-f]{12,}/#/g' | sort | uniq -c | sort -rn | head -150
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -399,4 +399,18 @@ class QuickJsException(message: String?, cause: Throwable? = null) : RuntimeExce
         }
 ''', "http.agent")
 
+# ---- 8. PC: what the engine makes for itself is made at start ----------------------------------
+# The engine's network helper (its cookie store opens SQLite's native library) and its picture
+# readers were made the first time something asked for them. When that was a source starting up
+# (many build their client right away), they were made during the source's own start: in the PC's
+# permission box that is with the source's rights only, and refused; the source did not load.
+# (Found by the engine's test in the box, tests/NotesSource.kt. A scan installs its extensions
+# through the engine's routes, which ask for the helper first: it never saw this.)
+edit(server / "Main.kt", "    val extensionManager = Injekt.get<ExtensionManager>()\n",
+     """    // (NovelReader) Made by the engine, before any source can be the first to ask for them.
+    Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>()
+    runCatching { Class.forName("android.graphics.BitmapFactory") }
+    val extensionManager = Injekt.get<ExtensionManager>()
+""", "network helper and picture readers at start")
+
 print(f"manga_api: Mihon's source API in place ({copied} files), routes and build adapted")

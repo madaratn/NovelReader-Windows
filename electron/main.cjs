@@ -149,6 +149,9 @@ function startMiwayomi(){
 // catalogue call; a short timeout made slow sources (e.g. Mapple) look broken.
 function miwayomiTimeout(pathname){
   const p=String(pathname).split('?')[0];
+  // Manga sources (the sites themselves, often behind a check that takes its time): a long list
+  // of chapters, a chapter's pages worked out one by one.
+  if(p.startsWith('/api/v1/manga/')) return /\/(chapters|pages)$/.test(p)?60000:30000;
   if(/\/(videos|hosters|hosterVideos)$/.test(p)) return 60000;
   if(/\/(episodes|seasons|details)$/.test(p)) return 30000;
   if(/\/(search|popular|latest)$/.test(p)) return 15000;
