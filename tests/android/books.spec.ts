@@ -1499,7 +1499,8 @@ test('Android: a manga page by page is whole on the screen; a piece of a long st
   expect(st.y + st.height).toBeLessThanOrEqual(915)
   const drawn = await pages.locator('.comic-pic img').evaluate((im: HTMLImageElement) => { const b = im.getBoundingClientRect(), k = Math.min(b.width / im.naturalWidth, b.height / im.naturalHeight); return { w: im.naturalWidth * k, h: im.naturalHeight * k } })
   expect(Math.round(drawn.w)).toBe(412); expect(drawn.h).toBeLessThanOrEqual(st.height)
-  expect(await ends({ x: st.x, y: st.y + (st.height - drawn.h) / 2, width: st.width, height: drawn.h })).toEqual(['red', 'blue'])
+  // (Asked again until it is so: a page that opens fades in.)
+  await expect.poll(() => ends({ x: st.x, y: st.y + (st.height - drawn.h) / 2, width: st.width, height: drawn.h })).toEqual(['red', 'blue'])
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true)
   // A finger across the screen, as on a phone.
   const cdp = await page.context().newCDPSession(page)
@@ -1514,7 +1515,7 @@ test('Android: a manga page by page is whole on the screen; a piece of a long st
   await expect(pages).toHaveClass(/scrolls/)
   await expect(pages.locator('.comic-pic.ok')).toBeVisible()
   expect(Math.round((await pages.locator('.comic-pic img').boundingBox())!.width)).toBe(412)
-  expect((await ends(st))[0]).toBe('red')
+  await expect.poll(async () => (await ends(st))[0]).toBe('red')
   const top = () => stage.evaluate(el => Math.round(el.scrollTop))
   expect(await top()).toBe(0)
   await drag(200, 700, 205, 250)
@@ -1523,7 +1524,7 @@ test('Android: a manga page by page is whole on the screen; a piece of a long st
   // To its end: the bottom of the picture is there.
   await page.waitForTimeout(900)
   await stage.evaluate(el => el.scrollTo(0, el.scrollHeight))
-  expect((await ends(st))[1]).toBe('blue')
+  await expect.poll(async () => (await ends(st))[1]).toBe('blue')
   // A swipe sideways still turns the page, and the next one is whole again.
   await drag(80, 500, 320, 505)
   await expect(no).toHaveText('3 / 4')

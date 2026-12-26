@@ -49,6 +49,7 @@ const openChapter = async (page: Page, n = 1, title = 'Solo Lantern') => {
   await page.locator('.chapterrow', { hasText: 'Chapter ' + n + ':' }).first().click()
 }
 // What is drawn at the very top and at the very bottom of the page's place, in the middle of its width.
+// (Asked again until it is what is expected, where it matters: a page that opens fades in.)
 const edges = async (page: Page) => {
   const box = (await page.locator('.comic-stage').boundingBox())!
   const shot = pixels(await page.screenshot({ clip: { x: Math.round(box.x + box.width / 2) - 2, y: Math.ceil(box.y), width: 4, height: Math.floor(box.height) - 1 } }))
@@ -197,7 +198,7 @@ for (const [w, h] of [[1280, 800], [1024, 600], [800, 1000]] as const) test(`pag
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(800)
   await expect(page.locator('.comic.pages')).not.toHaveClass(/scrolls/)
   // (Up to 0.85.1 a page taller than the window was cut off at the bottom, with nothing to scroll.)
-  expect(await edges(page)).toEqual(w > h ? ['red', 'blue'] : expect.arrayContaining([]))
+  if (w > h) await expect.poll(() => edges(page)).toEqual(['red', 'blue'])
   const m = await page.evaluate(() => {
     const st = document.querySelector('.comic-stage')!.getBoundingClientRect(), im = document.querySelector<HTMLImageElement>('.comic-pic img')!, b = im.getBoundingClientRect()
     const k = Math.min(b.width / im.naturalWidth, b.height / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k
@@ -211,8 +212,7 @@ for (const [w, h] of [[1280, 800], [1024, 600], [800, 1000]] as const) test(`pag
   // (A narrow window: the page takes the width, with room above and under it; its two ends are on the screen.)
   if (w <= h) {
     const box = (await stage.boundingBox())!, top = box.y + (box.height - m.drawn[1]) / 2
-    const shot = pixels(await page.screenshot({ clip: { x: Math.round(box.x + box.width / 2) - 2, y: Math.round(top), width: 4, height: m.drawn[1] } }))
-    expect([colour(shot.at(2, 8)), colour(shot.at(2, shot.height - 8))]).toEqual(['red', 'blue'])
+    await expect.poll(async () => { const shot = pixels(await page.screenshot({ clip: { x: Math.round(box.x + box.width / 2) - 2, y: Math.round(top), width: 4, height: m.drawn[1] } })); return [colour(shot.at(2, 8)), colour(shot.at(2, shot.height - 8))] }).toEqual(['red', 'blue'])
   }
 })
 
@@ -234,7 +234,7 @@ test('page by page at full width: the page scrolls down; Space goes down it, the
   // The picture at the width chosen, taller than its place: the top is there, the bottom is further down.
   const img = stage.getByRole('img', { name: 'Page 1 of 8' })
   expect(Math.round((await img.boundingBox())!.width)).toBe(820)
-  expect(await edges(page)).toEqual(['red', expect.not.stringMatching(/^blue$/)])
+  await expect.poll(() => edges(page)).toEqual(['red', expect.not.stringMatching(/^blue$/)])
   const first = await stageScroll(page)
   expect([first.top, first.max > 300]).toEqual([0, true])
   // Space: further down the page, to its end; then the next page, from its top.
@@ -243,7 +243,7 @@ test('page by page at full width: the page scrolls down; Space goes down it, the
   await settle(page)
   for (let i = 0; i < 4 && (await stageScroll(page)).top < first.max - 2; i++) { await page.keyboard.press(' '); await settle(page) }
   expect((await stageScroll(page)).top).toBeGreaterThanOrEqual(first.max - 2)
-  expect((await edges(page))[1]).toBe('blue')
+  await expect.poll(async () => (await edges(page))[1]).toBe('blue')
   await expect(no).toHaveText('1 / 8')
   await page.keyboard.press(' ')
   await expect(no).toHaveText('2 / 8')
@@ -283,7 +283,7 @@ test('a piece of a long strip read page by page: at full width by itself, and it
   const pages = page.locator('.comic.pages'), stage = pages.locator('.comic-stage'), no = pages.locator('.comic-pageno')
   await expect.poll(() => stage.getByRole('img', { name: 'Page 1 of 8' }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(800)
   await expect(pages).not.toHaveClass(/scrolls/)
-  expect(await edges(page)).toEqual(['red', 'blue'])
+  await expect.poll(() => edges(page)).toEqual(['red', 'blue'])
   await page.keyboard.press('ArrowRight')
   await expect(no).toHaveText('2 / 8')
   // Five pages tall: fitted to the window it would be a ribbon. It takes the width and scrolls.
@@ -292,9 +292,9 @@ test('a piece of a long strip read page by page: at full width by itself, and it
   expect(Math.round((await stage.getByRole('img', { name: 'Page 2 of 8' }).boundingBox())!.width)).toBe(820)
   const s = await stageScroll(page)
   expect([s.top, s.max > 5000]).toEqual([0, true])
-  expect((await edges(page))[0]).toBe('red')
+  await expect.poll(async () => (await edges(page))[0]).toBe('red')
   await stage.evaluate(el => el.scrollTo(0, el.scrollHeight))
-  expect((await edges(page))[1]).toBe('blue')
+  await expect.poll(async () => (await edges(page))[1]).toBe('blue')
   // At its end, ↓ goes on: a page again, whole.
   await page.keyboard.press('ArrowDown')
   await expect(no).toHaveText('3 / 8')
