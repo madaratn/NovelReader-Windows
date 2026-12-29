@@ -799,6 +799,7 @@ const FR: Record<string, string> = {
   'Forward 10 seconds': 'Avancer de 10 secondes',
   'Position': 'Position',
   'TV volume': 'Volume de la télé',
+  'Stop casting (continue on this phone)': 'Arrêter de caster (continuer sur ce téléphone)',
   'Stop casting (continue on the PC)': 'Arrêter de caster (continuer sur le PC)',
   'This title was not found in the film and series database.': 'Ce titre n’a pas été trouvé dans la base des films et séries.',
   'Add your free Wyzie Subs key in Settings › Video › Subtitles first.': 'Ajoute d’abord ta clé gratuite Wyzie Subs dans Réglages › Vidéo › Sous-titres.',
