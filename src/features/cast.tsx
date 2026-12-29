@@ -48,13 +48,13 @@ export function useCast(ref:React.RefObject<HTMLVideoElement|null>,video:any,tit
  const panel=cast?<div className="cast-panel" role="region" aria-label={t('Remote control')}>
   <div className="cast-title"><Icon name="cast" inline/>{t('Playing on {name}',{name:cast.device.name})}</div>
   <div className="cast-controls">
-   <button onClick={()=>ctl('seek',Math.max(0,(st?.time||0)-10))} aria-label={t('Back 10 seconds')}>⏪ 10</button>
-   <button className="primary" onClick={()=>ctl(st?.playing?'pause':'play')} aria-label={st?.playing?t('Pause'):t('Play')}>{st?.playing?'⏸':'▶'}</button>
-   <button onClick={()=>ctl('seek',(st?.time||0)+10)} aria-label={t('Forward 10 seconds')}>10 ⏩</button>
+   <button onClick={()=>ctl('seek',Math.max(0,(st?.time||0)-10))} aria-label={t('Back 10 seconds')}>−10 s</button>
+   <button className="primary" onClick={()=>ctl(st?.playing?'pause':'play')} aria-label={st?.playing?t('Pause'):t('Play')}><Icon name={st?.playing?'pause':'playsolid'}/></button>
+   <button onClick={()=>ctl('seek',(st?.time||0)+10)} aria-label={t('Forward 10 seconds')}>+10 s</button>
   </div>
   <div className="cast-seek"><span>{fmtTime(st?.time||0)}</span><input type="range" min={0} max={Math.max(1,Math.floor(dur))} value={Math.floor(st?.time||0)} onChange={e=>{const x=Number(e.target.value);setSt(s=>s?{...s,time:x}:s);ctl('seek',x)}} aria-label={t('Position')}/><span>{dur?fmtTime(dur):'--:--'}</span></div>
   <label className="cast-vol"><Icon name="volume" inline/><input type="range" min={0} max={1} step={0.05} defaultValue={0.6} onChange={e=>ctl('volume',Number(e.target.value))} aria-label={t('TV volume')}/></label>
-  <button className="removebtn" onClick={stop}>{t('Stop casting (continue on the PC)')}</button>
+  <button className="removebtn" onClick={stop}>{document.documentElement.classList.contains('android')?t('Stop casting (continue on this phone)'):t('Stop casting (continue on the PC)')}</button>
   {error&&<p className="wp-error">{error}</p>}
  </div>:null
  return{button,panel}

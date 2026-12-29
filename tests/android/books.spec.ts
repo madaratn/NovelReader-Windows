@@ -315,8 +315,8 @@ test('Android: cast a series to a TV, and find subtitles online', async ({ page 
     if (p.startsWith('/api/v1/cast/')) {
       const body = r.request().postData() ? JSON.parse(r.request().postData()!) : null
       castCalls.push([p.slice(13), body])
-      if (p.endsWith('/scan')) return json([{ id: 'dlna:tv1', name: 'Salon TV', kind: 'dlna', host: '192.168.1.20' }])
-      if (p.endsWith('/start')) return json({ device: { id: 'dlna:tv1', name: 'Salon TV', kind: 'dlna' }, url: 'http://192.168.1.5:4570/t/x/4567/api/v1/proxy' })
+      if (p.endsWith('/scan')) return json([{ id: 'dlna:tv1', name: 'Salon TV (192.168.178.184)', kind: 'dlna', host: '192.168.1.20' }])
+      if (p.endsWith('/start')) return json({ device: { id: 'dlna:tv1', name: 'Salon TV (192.168.178.184)', kind: 'dlna' }, url: 'http://192.168.1.5:4570/t/x/4567/api/v1/proxy' })
       if (p.endsWith('/status')) return json({ time: 42, duration: 1440, playing, state: playing ? 'playing' : 'paused_playback' })
       if (p.endsWith('/control')) { if (body.action === 'pause') playing = false; return json({ ok: true }) }
       return json({ ok: true })
@@ -350,12 +350,21 @@ test('Android: cast a series to a TV, and find subtitles online', async ({ page 
   await page.locator('.cast-menu').getByRole('button', { name: /Salon TV/ }).click()
   await expect(page.locator('.cast-panel')).toContainText('Playing on Salon TV')
   await expect(page.locator('.cast-seek')).toContainText('0:42')
+  // The remote holds everything it shows, and covers nothing of the buttons above and below it.
+  const fit = await page.evaluate(() => {
+    const r = (e: Element) => e.getBoundingClientRect(), panel = document.querySelector('.cast-panel')!, p = r(panel)
+    const inside = [...panel.children].every(c => { const b = r(c); return b.top >= p.top - 1 && b.bottom <= p.bottom + 1 && b.left >= p.left - 1 && b.right <= p.right + 1 })
+    const covered = [...document.querySelectorAll('.media-player-top button, .media-player-top select')].filter(e => !panel.contains(e) && r(e).height > 0 && getComputedStyle(e).visibility !== 'hidden').filter(e => { const b = r(e); return b.bottom > p.top + 1 && b.top < p.bottom - 1 && b.right > p.left && b.left < p.right }).map(e => e.textContent)
+    return { inside, covered, wide: document.documentElement.scrollWidth <= innerWidth }
+  })
+  expect(fit).toEqual({ inside: true, covered: [], wide: true })
+  await page.locator('.cast-panel').screenshot({ path: 'test-results/cast-phone.png' })
   await page.locator('.cast-panel').getByRole('button', { name: 'Pause' }).click()
   await expect.poll(() => castCalls.some(c => c[0] === 'control' && c[1].action === 'pause')).toBe(true)
   const start = castCalls.find(c => c[0] === 'start')[1]
   expect(start.deviceId).toBe('dlna:tv1')
   expect(start.url).toMatch(/^http:\/\/127\.0\.0\.1:4567\/api\/v1\/proxy\?/)
-  await page.locator('.cast-panel').getByRole('button', { name: /Stop casting/ }).click()
+  await page.locator('.cast-panel').getByRole('button', { name: 'Stop casting (continue on this phone)' }).click()
   await expect(page.locator('.cast-panel')).toHaveCount(0)
   expect(castCalls.some(c => c[0] === 'stop')).toBe(true)
 })
