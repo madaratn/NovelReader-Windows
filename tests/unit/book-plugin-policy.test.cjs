@@ -20,7 +20,12 @@ const bad=[
 
 test('official LNReader code URLs are accepted; other code origins and ambiguous paths are denied',()=>{
  assert.equal(trustedBookPluginUrl(good),good)
+ // LNReader's index writes its own name with capitals: the same place, read as the usual address.
+ const capitals=good.replace('/lnreader/','/LNReader/')
+ assert.notEqual(capitals,good);assert.equal(trustedBookPluginUrl(capitals),good)
+ for(const url of [good.replace('/plugins/v3.0.0/','/Plugins/v3.0.0/'),good.replace('raw.','RAW.'),good.replace('/lnreader/','/LNReader2/')])assert.throws(()=>trustedBookPluginUrl(url),/blocked/i,url)
  for(const url of bad)assert.throws(()=>trustedBookPluginUrl(url),/blocked/i,url)
+ for(const url of bad)assert.throws(()=>trustedBookPluginUrl(url.replace('/lnreader/','/LNReader/')),/blocked/i,url)
  for(const url of [null,{},'',5])assert.throws(()=>trustedBookPluginUrl(url),/blocked/i)
 })
 

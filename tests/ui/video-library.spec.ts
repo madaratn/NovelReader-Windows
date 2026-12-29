@@ -1359,6 +1359,7 @@ test('a failing source: its other sources that work from here are tried first, t
   })
   await page.locator('.libcard', { hasText: 'Lanterns' }).getByRole('button', { name: 'Show episodes' }).click()
   await page.locator('.media-hero .primary').click()
-  await expect.poll(() => page.evaluate(() => (window as any).__videosAsked), { timeout: 15000 }).toEqual(['42', '62'])
+  // (In the order they were first asked: the title's own source may be asked again for its audio.)
+  await expect.poll(() => page.evaluate(() => [...new Set((window as any).__videosAsked)]), { timeout: 15000 }).toEqual(['42', '62'])
   await expect(page.locator('.remote-player video')).toHaveAttribute('src', /62/)
 })

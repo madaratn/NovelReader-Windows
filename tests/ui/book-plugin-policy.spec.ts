@@ -5,6 +5,7 @@ const official='https://raw.githubusercontent.com/lnreader/lnreader-plugins/plug
 
 test('Android/iOS book-plugin policy accepts official URLs and rejects redirected/malformed hosts',()=>{
  expect(trustedBookPluginUrl(official)).toBe(official)
+ expect(trustedBookPluginUrl(official.replace('/lnreader/','/LNReader/'))).toBe(official) // (as LNReader's index writes it)
  const bad=[
   'https://evil.test/anything.js',
   'https://raw.githubusercontent.com.evil.test/lnreader/lnreader-plugins/plugins/v3.0.0/.js/src/plugins/a.js',
