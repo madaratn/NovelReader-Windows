@@ -1,3 +1,11 @@
+## NovelReader 0.88.1
+
+- **Corrigé : les sources de romans étaient refusées.** Le catalogue LNReader a changé l'écriture de ses adresses (des majuscules), et l'appli les bloquait toutes (« Book source blocked »). Recherche, Découvrir et nouveaux chapitres remarchent.
+- **Caster depuis le téléphone : la télécommande ne déborde plus.** Elle recouvrait les boutons du dessus et du dessous (Sur la télé, Précédent, Suivant) ; elle prend maintenant toute la hauteur dont elle a besoin.
+- Le bouton pour arrêter dit « continuer sur ce téléphone » sur le téléphone, et non plus « sur le PC ». Les boutons Pause et ±10 secondes suivent le style de l'appli.
+
+---
+
 ## NovelReader 0.88.0
 
 - **Des rangées de titres, comme sur les applis de streaming** — deuxième étape de la nouvelle interface.

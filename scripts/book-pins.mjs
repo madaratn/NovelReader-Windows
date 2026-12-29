@@ -31,7 +31,9 @@ export const codeText = bytes => new TextDecoder('utf-8').decode(bytes)
 export const sha256 = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex')
 
 // The path of a source's code under PREFIX, with the apps' rules (src/lib/book-plugin-policy.ts); '' when refused.
+// (The owner and repository may be written with capitals: same place on GitHub.)
 export function pathOf(url) {
+  if (typeof url === 'string' && url.startsWith('https://raw.githubusercontent.com/')) url = url.replace(/^https:\/\/raw\.githubusercontent\.com\/lnreader\/lnreader-plugins\//i, 'https://raw.githubusercontent.com/lnreader/lnreader-plugins/')
   if (typeof url !== 'string' || url.length > 2048 || !url.startsWith(PREFIX)) return ''
   const rel = url.slice(PREFIX.length)
   if (!rel.endsWith('.js') || rel.length < 4 || /[%?#\\]/.test(rel) || rel.split('/').some(p => !p || p === '.' || p === '..')) return ''
