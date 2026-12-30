@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-29T20:27:39.635Z",
+ "at": "2026-12-30T23:48:10.280Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -1320,6 +1320,31 @@
   ]
  },
  "wait": {
+  "english/Ranobes[ranobes].js": {
+   "h": "fcf5997d09b35cfd00c1b478ccc110edba6cab38027f15855e2054b3403f9ff1",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
+  "english/boxnovel.js": {
+   "h": "16811c34f0cc10ca8d57edc245703e37bbe65146f9d25b27c62f3d25f83744a5",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
+  "english/fucknovelpia.js": {
+   "h": "f0d6d7dc9db0299e5c8073d90bb81c2b85b40e65aadfe1422008a6fd0b90e449",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
+  "english/misonovel.js": {
+   "h": "6748af81912a4dcdd171b1d38dc2112e91f937af42a245c9c0fb6efc874c4e35",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
+  "english/novelhall.js": {
+   "h": "92a5678548cb2db3d688cff329f2cf2cbebbec04403ae080ea6ce3957d891b75",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
   "english/orvreader.js": {
    "h": "18ea8f946b4340bb49f69c86ea7e7d955a757662e45830c40c3ca5b455daaa6e",
    "since": "2026-12-29T13:34:33.117Z",
@@ -1329,6 +1354,16 @@
    "h": "492dde30c9fb20454be192a2602ab885f4c92fa0da3f9bb7b1c66e466ef9e49e",
    "since": "2026-12-29T13:34:33.117Z",
    "until": "2027-01-01T13:34:33.117Z"
+  },
+  "russian/Ranobes(RU)[ranobes].js": {
+   "h": "b1490dd576dce7fea3c3a1738ab1b587aac873e3f0b8d3964f70d6f8a28e9ccc",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
+  },
+  "russian/hexnovels.js": {
+   "h": "5576bd7727bd592e5b942502dcab698796da648d561704fed43f13dfb49d10ca",
+   "since": "2026-12-30T23:48:10.280Z",
+   "until": "2027-01-02T23:48:10.280Z"
   }
  }
 }
