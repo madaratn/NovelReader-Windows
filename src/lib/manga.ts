@@ -215,7 +215,7 @@ export async function mangaChapter(p:any,path:string,of?:{name?:string,path?:str
    const html=await mangaChapter(p,d.chapters[0].path),urls=[...html.matchAll(/<img src="([^"]+)"/g)].map(x=>x[1].replace(/&amp;/g,'&'))
    out.pages=urls.length;out.page=null
    // (One picture of MangaDex's volunteer servers can be missing: the reader asks again, this tries the next two.)
-   for(const u of urls.slice(0,3)){out.page=await pic(u,'no-referrer');if(out.page.ok)break}
+   for(const u of urls.slice(0,3)){out.page=await pic(u,'no-referrer');out.pageUrl=u;if(out.page.ok)break}
    break}
  }catch(e:any){out.error=String(e?.message||e).slice(0,300)}
  out.ms=Date.now()-t0;return out}
