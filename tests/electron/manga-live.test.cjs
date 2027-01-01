@@ -36,15 +36,24 @@ app.whenReady().then(async () => {
       if (url) console.log('the same picture asked from the main process under the app\'s name:', JSON.stringify(await probe(url.replace(/\?plain=1$/, ''), { 'User-Agent': userAgent(app) })))
     }
     await win.loadFile(path.join(dir, 'index.html'))
+    // (Pages come from volunteers' servers, one per chapter: one that is down says nothing of the app.
+    // The check fails when no language shows a page, and always when a cover does not show.)
+    let pagesAsked = 0, pagesShown = 0
     for (const lang of ['en', 'fr', 'ar']) {
       const r = await win.webContents.executeJavaScript(`window.__nrMangaCheck(${JSON.stringify(lang)})`)
       console.log('manga (MangaDex, ' + lang + ') in Electron ' + process.versions.electron + ':', JSON.stringify(r))
       if (r.error && /could not be reached|HTTP 5\d\d|busy/i.test(r.error) || !r.error && !r.popular) { console.log('::warning::MangaDex (' + lang + ') could not be reached from here: ' + (r.error || 'empty list')); continue }
       if (r.error) { console.error('MangaDex (' + lang + ') is not read by the PC app: ' + r.error); code = 1; continue }
-      if (!(r.cover && r.cover.ok) || !(r.plain && r.plain.ok) || r.pages && !(r.page && r.page.ok)) { console.error('MangaDex (' + lang + '): its pictures do not show in the PC app'); code = 1; await why() }
+      if (!(r.cover && r.cover.ok) || !(r.plain && r.plain.ok) ) { console.error('MangaDex (' + lang + '): its pictures do not show in the PC app'); code = 1; await why() }
+      if (r.pages) {
+        pagesAsked++
+        if (r.page && r.page.ok) pagesShown++
+        else console.log('::warning::MangaDex (' + lang + '): the first pages of a chapter do not show. ' + r.pageUrl + ' asked from the main process, as the reader does next: ' + JSON.stringify(await probe(r.pageUrl, { 'User-Agent': userAgent(app), Referer: 'https://mangadex.org/' })))
+      }
       // (The lists leave out what MangaDex only links to the publisher's site for.)
       if (r.tried > 2) { console.error('MangaDex (' + lang + '): the popular list starts with ' + (r.tried - 1) + ' titles that cannot be read'); code = 1 }
     }
+    if (pagesAsked && !pagesShown) { console.error('MangaDex: no page of any language shows in the PC app'); code = 1 }
     try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* Windows keeps the cache files open until the app is closed */ }
   } catch (e) { console.error('manga in Electron:', e && e.stack || e); code = 1 }
   app.exit(code)

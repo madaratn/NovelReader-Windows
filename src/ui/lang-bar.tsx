@@ -24,7 +24,7 @@ export function LangBar({choice,noun}:{choice:ReturnType<typeof useLangChoice>,n
  if(!all.length)return null
  const chip=(l:string)=><button key={l} className={'chip'+(selected.includes(l)?' on':'')} aria-pressed={selected.includes(l)} onClick={()=>toggle(l)} title={l}>{langName(l)} <small>{counts.get(l)}</small></button>
  const n=all.filter(l=>selected.includes(l)).reduce((a,l)=>a+(counts.get(l)||0),0)
- return <div className="langbar"><span>{t('Languages')}</span>
+ return <div className="langbar"><span>{t('Source languages')}</span>
   {all.slice(0,10).map(chip)}
   {all.length>10&&<details className="morelangs"><summary className="chip">{t('+{n} more',{n:all.length-10})}</summary><div>{all.slice(10).map(chip)}</div></details>}
   <button className="chip ghost" onClick={()=>setAll(selected.length<all.length)}>{selected.length>=all.length?t('Default languages'):t('All languages')}</button>
