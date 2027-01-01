@@ -53,7 +53,8 @@ test('iPhone: videos through the PC (link typed in Settings, engine calls and st
   await input.fill('hello'); await block.getByRole('button', { name: 'Link', exact: true }).click()
   await expect(block.getByRole('alert')).toContainText('not the link shown on the PC')
   await input.fill('192.168.1.5:4580/zzzzzzzzzz'); await block.getByRole('button', { name: 'Link', exact: true }).click()
-  await expect(block.getByRole('alert')).toContainText('refused the link')
+  // (Refused on the Wi-Fi, the PC is also asked through the internet, 8 s at most: a slow public server must not fail this.)
+  await expect(block.getByRole('alert')).toContainText('refused the link', { timeout: 12_000 })
   await input.fill(' 192.168.1.5:4580/ABCDEFGHJK '); await block.getByRole('button', { name: 'Link', exact: true }).click()
   await expect(block.getByRole('alert')).toContainText('video engine is not running yet')
   engineUp = true
