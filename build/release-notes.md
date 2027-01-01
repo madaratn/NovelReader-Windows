@@ -1,3 +1,11 @@
+## NovelReader 0.89.0
+
+- **Choisis la langue du son directement dans la recherche** (séries, films, animés) : une ligne « Son voulu » sous la barre de recherche, avec le français et les autres langues. Les sources de cette langue sont toujours cherchées et passent en premier, et le lecteur préfère ensuite les serveurs dans cette langue. C'est le même choix que dans le lecteur et dans les Réglages.
+- Si aucune source de cette langue n'est installée, la recherche le dit et ouvre la page des sources.
+- « Langues » s'appelle maintenant « Langues des sources » : c'est la langue des sites, pas celle du son.
+
+---
+
 ## NovelReader 0.88.1
 
 - **Corrigé : les sources de romans étaient refusées.** Le catalogue LNReader a changé l'écriture de ses adresses (des majuscules), et l'appli les bloquait toutes (« Book source blocked »). Recherche, Découvrir et nouveaux chapitres remarchent.

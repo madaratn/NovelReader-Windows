@@ -436,14 +436,17 @@ small.tts-lit .linkbtn{color:var(--text-accent);text-decoration:underline}
 .search-main button{min-width:120px;min-height:47px;padding:0 18px;border-radius:var(--radius-md);font:inherit;font-size:var(--fs-lg);font-weight:600;cursor:pointer}
 .search-main button.primary{background:var(--bg-accent);border:1px solid var(--line-accent-solid);color:var(--on-accent)}.search-main button.primary:disabled{opacity:.5}
 .search-main .stopbtn{background:var(--bg-danger);border:1px solid var(--line-danger);color:var(--text-danger)}
-.langbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 16px}
-.langbar>span{color:var(--text-3);font-size:var(--fs-sm);margin-right:4px}
+.langbar,.audiobar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 16px}
+.langbar>span,.audiobar>span{color:var(--text-3);font-size:var(--fs-sm);margin-right:4px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-surface);color:var(--text-2);font:inherit;font-size:var(--fs-sm);cursor:pointer;white-space:nowrap}
 .chip small{color:var(--text-3);font-size:var(--fs-xs)}
 .chip:hover:not(:disabled){border-color:var(--line-strong)}
 .chip.on{background:var(--bg-accent-soft);border-color:var(--line-accent-solid);color:var(--text-strong)}.chip.on small{color:var(--text-accent)}
 .chip.ghost{border-style:dashed}
 .chip:disabled{opacity:.55}
+.audio-note{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:-6px 0 16px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-surface)}
+.audio-note p{flex:1 1 260px;margin:0;color:var(--text-2);font-size:var(--fs-sm)}
+.lang-tag.audio{border-color:var(--line-accent-solid);background:var(--bg-accent-soft);color:var(--text-strong)}
 .langcount{color:var(--text-3);margin-left:6px}
 .morelangs{display:inline-block}.morelangs>summary{list-style:none}.morelangs>summary::-webkit-details-marker{display:none}
 .morelangs[open]>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-sunken);max-width:720px}

@@ -2099,6 +2099,8 @@ const FR: Record<string, string> = {
   'Said by the server’s name: “{label}”.': 'D’après le nom du serveur : « {label} ».',
   'Audio language': 'Langue de l’audio',
   'Which language do you hear?': 'Quelle langue entends-tu ?',
+  'Source languages': 'Langues des sources', 'Audio wanted': 'Son voulu', 'Any audio': 'Peu importe',
+  'No source in {langs} is installed. The others are still searched: some have several audio languages, shown on the title page.': 'Aucune source en {langs} n\'est installée. Les autres sont quand même cherchées : certaines ont le son en plusieurs langues, indiquées sur la page du titre.',
   'Languages you want to hear': 'Langues que tu veux entendre',
   'Find it in {langs}': 'Chercher en {langs}',
   'Choose the languages you want: the servers and sources known to be in another language then come last.': 'Choisis les langues que tu veux : les serveurs et sources connus dans une autre langue passeront en dernier.',
