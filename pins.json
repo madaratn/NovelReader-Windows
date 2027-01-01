@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-30T23:48:10.280Z",
+ "at": "2027-01-01T20:28:07.955Z",
  "hold": {
   "normal": 72,
   "flagged": 168
@@ -770,6 +770,9 @@
   "english/onlinereadfreenovel.js": [
    "95ae623bd9b835b7e1e680fdfd77f0641d7cddb927f70df4711b3c1abb6c09d5"
   ],
+  "english/orvreader.js": [
+   "18ea8f946b4340bb49f69c86ea7e7d955a757662e45830c40c3ca5b455daaa6e"
+  ],
   "english/pawread.js": [
    "b7b6273bddd3d3be4c872981ff883e7d22237045245171cd370165a7f4fc5e56"
   ],
@@ -1017,6 +1020,9 @@
   "korean/FortuneEternal[madara].js": [
    "0000ab328a7fab36ee09131707b3ff1591e24965cdf3f543a75017d39393233c",
    "54707c2dfea79232b291ddc82a5d1ca96a13444e3c0cef62da7fe165bfd9fa01"
+  ],
+  "multi/fliphtml5.js": [
+   "492dde30c9fb20454be192a2602ab885f4c92fa0da3f9bb7b1c66e466ef9e49e"
   ],
   "multi/komga.js": [
    "058e8151483fe6843b895656ccc91fbf1bec06ffecf0cdeab4067aedb6c8d2e9"
@@ -1344,16 +1350,6 @@
    "h": "92a5678548cb2db3d688cff329f2cf2cbebbec04403ae080ea6ce3957d891b75",
    "since": "2026-12-30T23:48:10.280Z",
    "until": "2027-01-02T23:48:10.280Z"
-  },
-  "english/orvreader.js": {
-   "h": "18ea8f946b4340bb49f69c86ea7e7d955a757662e45830c40c3ca5b455daaa6e",
-   "since": "2026-12-29T13:34:33.117Z",
-   "until": "2027-01-01T13:34:33.117Z"
-  },
-  "multi/fliphtml5.js": {
-   "h": "492dde30c9fb20454be192a2602ab885f4c92fa0da3f9bb7b1c66e466ef9e49e",
-   "since": "2026-12-29T13:34:33.117Z",
-   "until": "2027-01-01T13:34:33.117Z"
   },
   "russian/Ranobes(RU)[ranobes].js": {
    "h": "b1490dd576dce7fea3c3a1738ab1b587aac873e3f0b8d3964f70d6f8a28e9ccc",
